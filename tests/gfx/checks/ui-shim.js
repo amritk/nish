@@ -18,6 +18,16 @@ const SANITIZE = "-fsanitize=address"
 // stands in its place, or nothing.
 const MUTANTS = [
   { line: "no-device", at: "nishgfx_ui_open(", from: "if (dev == NULL) return -1;" },
+  {
+    line: "side-device",
+    at: "nishgfx_ui_texture(",
+    from: "if (width > limits.maxTextureDimension2D || height > limits.maxTextureDimension2D) return -1;",
+  },
+  {
+    line: "view-gone",
+    at: "void nishgfx_offscreen_release(",
+    from: "if (ui_view == &o->view) ui_view = NULL;",
+  },
   { line: "no-device", at: "nishgfx_ui_texture(", from: "dev == NULL || " },
   { line: "no-device", at: "nishgfx_ui_texture_write(", from: "dev == NULL || " },
   { line: "no-device", at: "nishgfx_ui_quads(", from: "dev == NULL || " },
@@ -86,7 +96,9 @@ const mutate = (source, { at, from, to = "" }) => {
 const canSanitize = (dir) => {
   const file = path.join(dir, "probe.c")
   fs.writeFileSync(file, "int main(void) { return 0; }\n")
-  return spawnSync("clang", [SANITIZE, file, "-o", path.join(dir, "probe")]).status === 0
+  return (
+    spawnSync("clang", [SANITIZE, file, "-o", path.join(dir, "probe")], { timeout: 120_000 }).status === 0
+  )
 }
 
 // biome-ignore lint/style/noDefaultExport: tests/gfx.js calls each checks module's default export.
@@ -117,9 +129,13 @@ export default ({ check, skip, shown, root, buildDir }) => {
   const test = path.join(dir, "ui-pass.o")
   const built = spawnSync("clang", [...flags, "-c", path.join(root, "tests/gfx/ui-pass.c"), "-o", test], {
     encoding: "utf8",
+    timeout: 120_000,
   })
   const exe = path.join(dir, "ui-pass")
-  const linked = spawnSync("clang", [...flags, test, shim, ...links, "-o", exe], { encoding: "utf8" })
+  const linked = spawnSync("clang", [...flags, test, shim, ...links, "-o", exe], {
+    encoding: "utf8",
+    timeout: 120_000,
+  })
   check(
     "gfx: tests/gfx/ui-pass.c builds against the shim",
     built.status === 0 && linked.status === 0,

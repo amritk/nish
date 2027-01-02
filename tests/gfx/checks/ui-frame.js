@@ -69,7 +69,10 @@ export default ({ root, nish, buildDir, check, skip, shown }) => {
   fs.rmSync(dir, { recursive: true, force: true })
   fs.mkdirSync(dir, { recursive: true })
   const rss = path.join(dir, "rss")
-  const built = spawnSync("clang", ["-O1", path.join(root, "bench/rss.c"), "-o", rss], { encoding: "utf8" })
+  const built = spawnSync("clang", ["-O1", path.join(root, "bench/rss.c"), "-o", rss], {
+    encoding: "utf8",
+    timeout: 120_000,
+  })
   check("ui-frame: bench/rss.c compiles", built.status === 0, shown(built))
   if (built.status !== 0) {
     return

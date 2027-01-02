@@ -410,19 +410,23 @@ export class UiApp {
    * starts each frame empty, so the picture is presented even when nothing in it changed.
    */
   private present(): void {
-    const { ui, paint, pixels } = this
+    const { ui, paint, pixels, gpu } = this
     const across = sidePixels(ui.windowW, ui.scale, GFX_FRAMEBUFFER_WINDOW[0])
     const down = sidePixels(ui.windowH, ui.scale, GFX_FRAMEBUFFER_WINDOW[1])
     const shrink = shrinkFor(across, down)
     const isAsked = this.isForGpu(across, down)
     if (isAsked) {
       paint.update(across, down, 1)
-      // A frame it handed back, which nothing has changed since, is still in `pixels`.
-      if ((!this.isOnCpu || paint.damageCount > 0) && this.gpu.repaint(paint)) {
+      // A frame it handed back for good, which nothing has changed since, is still in `pixels`.
+      if ((!this.isOnCpu || paint.damageCount > 0 || gpu.isWaiting) && gpu.repaint(paint)) {
         this.isOnCpu = false
         return
       }
-      this.wait = shrink < 1 ? GPU_WAIT : 0
+      if (gpu.isWaiting) {
+        // A screen that stands still draws no other frame.
+        requestRedraw()
+      }
+      this.wait = shrink < 1 && !gpu.isWaiting ? GPU_WAIT : 0
     }
     const width = shrunk(across, shrink)
     const height = shrunk(down, shrink)

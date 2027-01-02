@@ -85,6 +85,8 @@ export const LIMITS = {
   "held-clips": -1,
   "most-textures": 14,
   "held-textures": -1,
+  "most-batches": 256,
+  "held-batches": -1,
   "slow-picture": 1,
   "shared-first": 1,
   "shared-over": 4,

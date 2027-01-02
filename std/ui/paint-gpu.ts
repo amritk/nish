@@ -44,21 +44,24 @@ import {
   UI_GLYPHS_DOWN,
   UI_GPU,
   UI_GPU_BACKDROP,
-  UI_GPU_BATCH_COUNT,
   UI_GPU_BATCHES,
+  UI_GPU_BATCH_COUNT,
   UI_GPU_BYTES,
-  UI_GPU_CLIP_COUNT,
   UI_GPU_CLIPS,
+  UI_GPU_CLIP_COUNT,
   UI_GPU_EDITION,
+  UI_GPU_FILLED,
   UI_GPU_HEIGHT,
-  UI_GPU_QUAD_COUNT,
+  UI_GPU_OWNER,
+  UI_GPU_PAINTERS,
   UI_GPU_QUADS,
+  UI_GPU_QUAD_COUNT,
   UI_GPU_READY,
   UI_GPU_SHADER,
   UI_GPU_SHOW,
   UI_GPU_TEXTURES,
-  UI_GPU_UPLOAD_COUNT,
   UI_GPU_UPLOADS,
+  UI_GPU_UPLOAD_COUNT,
   UI_GPU_WIDTH,
   UI_GRADIENT,
   UI_INK,
@@ -68,8 +71,8 @@ import {
   UI_QUADS,
   UI_SHADOW,
   UI_TEXTURES,
-  UI_UPLOAD_BYTES,
   UI_UPLOADS,
+  UI_UPLOAD_BYTES,
   WGSL_UI,
 } from "./ui-shader"
 
@@ -171,13 +174,24 @@ class Kept {
   frame: i32 = 0
 }
 
-/** Draws display lists by leaving quads for a GPU. */
+/**
+ * Draws display lists by leaving quads for a GPU.
+ *
+ * A program may have several. They share the textures, so the one that draws after
+ * another sends its glyphs and its pictures again.
+ */
 export class GpuPainter {
+  /**
+   * After `draw` or `repaint` gave false: whether the same frame may be one it can
+   * draw once the parts of textures that wait have been written.
+   */
+  isWaiting: boolean = false
   private width: i32 = 0
   private height: i32 = 0
   // Counts what was drawn, for the atlases and for what was used the longest ago.
   private frame: i32 = 0
-  private filled: i32 = 0
+  // Its number among the painters of the program, which share one GPU.
+  private id: i32 = 0
   private quads: i32 = 0
   private clips: i32 = 0
   private batches: i32 = 0
@@ -214,6 +228,8 @@ export class GpuPainter {
   private packY: i32 = 0
   private packDown: i32 = 0
   private isStale: boolean = false
+  // Whether a part of a texture went, or was on its way, that no later frame sends again.
+  private hasSent: boolean = false
   // False once something did not fit or is not ready.
   private fits: boolean = false
   // Whether the quads left are still the last list drawn.
@@ -221,12 +237,16 @@ export class GpuPainter {
 
   /** Leaves the shader for the page, and starts with no size: call `resize` next. */
   constructor() {
-    const text = WGSL_UI
-    const count = toI32(text.length)
-    for (let i: i32 = 0; i < count; i++) {
-      setByte(i, toI32(text.charCodeAt(i)))
+    this.id = plus(word(UI_GPU_PAINTERS), 1)
+    setWord(UI_GPU_PAINTERS, this.id)
+    if (!this.isReady()) {
+      const text = WGSL_UI
+      const count = toI32(text.length)
+      for (let i: i32 = 0; i < count; i++) {
+        setByte(i, toI32(text.charCodeAt(i)))
+      }
+      setWord(UI_GPU_SHADER, count)
     }
-    setWord(UI_GPU_SHADER, count)
     for (let i: i32 = 0; i < SLOTS; i++) {
       this.used.push(0)
     }
@@ -266,6 +286,7 @@ export class GpuPainter {
   /** Forgets the last frame, which something else was drawn over. */
   forget(): void {
     this.isKept = false
+    this.isWaiting = false
     setWord(UI_GPU_SHOW, 0)
   }
 
@@ -274,8 +295,8 @@ export class GpuPainter {
    *
    * @param list - what to draw.
    * @param backdrop - the colour behind it, `0xRRGGBB`.
-   * @returns false when this frame is not one it can draw. It may be one it can draw
-   *   after the parts of textures that wait have been written.
+   * @returns false when this frame is not one it can draw. `isWaiting` says whether
+   *   it may be one later.
    */
   draw(list: DisplayList, backdrop: i32): boolean {
     if (!this.begin(backdrop)) {
@@ -288,20 +309,20 @@ export class GpuPainter {
   /**
    * Draws what a `Paint` shows. Call `update` on it first.
    *
-   * @param paint - the lists of a UI, and what changed. A frame that is drawn makes
-   *   the whole window its damage.
+   * @param paint - the lists of a UI, and what changed. Its damage is not altered,
+   *   so a painter that is handed the frame draws only what changed.
    * @returns false when this frame is not one it can draw, like `draw`.
    */
   repaint(paint: Paint): boolean {
-    if (this.isKept && paint.damageCount === 0 && word(UI_GPU_BACKDROP) === paint.backdrop) {
+    const isMine = word(UI_GPU_OWNER) === this.id
+    if (isMine && this.isKept && paint.damageCount === 0 && word(UI_GPU_BACKDROP) === paint.backdrop) {
       setWord(UI_GPU_SHOW, 1)
       return true
     }
     if (!this.begin(paint.backdrop)) {
       return false
     }
-    paint.whole()
-    paint.walk(0)
+    paint.walk(-1)
     const { list, spanCount } = paint
     for (let k: i32 = 0; k < spanCount; k++) {
       this.run(list, paint.spanStart(k), paint.spanLength(k))
@@ -311,13 +332,18 @@ export class GpuPainter {
 
   private begin(backdrop: i32): boolean {
     this.isKept = false
+    this.isWaiting = false
     setWord(UI_GPU_SHOW, 0)
     if (this.width < 1 || !this.isReady()) {
       return false
     }
     this.frame = this.frame < OPS ? plus(this.frame, 1) : 0
-    if (word(UI_GPU_UPLOAD_COUNT) === 0) {
-      this.filled = 0
+    this.hasSent = word(UI_GPU_UPLOAD_COUNT) !== 0
+    if (!this.hasSent) {
+      setWord(UI_GPU_FILLED, 0)
+    }
+    if (word(UI_GPU_OWNER) !== this.id) {
+      this.claim()
     }
     this.fits = true
     this.quads = 0
@@ -359,10 +385,13 @@ export class GpuPainter {
         this.send(atlas, i)
       }
     }
+    if (this.fits) {
+      this.closeBatch()
+    }
     if (!this.fits) {
+      this.isWaiting = this.hasSent || this.isStale
       return false
     }
-    this.closeBatch()
     UI_GPU_CLIPS[0] = toF32(this.width)
     UI_GPU_CLIPS[1] = toF32(this.height)
     setWord(UI_GPU_WIDTH, this.width)
@@ -686,7 +715,7 @@ export class GpuPainter {
   // drawn, and answers where its bytes go, or -1 when there is none.
   private stage(which: i32, x: i32, y: i32, across: i32, down: i32, texel: i32): i32 {
     const n = word(UI_GPU_UPLOAD_COUNT)
-    const start = this.filled
+    const start = word(UI_GPU_FILLED)
     const pixels = times(across, down)
     const bytes =
       pixels >= 0 && pixels <= LARGEST && texel >= 1 && texel <= 4 ? pixels * texel : UI_UPLOAD_BYTES
@@ -703,7 +732,7 @@ export class GpuPainter {
     UI_GPU_UPLOADS[at + 4] = down
     UI_GPU_UPLOADS[at + 5] = start
     setWord(UI_GPU_UPLOAD_COUNT, n + 1)
-    this.filled = plus(start, bytes)
+    setWord(UI_GPU_FILLED, plus(start, bytes))
     return start
   }
 
@@ -764,6 +793,7 @@ export class GpuPainter {
         return
       }
       this.copy(atlas, left, top, right, bottom, at)
+      this.hasSent = true
     }
     atlas.clean()
   }
@@ -969,16 +999,16 @@ export class GpuPainter {
 
   // Ends a draw call before the next quad.
   private closeBatch(): void {
+    const first = this.batched
+    if (this.quads <= first) {
+      return
+    }
     const n = this.batches
     if (n < 0 || n >= UI_BATCHES) {
       this.fits = false
       return
     }
     const at = n * 3
-    const first = this.batched
-    if (this.quads <= first) {
-      return
-    }
     UI_GPU_BATCHES[at] = first
     UI_GPU_BATCHES[at + 1] = less(this.quads, first)
     UI_GPU_BATCHES[at + 2] = this.batch < 0 ? SHARED : this.batch
@@ -1103,6 +1133,21 @@ export class GpuPainter {
     this.packDown = 0
   }
 
+  // Takes the textures over from another painter: nothing this one sent is there.
+  private claim(): void {
+    setWord(UI_GPU_OWNER, this.id)
+    this.empty()
+    for (const one of this.kept) {
+      one.picture = null
+    }
+    for (let i: i32 = 0; i < toI32(this.owners.length); i++) {
+      this.owners[i] = -1
+    }
+    for (let i: i32 = 0; i < toI32(this.atlases.length); i++) {
+      this.atlases[i] = null
+    }
+  }
+
   // Takes back what waits for a texture that is made again.
   private drop(which: i32): void {
     const count = word(UI_GPU_UPLOAD_COUNT)
@@ -1122,7 +1167,7 @@ export class GpuPainter {
     if (from >= height || from < 0 || wide < 4) {
       return
     }
-    const rows = lesser(less(height, from), less(UI_UPLOAD_BYTES, this.filled) / wide)
+    const rows = lesser(less(height, from), less(UI_UPLOAD_BYTES, word(UI_GPU_FILLED)) / wide)
     const start: i32 = rows > 0 ? this.stage(one.texture, one.left, plus(one.top, from), width, rows, 4) : -1
     if (start < 0) {
       this.fits = false
@@ -1141,6 +1186,7 @@ export class GpuPainter {
       at = plus(at, 1)
     }
     one.rows = plus(from, rows)
+    this.hasSent = true
     if (one.rows < height) {
       this.fits = false
     }

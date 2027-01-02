@@ -24,6 +24,13 @@ const OVER_PINK = ["corners-changed", "damage-moved", "damage-none", "damage-pai
 
 const READY = ["ready not-plain false", "ready srgb false", "ready plain true", "ready second-device false"]
 
+// The middle of a frame whose second clip is inside itself: blue, which both clips leave.
+const CYCLE = "cycle 1 32 96 192"
+
+// A frame of more than the painter takes: handed back, with no upload left to wait for, and
+// the CPU painter's damage is still the two places of the box that moved.
+const HELD = "held false waits false damage 2 48 8 52 12 then 2 48 8 52 12"
+
 // The runs of loop.ts: its arguments, and who draws each frame, `g` the GPU painter and
 // `c` the CPU painter. In `plain` the clips of frames 3 and 4 are more than there is room
 // for. `samples` is the same UI in a window that only the CPU painter draws in.
@@ -41,6 +48,11 @@ const LOOPS = {
   "other 320 240 4 viewport": "cccc",
   // Its 1.4 MB go up in two frames.
   "large 320 240 8 picture": "cggggggg",
+  "large 320 240 8 picture-samples": "cccccccc",
+  // The same on a screen that nothing changes, drawn at every frame or only when asked.
+  "still 320 240 8 still": "cggggggg",
+  "still 320 240 8 still-wait": "cg",
+  "still 320 240 8 still-samples": "cccccccc",
   // The app runs again, on a second device.
   "again 320 240 2 twice": "ggcc",
   "again 320 240 2 twice-samples": "cccc",
@@ -49,6 +61,7 @@ const LOOPS = {
 const SHADER = "std/ui/ui-shader.ts"
 const PAINTER = "std/ui/paint-gpu.ts"
 const APP = "std/ui/app.ts"
+const PASS = "std/gpu/ui-pass.ts"
 const LOOP = "std/gfx.ts"
 
 // Each mutant builds gpu.ts again over an edited copy of std/. `picture` has to differ
@@ -58,9 +71,27 @@ const MUTANTS = [
   {
     what: "a clip inside another is not followed outwards",
     file: SHADER,
-    edit: ["clip = u32(frame.clips[at + 2u].x);", "clip = 0u;"],
+    edit: ["select(0u, parent, parent < clip)", "0u"],
     picture: "nested-clips",
   },
+  {
+    what: "a clip is followed into itself",
+    file: SHADER,
+    edit: ["select(0u, parent, parent < clip)", "parent"],
+    picture: "no picture",
+    canHang: true,
+  },
+  ...[
+    ["texture", "toU32(UI_GPU_UPLOADS[at])", 0],
+    ["x", "toU32(UI_GPU_UPLOADS[at + 1])", 1],
+    ["y", "toU32(UI_GPU_UPLOADS[at + 2])", 2],
+    ["start", "toU64(UI_GPU_UPLOADS[at + 5])", 5],
+  ].map(([what, cast, place]) => ({
+    what: `an upload to a ${what} below 0 is written at 0`,
+    file: PASS,
+    edit: [cast, cast.replace("(", "(larger(").concat(")")],
+    picture: `record-${place}`,
+  })),
   {
     what: "a border is filled in",
     file: SHADER,
@@ -125,6 +156,45 @@ const MUTANTS = [
     edit: ["const isUiPlain: boolean = !useOff && ", "const isUiPlain: boolean = "],
     args: "other 320 240 4 divisor",
   },
+  {
+    what: "a picture still going up is not tried again on a screen that stands still",
+    file: APP,
+    edit: [" || gpu.isWaiting) && gpu.repaint(paint)", ") && gpu.repaint(paint)"],
+    args: "still 320 240 8 still",
+  },
+  {
+    what: "no frame is asked for while a picture goes up",
+    file: APP,
+    edit: [
+      "        // A screen that stands still draws no other frame.\n        requestRedraw()\n",
+      "        // A screen that stands still draws no other frame.\n",
+    ],
+    args: "still 320 240 8 still-wait",
+    // It waits for an event that nobody sends, so its time runs out.
+    canHang: true,
+  },
+  {
+    what: "a painter draws over what another left on the device",
+    file: PAINTER,
+    edit: ["      this.claim()\n", "      setWord(UI_GPU_OWNER, this.id)\n"],
+    picture: "turn-2",
+  },
+  {
+    what: "the last batch past the room there is is dropped",
+    file: PAINTER,
+    edit: [
+      "    if (n < 0 || n >= UI_BATCHES) {\n      this.fits = false\n",
+      "    if (n < 0 || n >= UI_BATCHES) {\n",
+    ],
+    picture: "held-batches",
+    calls: 256,
+  },
+  {
+    what: "a frame handed back leaves the whole window to paint",
+    file: PAINTER,
+    edit: ["    paint.walk(-1)\n", "    paint.whole()\n    paint.walk(0)\n"],
+    isHeld: true,
+  },
 ]
 
 // How many mutants are built at once.
@@ -154,14 +224,15 @@ const mutate = (root, nish, to, { file, edit: [was, now] }) => {
 const runMutants = (root, nish, dir, env) => {
   const roots = MUTANTS.map((_, i) => path.join(dir, `mutant-${i}`))
   const whys = MUTANTS.map((mutant, i) => mutate(root, nish, roots[i], mutant))
-  for (const [i, { args }] of MUTANTS.entries()) {
+  for (const [i, { args, canHang }] of MUTANTS.entries()) {
     if (whys[i] === "") {
       fs.writeFileSync(path.join(roots[i], "program"), args === undefined ? "gpu" : "loop")
       fs.writeFileSync(path.join(roots[i], "args"), args ?? "")
+      fs.writeFileSync(path.join(roots[i], "seconds"), canHang ? "10" : "60")
     }
   }
   const script =
-    '"$0/build/nish" "tests/ui-pixels/$(cat "$0/program").ts" --link "$0/ui" --profile debug > "$0/log" 2>&1 && "$0/ui" $(cat "$0/args") > "$0/out" 2>> "$0/log"; echo $? > "$0/status"'
+    '"$0/build/nish" "tests/ui-pixels/$(cat "$0/program").ts" --link "$0/ui" --profile debug > "$0/log" 2>&1 && timeout "$(cat "$0/seconds")" "$0/ui" $(cat "$0/args") > "$0/out" 2>> "$0/log"; echo $? > "$0/status"'
   spawnSync("xargs", ["-P", String(AT_ONCE), "-n", "1", "sh", "-c", script], {
     cwd: root,
     env,
@@ -176,6 +247,7 @@ const runMutants = (root, nish, dir, env) => {
   return roots.map((to, i) => {
     const ran = {
       isDone: whys[i] === "" && read(path.join(to, "status")).trim() === "0",
+      isHung: whys[i] === "" && read(path.join(to, "status")).trim() === "124",
       text: read(path.join(to, "out")),
       why: whys[i] === "" ? read(path.join(to, "log")).slice(-2000) : whys[i],
     }
@@ -191,10 +263,10 @@ const loopFault = (args, text, samples) => {
   if (who !== LOOPS[args]) {
     return `${args}: ${who}, not ${LOOPS[args]}`
   }
-  if (samples === undefined) {
-    return ""
-  }
   const name = args.split(" ")[0]
+  if (samples === undefined || !readPictures(samples).has(name)) {
+    return `${args}: no frame of the CPU painter's to compare with`
+  }
   if (who.endsWith("g")) {
     return compareAll(`${samples}\n${text}`).join("\n")
   }
@@ -223,6 +295,8 @@ const samplesOf = (args, printed) =>
       .replace(/ plain$/, " samples")
       .replace(/ twice$/, " twice-samples")
       .replace(/ srgb$/, " depth")
+      .replace(/ picture$/, " picture-samples")
+      .replace(/ still(-wait)?$/, " still-samples")
   )
 
 // biome-ignore lint/style/noDefaultExport: tests/gfx.js calls each checks module's default export.
@@ -244,6 +318,7 @@ export default ({ root, nish, buildDir, check, skip, shown }) => {
     cwd: root,
     encoding: "utf8",
     env,
+    timeout: 120_000,
   })
   const run =
     linked.status === 0
@@ -294,11 +369,24 @@ export default ({ root, nish, buildDir, check, skip, shown }) => {
     ready.join("\n") === READY.join("\n"),
     ready.join("\n")
   )
+  const cycle = text.split("\n").find((line) => line.startsWith("cycle "))
+  check(
+    "ui-gpu: a clip that is inside itself does not hold the frame up",
+    cycle === CYCLE,
+    cycle ?? "no line"
+  )
+  const held = text.split("\n").find((line) => line.startsWith("held "))
+  check(
+    "ui-gpu: a frame handed back leaves the CPU painter the damage it had",
+    held === HELD,
+    held ?? "no line"
+  )
   const loop = path.join(dir, "loop")
   const looped = spawnSync(nish, [LOOPED, "--link", loop, "--profile", "debug"], {
     cwd: root,
     encoding: "utf8",
     env,
+    timeout: 120_000,
   })
   check("ui-gpu: a UI on the frame loop links", looped.status === 0, shown(looped).slice(-4000))
   if (looped.status !== 0) {
@@ -314,9 +402,12 @@ export default ({ root, nish, buildDir, check, skip, shown }) => {
     isWrong.join("\n").slice(0, 4000)
   )
   const mutants = runMutants(root, nish, dir, env)
-  for (const [i, { what, picture, calls, args }] of MUTANTS.entries()) {
-    const { isDone, text: now, why } = mutants[i]
+  for (const [i, { what, picture, calls, args, isHeld, canHang }] of MUTANTS.entries()) {
+    const { isDone, isHung, text: now, why } = mutants[i]
     const isMoved = () => {
+      if (isHeld) {
+        return /^held /m.test(now) && !now.includes(`${HELD}\n`)
+      }
       if (args !== undefined) {
         return loopFault(args, now, samplesOf(args, printed)) !== ""
       }
@@ -324,7 +415,7 @@ export default ({ root, nish, buildDir, check, skip, shown }) => {
         ? compareAll(now).some((fault) => fault.startsWith(picture))
         : readDrawn(now).get(picture)?.calls === calls
     }
-    const isCaught = isDone && isMoved()
+    const isCaught = canHang ? isHung || (isDone && isMoved()) : isDone && isMoved()
     check(
       `ui-gpu: a mutant where ${what} fails`,
       isCaught,

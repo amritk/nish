@@ -10,6 +10,7 @@
 import { argv } from 'nish:process'
 import { wrappingAdd } from 'nish:unsafe'
 import { App, runApp } from 'nish/gfx'
+import { GFX_RUN_WAIT_EVENTS } from 'nish/gfx/clock'
 import { GFX_FORMAT_DEPTH24 } from 'nish/gfx/pass'
 import { setRenderDivisor } from 'nish/gfx/scale'
 import { Rt, Signal, signal } from 'nish/signals'
@@ -44,6 +45,8 @@ class Scene {
   readonly who: string[] = []
   last: string = ''
   isCrowded: boolean = false
+  // Nothing moves, so after the first frame the picture's upload is all there is to do.
+  isStill: boolean = false
   frame: i32 = 0
 
   constructor(kind: string) {
@@ -58,7 +61,8 @@ class Scene {
     card.child(ui.row().bindWidth(this.count.ref).background(0x2f6fdf).rounded(5))
     card.child(ui.text('moving').color(0x804020))
     page.child(card)
-    if (kind === 'picture') {
+    this.isStill = kind.startsWith('still')
+    if (this.isStill || kind.startsWith('picture')) {
       const image = ui.image(LARGE, LARGE).width(60).height(60)
       image.picture = shades()
       page.child(image)
@@ -83,7 +87,9 @@ class Scene {
 
   draw(): void {
     this.frame = wrappingAdd(this.frame, 1)
-    this.count.set(20 + (this.frame & 31) * 2)
+    if (!this.isStill) {
+      this.count.set(20 + (this.frame & 31) * 2)
+    }
     if (this.isCrowded && (this.frame === FULL_FROM || this.frame === FULL_TO)) {
       for (const one of this.crowd) {
         one.clip(this.frame === FULL_FROM)
@@ -125,7 +131,10 @@ export const main = (): i32 => {
   app.height = numberAt(args, 3)
   app.frames = numberAt(args, 4)
   app.fakeFrameMs = 1000.0 / 60.0
-  if (kind === 'samples' || kind === 'twice-samples') {
+  if (kind === 'still-wait') {
+    app.mode = GFX_RUN_WAIT_EVENTS
+  }
+  if (kind.endsWith('samples')) {
     app.windowSamples = 4
   } else if (kind === 'depth') {
     app.windowDepth = GFX_FORMAT_DEPTH24

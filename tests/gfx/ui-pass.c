@@ -129,6 +129,10 @@ int main(void) {
   told("slot", nishgfx_ui_texture(NISHGFX_UI_TEXTURES, 1, 1) == -1);
   told("slot-write", nishgfx_ui_texture_write(NISHGFX_UI_TEXTURES, 0, 0, 1, 1, "abcd", 4, 0) == -1);
   told("slot-empty", nishgfx_ui_texture_write(5, 0, 0, 1, 1, "abcd", 4, 0) == -1);
+  /* More than some devices take: refused there, and never an error of the device's. */
+  nishgfx_ui_texture(1, NISHGFX_TEXTURE_MAX, 1);
+  nishgfx_ui_texture(1, 1, NISHGFX_TEXTURE_MAX);
+  told("side-device", drain() == 0);
   told("side", nishgfx_ui_texture(1, 0, 1) == -1 && nishgfx_ui_texture(1, 1, NISHGFX_TEXTURE_MAX + 1) == -1 &&
                    nishgfx_ui_texture_write(1, 0, 0, 1, 1, "\0\0\0\xff", 4, 0) == 0);
   /* 2^30 + 1 pixels of four bytes are a row of four once it wraps. */
@@ -160,6 +164,7 @@ int main(void) {
 
   nishgfx_ui_begin(dev, nishgfx_offscreen_view(off));
   nishgfx_offscreen_release(off);
+  told("view-gone", nishgfx_ui_draw(0, batch, 3, 1) == -1);
   nishgfx_device_release(dev);
   told("released", none_answer());
   return 0;

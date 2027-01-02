@@ -838,8 +838,12 @@ NishGfxSurface *nishgfx_surface_create(NishGfxInstance *inst, NishGfxWindow *w) 
   return s;
 }
 
+/* The view the UI pass draws on next, or NULL. Whatever frees a view clears it here. */
+static NishGfxView *ui_view;
+
 static void surface_drop_frame(NishGfxSurface *s) {
   if (s->view != NULL) {
+    if (ui_view == s->view) ui_view = NULL;
     wgpuTextureViewRelease(s->view->view);
     free(s->view);
     s->view = NULL;
@@ -2115,7 +2119,6 @@ typedef struct NishGfxUi {
 /* What nishgfx_ui_begin() named. The calls after it lend module storage, which
  * a Nish program cannot do in a function that also holds a handle. */
 static NishGfxDevice *ui_device;
-static NishGfxView *ui_view;
 
 /* Not in nish-gfx.h: std/gpu/ui-pass.ts lends these three module storage,
  * which `nish c-import` has no type for.
@@ -2202,6 +2205,9 @@ int32_t nishgfx_ui_open(const void *wgsl, size_t len, size_t used, uint32_t form
 int32_t nishgfx_ui_texture(uint32_t slot, uint32_t width, uint32_t height) {
   NishGfxDevice *dev = ui_device;
   if (dev == NULL || dev->ui == NULL || slot >= NISHGFX_UI_TEXTURES) return -1;
+  WGPULimits limits = WGPU_LIMITS_INIT;
+  if (wgpuDeviceGetLimits(dev->device, &limits) != WGPUStatus_Success) return -1;
+  if (width > limits.maxTextureDimension2D || height > limits.maxTextureDimension2D) return -1;
   NishGfxTexture *made = nishgfx_texture_create_format(
       dev, width, height, slot == 0 ? WGPUTextureFormat_R8Unorm : WGPUTextureFormat_RGBA8Unorm);
   if (made == NULL) return -1;
@@ -2414,6 +2420,7 @@ int32_t nishgfx_offscreen_srgb_views(NishGfxOffscreen *o) {
 
 void nishgfx_offscreen_release(NishGfxOffscreen *o) {
   if (o == NULL) return;
+  if (ui_view == &o->view) ui_view = NULL;
   if (o->many != NULL && o->view.view != NULL) wgpuTextureViewRelease(o->view.view);
   if (o->color != NULL) wgpuTextureViewRelease(o->color);
   if (o->view.depth != NULL) wgpuTextureViewRelease(o->view.depth);

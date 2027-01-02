@@ -97,6 +97,12 @@ export const UI_GPU_EDITION: i32 = 9
  * page to read until `UI_GPU_READY` is 1.
  */
 export const UI_GPU_SHADER: i32 = 10
+/** In `UI_GPU`: the number of the painter the textures and the quads are of. */
+export const UI_GPU_OWNER: i32 = 11
+/** In `UI_GPU`: how many painters were made, which numbers them from 1. */
+export const UI_GPU_PAINTERS: i32 = 12
+/** In `UI_GPU`: how many bytes of `UI_GPU_BYTES` wait to be written to textures. */
+export const UI_GPU_FILLED: i32 = 13
 
 /** What the frame is, by the `UI_GPU_*` places. */
 export const UI_GPU = new Int32Array(16)
@@ -304,7 +310,9 @@ fn fs(q: Quad) -> @location(0) vec4<f32> {
   while (clip > 0u) {
     let at = clip * 3u - 3u;
     k *= inside(p, frame.clips[at], frame.clips[at + 1u]);
-    clip = u32(frame.clips[at + 2u].x);
+    // A parent is made before what it holds. One that is not would go round for ever.
+    let parent = u32(frame.clips[at + 2u].x);
+    clip = select(0u, parent, parent < clip);
   }
   if (c.a <= 0.0 || k <= 0.0) { return vec4<f32>(0.0); }
   return vec4<f32>(c.rgb / c.a, c.a * k);

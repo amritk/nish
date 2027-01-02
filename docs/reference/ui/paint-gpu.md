@@ -50,6 +50,9 @@ texture, and a larger one has a texture of its own, which costs it a draw call.
 
 Draws display lists by leaving quads for a GPU.
 
+A program may have several. They share the textures, so the one that draws after
+another sends its glyphs and its pictures again.
+
 ```ts
 class GpuPainter
 ```
@@ -57,6 +60,7 @@ class GpuPainter
 | Member | |
 | --- | --- |
 | `new GpuPainter()` | Leaves the shader for the page, and starts with no size: call `resize` next. |
+| `isWaiting: boolean` | After `draw` or `repaint` gave false: whether the same frame may be one it can draw once the parts of textures that wait have been written. |
 | `draw(list: DisplayList, backdrop: i32): boolean` | Draws a list. |
 | `forget(): void` | Forgets the last frame, which something else was drawn over. |
 | `isReady(): boolean` | Whether someone draws the frames this painter leaves. |

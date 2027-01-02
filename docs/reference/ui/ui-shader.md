@@ -23,7 +23,10 @@ import {
   UI_GPU_CLIPS,
   UI_GPU_CLIP_COUNT,
   UI_GPU_EDITION,
+  UI_GPU_FILLED,
   UI_GPU_HEIGHT,
+  UI_GPU_OWNER,
+  UI_GPU_PAINTERS,
   UI_GPU_QUADS,
   UI_GPU_QUAD_COUNT,
   UI_GPU_READY,
@@ -242,11 +245,35 @@ In `UI_GPU`: a number that changes with the quads, the clips and the draw calls.
 
 </scalar-card>
 
+<scalar-card title="13" icon="phosphor/regular/hash">
+
+`UI_GPU_FILLED: i32`
+
+In `UI_GPU`: how many bytes of `UI_GPU_BYTES` wait to be written to textures.
+
+</scalar-card>
+
 <scalar-card title="3" icon="phosphor/regular/hash">
 
 `UI_GPU_HEIGHT: i32`
 
 In `UI_GPU`: the pixels down.
+
+</scalar-card>
+
+<scalar-card title="11" icon="phosphor/regular/hash">
+
+`UI_GPU_OWNER: i32`
+
+In `UI_GPU`: the number of the painter the textures and the quads are of.
+
+</scalar-card>
+
+<scalar-card title="12" icon="phosphor/regular/hash">
+
+`UI_GPU_PAINTERS: i32`
+
+In `UI_GPU`: how many painters were made, which numbers them from 1.
 
 </scalar-card>
 

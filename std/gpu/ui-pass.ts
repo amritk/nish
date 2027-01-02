@@ -66,18 +66,15 @@ const start = (bytes: u8[], used: i32, format: i32): boolean => {
   return nishgfx_ui_open(bytes, toU64(bytes.length), toU64(used), toU32(format), toU32(UI_QUADS), frame) === 0
 }
 
-// `at` is where the part starts in `UI_GPU_UPLOADS`, and `across` its width.
+// `at` is where the part starts in `UI_GPU_UPLOADS`, and `across` its width. A texture or
+// a place below 0 is a number past every texture as a `u32`, and the shim writes nothing.
 const writePart = (bytes: u8[], at: integer<0, 6138>, across: i32): void => {
-  nishgfx_ui_texture_write(
-    toU32(larger(UI_GPU_UPLOADS[at])),
-    toU32(larger(UI_GPU_UPLOADS[at + 1])),
-    toU32(larger(UI_GPU_UPLOADS[at + 2])),
-    toU32(larger(across)),
-    toU32(larger(UI_GPU_UPLOADS[at + 4])),
-    bytes,
-    toU64(bytes.length),
-    toU64(larger(UI_GPU_UPLOADS[at + 5]))
-  )
+  const slot = toU32(UI_GPU_UPLOADS[at])
+  const x = toU32(UI_GPU_UPLOADS[at + 1])
+  const y = toU32(UI_GPU_UPLOADS[at + 2])
+  const down = toU32(larger(UI_GPU_UPLOADS[at + 4]))
+  const begin = toU64(UI_GPU_UPLOADS[at + 5])
+  nishgfx_ui_texture_write(slot, x, y, toU32(larger(across)), down, bytes, toU64(bytes.length), begin)
 }
 
 const writeQuads = (quads: Float32Array, count: i32): void => {
