@@ -240,8 +240,11 @@ parameter or return loses `nonnull` and `dereferenceable` and keeps `align 8`
   "stored only into fresh memory" fact and reads that follow it. A pass that
   `return`s a fresh value is refused, even with scalar inputs.
 - **A branch-assigned local** (`let what = …` assigned in each arm) sets
-  `allocLeaks`, so the function loses its scope silently unless §2c's rule
-  rescues it. No warning is given, because no rewrite could be named. It can be
+  `allocLeaks`, so the stack rule cannot place it and the direct scope rule
+  fails. A contained function that answers no memory has its scope back since
+  #2895, by §2c's rule for what it allocates itself; any other keeps the memory
+  until its caller's scope, and no warning is given, because no rewrite could be
+  named. It can be
   closed in one of two ways: a stack rule that does not need a fixed binding
   (the "captured only into one binding" fact, which `allocEscapes` already
   approximates), or an opt-in `--report-arena` audit listing each site's

@@ -4487,90 +4487,6 @@ const calleeWhere = (facts: FactsTable, f: FunctionFacts, mode: i32): FunctionFa
   return null
 }
 
-/**
- * Where `f`'s `allocLeaks` comes from, when a callee's: `allocLeaks` flows up
- * the call graph, so its callees are searched, depth first, for one none of
- * whose own callees has it, whose leak is its own. A search that only loops
- * back through a recursion names the first callee that has it. Null when no
- * callee of `f` but `f` itself leaks.
- */
-const leakRoot = (facts: FactsTable, f: FunctionFacts): FunctionFacts | null => {
-  const seen: FunctionFacts[] = [f]
-  const root = ownLeak(facts, f, seen)
-  if (root === null) {
-    return seen.length > 1 ? seen[1] : null
-  }
-  return root === f ? null : root
-}
-
-/**
- * The first function down `f`'s calls with `allocLeaks` none of whose other
- * callees has it: `f` itself when none does. Null when every callee that has
- * it is in `seen`, the functions already searched, or leads only back there.
- */
-const ownLeak = (facts: FactsTable, f: FunctionFacts, seen: FunctionFacts[]): FunctionFacts | null => {
-  let leaksBelow = false
-  let c = 0
-  while (c < f.callees.size()) {
-    const g = facts.get(f.callees.at(c))
-    if (g !== null && g !== f && g.allocLeaks) {
-      leaksBelow = true
-      // A leak of its own is where the doubt starts, whatever its callees do.
-      if (g.leaksItself) {
-        return g
-      }
-      if (!holdsFacts(seen, g)) {
-        seen.push(g)
-        const found = ownLeak(facts, g, seen)
-        if (found !== null) {
-          return found
-        }
-      }
-    }
-    c = c + 1
-  }
-  return leaksBelow ? null : f
-}
-
-/**
- * The first allocation `f` itself holds past its return, the one
- * `leaksItself` stands for: a site of its own whose flow leaks, or a call
- * to an allocating callee whose result does. `null` when none is on record.
- */
-const ownLeakNode = (facts: FactsTable, f: FunctionFacts): Node | null => {
-  let first: Node | null = null
-  let i = 0
-  while (i < f.arenaNodes.length && i < f.arenaFlows.length) {
-    const node = f.arenaNodes[i]
-    if (f.arenaFlows[i] === FLOW_LEAKS && (first === null || node.start < first.start)) {
-      first = node
-    }
-    i = i + 1
-  }
-  for (const site of f.callSites) {
-    const g = facts.get(site.callee)
-    if (
-      site.flow === FLOW_LEAKS &&
-      g !== null &&
-      g.allocates &&
-      (first === null || site.node.start < first.start)
-    ) {
-      first = site.node
-    }
-  }
-  return first
-}
-
-/** Whether `list` holds `f`. */
-const holdsFacts = (list: FunctionFacts[], f: FunctionFacts): boolean => {
-  for (const g of list) {
-    if (g === f) {
-      return true
-    }
-  }
-  return false
-}
-
 // ---- `--explain-memory` -------------------------------------------------------------------
 //
 // The arena-loop warning above speaks only where it can name a callee whose
@@ -4667,7 +4583,7 @@ const explainFunction = (
     if (kept !== null) {
       out.functionsKept = out.functionsKept + 1
       const until = isMain ? "for the rest of the run" : "until the memory of its caller is released"
-      const reason = keptReason(unit, table, facts, f, kept)
+      const reason = keptReason(unit, facts, f, kept)
       out.notes.push(
         new ArenaFinding(sig.decl, `\`${f.sourceName}\` keeps what it allocates ${until}, because ${reason}`)
       )
@@ -4782,7 +4698,6 @@ const firstLeavingCall = (
  */
 const keptReason = (
   unit: AnalysisUnit,
-  table: TypeTable,
   facts: FactsTable,
   f: FunctionFacts,
   kept: Node
@@ -4801,37 +4716,10 @@ const keptReason = (
   if (f.fillsParam >= 0 && f.fillsParam < f.paramNames.length) {
     return `it fills \`${f.paramNames[f.fillsParam]}\` with what it allocated, and that memory is its caller's`
   }
-  const program = unit.program
-  const line = program.source.lineOf(kept.start)
-  // A leak of its own is the one to fix first: a callee's would not
-  // give this function its scope back while its own remains.
-  if (f.leaksItself) {
-    const held = ownLeakNode(facts, f)
-    const where =
-      held === null ? "" : `; the first allocation it holds is on line ${program.source.lineOf(held.start)}`
-    return (
-      "an allocation it makes is held where this analysis does not prove it dead when it returns (a local " +
-      `assigned more than once, an array of its own, or a callee that keeps its argument)${where}`
-    )
-  }
-  // What a callee leaves behind is the caller's to release, and with no
-  // scope of its own this function releases none of it.
-  // A `new` of the function's own whose constructor leaves nothing is the
-  // allocation kept, not a call to blame.
-  const callee: FunctionSig | null = leavesMemory(program, table, facts, kept)
-    ? calleeAt(program, table, kept)
-    : null
-  if (callee !== null) {
-    const what = facts.get(callee.name) === null ? ", which this analysis cannot see into," : ""
-    return `\`${callee.sourceName}\`${what} called on line ${line}, leaves memory behind that no scope of this function takes back`
-  }
-  const root: FunctionFacts | null = f.allocLeaks ? leakRoot(facts, f) : null
-  if (root !== null) {
-    return (
-      `it calls into \`${root.sourceName}\`, which holds an allocation this analysis does not prove dead, and ` +
-      `that doubt passes to every caller, so it does not prove dead what line ${line} allocates either`
-    )
-  }
+  // Not reached today: a contained function that answers no memory and
+  // allocates has a scope (`settleScope`), and each way not to be contained
+  // is named above. It states only what its caller found.
+  const line = unit.program.source.lineOf(kept.start)
   return `what line ${line} allocates is held where this analysis cannot prove it dead when the function returns`
 }
 

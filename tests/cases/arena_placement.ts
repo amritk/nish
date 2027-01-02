@@ -24,14 +24,14 @@ const label = (n: i32): string => {
   return `${prefix}!`;
 };
 
-// `unscoped`: reassigning a local takes the function's scope away, and nothing
-// here earns one back, so every pass's string stays until the caller's memory
-// goes; it accumulates, because the loop releases nothing per pass either.
-const retain = (n: i32): i32 => {
+// `unscoped`: the store into `h` refuses the function a scope, so every pass's
+// string stays until the caller's memory goes, though only the last is used;
+// it accumulates, because the loop releases nothing per pass either. The one
+// that is stored is `kept`.
+const retain = (h: Holder, n: i32): i32 => {
   let last = "";
-  for (let i = 0; i < n; i++) {
-    last = `r${i}`;
-  }
+  for (let i = 0; i < n; i++) last = `r${i}`;
+  h.last = `${last}.`;
   return last.length;
 };
 
@@ -63,5 +63,5 @@ export const main = (): void => {
   for (let i = 0; i < 3; i++) {
     last = `item ${i}`;
   }
-  console.log(`${total} ${h.last} ${last} ${retain(3)}`);
+  console.log(`${total} ${h.last} ${last} ${retain(h, 3)}`);
 };

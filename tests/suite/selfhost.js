@@ -1043,9 +1043,8 @@ export const diagnosticsSections = async () => {
       inclOff.stderr
     )
 
-    // Memory that is allocated and then dropped. The function loses its arena
-    // scope as well, so both the dropped value and everything else the body
-    // allocated live until the program exits.
+    // Memory that is allocated and then dropped: both the dropped value and the
+    // one that replaces it stay until the scope that holds them is released.
     const drop = compile("perf_arena_drop", "perf_arena_drop.ll")
     const dropLines = summaries(drop.stderr)
     check(
@@ -1055,9 +1054,8 @@ export const diagnosticsSections = async () => {
         positions(dropLines) === "15:3,17:3,21:3" &&
         dropLines[0].includes(
           "`p` already holds an allocation and this one drops it: nothing can reach the old value from here and " +
-            "nothing frees it, and assigning a local is also what stops this function from releasing its arena " +
-            "memory at all, so both allocations live until the program exits. Give each value its own `const`, or " +
-            "bracket the body in a block that opens with `using a = arena()`"
+            "nothing frees it on its own, so both allocations stay until the scope that holds them is released. " +
+            "Give each value its own `const`, or bracket the body in a block that opens with `using a = arena()`"
         ) &&
         dropLines[1].includes("`xs` already holds an allocation") &&
         dropLines[2].includes("`s` already holds an allocation"),

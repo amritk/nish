@@ -443,7 +443,7 @@ is stored in, classifying each use with the same `classifyUse` that decides
 | --- | --- | --- |
 | `local` | every use consumes the value on the spot (operator operand, condition, field/element access, `.length`, `for...of` source, argument to a non-capturing parameter or a runtime builtin), and no holding local is ever reassigned | stackable sites become an entry-block `alloca` (`%Point.obj`, `%arr.hdr` + `%arr.data`), one slot per site even inside loops; non-stackable ones (dynamic `new Array<T>(n)`, strings, callee results) make the function a candidate for an arena scope |
 | `returned` | returned, directly or through an alias | arena; the caller owns it and classifies it as its own site |
-| `leaks` | stored into a field, element, literal, or `push`; assigned to another variable (`let q = p` included); passed to a capturing parameter; anything not modelled | arena, and the function (and every caller, transitively) gets no scope |
+| `leaks` | stored into a field, element, literal, or `push`; assigned to another variable (`let q = p` included); passed to a capturing parameter; anything not modelled | arena, and the function (and every caller, transitively) gets no scope from the direct rule below; being *contained* can still earn it one |
 
 Soundness of the stack slot: every reference to a `local` object lives in
 a local declared at or below the site's block, so nothing can name it once

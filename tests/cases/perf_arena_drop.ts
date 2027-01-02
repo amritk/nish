@@ -1,8 +1,8 @@
 // WP15 §8: an allocation assigned over an allocation. The local was declared
 // holding one, so the value it held is unreachable after the assignment and
-// nothing frees it — and because assigning a local is what takes WP6's proof
-// away, the function loses its arena scope and *both* allocations live until
-// the program exits.
+// nothing frees it on its own: *both* allocations stay until the scope that
+// holds them is released, here the function's own, so a long body that drops
+// one value after another holds them all at once.
 class Point {
   x: i32;
   constructor(x: i32) {

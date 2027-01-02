@@ -4260,18 +4260,16 @@ const isLocalRef = (ctx: CheckContext, expr: Node, local: Local): boolean => {
 // ---- Memory that is allocated and then never released ----------------------------
 //
 // The stage1 half of the same rule in stage0's `src/checker/performance.ts`, where the
-// measurement and the reasoning are written out. In short: WP6 releases a
-// function's arena temporaries on the way out only when it can prove they all
-// die with the frame, and assigning an allocation to a local takes that proof
-// away for the whole body — the stack rule needs a fixed binding, so the value
-// classifies as `leaks`, `allocLeaks` goes on, and the `nish_arena_mark` /
-// `nish_arena_release` bracket is not emitted at all.
+// measurement and the reasoning are written out. In short: nothing frees one
+// arena value on its own. A scope releases everything at once, at the end of a
+// pass, a block or the function, and a function that stores an allocation into
+// what it was given has none, so a value dropped before then stays.
 //
 // The rule fires only where an allocation is *dropped*: the local was declared
 // holding one, so the value it held is unreachable after the assignment and
-// nothing will ever free it. A local given its one value in a branch (`let
-// what = "unbound"` and three arms that assign a template) retains memory too,
-// but there is no rewrite worth naming there, and §8 is explicit that a
+// nothing frees it before the scope ends. A local given its one value in a
+// branch (`let what = "unbound"` and three arms that assign a template) drops
+// nothing, and there is no rewrite worth naming there: §8 is explicit that a
 // warning nobody can act on is worse than no warning.
 
 /** The builtins that hand back freshly allocated memory by plain identifier. */
@@ -4574,9 +4572,8 @@ const reportArenaReassignment = (walk: PerfWalk, expr: Node): void => {
   walk.ctx.performance(
     left,
     `\`${target.name}\` already holds an allocation and this one drops it: nothing can reach the old value from ` +
-      "here and nothing frees it, and assigning a local is also what stops this function from releasing its arena " +
-      "memory at all, so both allocations live until the program exits. Give each value its own `const`, or " +
-      "bracket the body in a block that opens with `using a = arena()`"
+      "here and nothing frees it on its own, so both allocations stay until the scope that holds them is released. " +
+      "Give each value its own `const`, or bracket the body in a block that opens with `using a = arena()`"
   )
 }
 

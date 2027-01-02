@@ -1157,11 +1157,6 @@ export class FunctionFacts {
   /** An allocation may survive the call other than through the return value. */
   allocLeaks: boolean
   /**
-   * `allocLeaks` for an allocation of the function's own, before any callee's
-   * flows up: which of the two `--explain-memory` names as the reason.
-   */
-  leaksItself: boolean
-  /**
    * WP9: an allocation is reachable *by the caller* after the call, other than
    * through the return value (fixpoint over callees). Refines `allocLeaks`,
    * which also counts a value assigned to a local of the frame; see the header
@@ -1435,7 +1430,6 @@ export class FunctionFacts {
     this.allocates = false
     this.directArena = false
     this.allocLeaks = false
-    this.leaksItself = false
     this.allocEscapes = false
     this.returnsAllocation = false
     this.returnsFreshElements = false
@@ -6062,7 +6056,6 @@ const collectStatedFacts = (
     facts.directArena = memory.directArena
     facts.allocates = memory.directArena
     facts.allocLeaks = memory.allocLeaks
-    facts.leaksItself = memory.allocLeaks
     facts.allocEscapes = memory.allocEscapes
     facts.returnsAllocation = memory.returnsAllocation
     facts.returnsFreshElements = memory.returnsFreshElements
@@ -6889,7 +6882,6 @@ const markJsonRoute = (
   facts.allocates = true
   facts.allocatesItself = true
   facts.allocLeaks = true
-  facts.leaksItself = true
   facts.allocEscapes = true
   facts.callees.add("nish_array_grow")
   handsParamsTo(facts, "nish_alloc_struct")
@@ -7976,9 +7968,6 @@ const differsFrom = (f: FunctionFacts, g: FunctionFacts): string => {
   if (!sameParams(f, g)) {
     return "pointer parameters"
   }
-  if (f.leaksItself !== g.leaksItself) {
-    return "leaksItself"
-  }
   if (f.returnsForeign !== g.returnsForeign) {
     return "returnsForeign"
   }
@@ -8045,12 +8034,9 @@ const visitFacts = (graph: FactGraph, fi: i32, f: FunctionFacts): boolean => {
     } else if (site.flow === FLOW_RETURNED && !f.returnsAllocation) {
       f.returnsAllocation = true
       changed = true
-    } else if (site.flow === FLOW_LEAKS) {
-      f.leaksItself = true
-      if (!f.allocLeaks) {
-        f.allocLeaks = true
-        changed = true
-      }
+    } else if (site.flow === FLOW_LEAKS && !f.allocLeaks) {
+      f.allocLeaks = true
+      changed = true
     }
   }
   // A pointer inherits what every callee it is passed to does with the

@@ -19925,23 +19925,18 @@ object per iteration (`tests/cases/perf_alloc_quiet`).
 
 **an allocation dropped by an assignment** — `p = new Point(n)` where `p` was
 declared holding an allocation of its own. The value it held is unreachable from
-there and nothing frees it, and assigning a local is also what takes away the
-proof the automatic arena scope needs ([Memory model](#memory-model)), so the
-whole body's allocations live until the program exits.
+there and nothing frees it on its own, so both allocations stay until the scope
+that holds them is released ([Memory model](#memory-model)): at the function's
+return when it has a scope, and otherwise with its caller's memory.
 
 The hints are a `const` per value and, where the assignment is the point, a
 block around the body that opens with [`using a = arena()`](#using-a--arena)
 (`tests/cases/perf_arena_drop`). Not reported when the local was declared
 holding a literal and is then given its one value in a branch
 (``let what = "unbound"; if (...) what = `long ${s}`;``), which drops nothing
-and has no rewrite — that function still loses its arena scope and still retains
-its memory, silently, unless it earns the scope through its callees ([Memory
-model](#memory-model), item 2), which is a known gap rather than a guarantee
-([wp6-memory.md](wp6-memory.md), "Left out") — a `let` holding a `Result` is no
-longer in it ([Memory model](#memory-model), item 1); when the assigned value is
-not an allocation; when the function returns a pointer, because then its caller
-owns the memory; when the value being dropped may already be reachable from
-somewhere else, which is a question of order — a capture anywhere in the
+and has no rewrite; when the assigned value is not an allocation; when the
+function returns a pointer, because then its caller owns the memory; when the
+value being dropped may already be reachable from somewhere else, which is a question of order — a capture anywhere in the
 enclosing loop, or one that finishes before the assignment starts, leaves the
 old value reachable and the `const` rewrite inapplicable (a capture is the value
 passed to a call or a constructor, either arm of a conditional included, a
@@ -22774,7 +22769,7 @@ a contract, like `--emit-panics`':
 
 ```
 {"functions":[
-{"name":"main","symbol":"nish_main","module":"tests/cases/arena_placement.ts","line":32,"sites":[{"kind":"new","line":34,"column":13,"placement":"stack"},…,{"kind":"string","line":52,"column":12,"placement":"function","accumulates":true}]}
+{"name":"main","symbol":"nish_main","module":"tests/cases/arena_placement.ts","line":43,"sites":[{"kind":"new","line":45,"column":13,"placement":"stack"},…,{"kind":"string","line":64,"column":12,"placement":"function","accumulates":true}]}
 ]}
 ```
 
@@ -22956,13 +22951,12 @@ can hold that count, or the listed lines, against a golden, as
   that allocates, a loop with no scope that calls one is listed, since nothing
   proves its passes leave no memory behind. A function that allocates nothing
   the analysis can see is not examined.
-- **A callee's leak is its caller's.** A function whose kept allocation is a
-  call names that callee. One whose own allocation is held where the analysis
-  does not prove it dead names that first, whatever its callees do. One that
-  keeps memory only because a function down its calls holds an allocation the
-  analysis does not prove dead names that function, the one the doubt starts
-  in, even when that function's own scope gives its memory back: the doubt
-  passes up every call.
+- **What a listed function did, or what it called.** The reason names the line
+  of the first allocation the function stores into memory it was given, or else
+  the function it calls that stores one, or the parameter it fills with what it
+  allocated. A local assigned more than once, or an array that grows, is not
+  a reason by itself: when the function does none of those three things, what it
+  held goes back when the function returns.
 - **A function is judged by what it still holds when it returns.** One with
   no scope of its own keeps nothing when every allocation it leaves is inside
   a scoped pass or a `using a = arena()` block, so it is counted and not
