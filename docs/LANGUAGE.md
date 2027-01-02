@@ -8946,8 +8946,9 @@ before code that may panic when those bytes matter.
   opens, lends, closes and owns it as its own module does: the close is the
   exporting module's dispose, inlined (`tests/link/ffi_handle_owned`).
 - **It crosses an export to C with its close.** `--emit-header` writes a
-  handle class that a file the command line names exports, or that an export of
-  such a file mentions, as an opaque `typedef struct File File;` beside
+  handle class that a file the command line names exports, or that a function,
+  constructor or method the header declares takes or returns, as an opaque
+  `typedef struct File File;` beside
   `void File_free(struct File *handle);`, which runs what leaving a `using`
   block runs: `[Symbol.dispose]`, once, and nothing for `NULL`
   (`tests/interop/header-handles`). A handle a function returns is the host's
