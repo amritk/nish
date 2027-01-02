@@ -1,0 +1,6 @@
+{"functions":[
+{"name":"main","symbol":"nish_main","module":"tests/link/named_files_forward/main.ts","line":7,"panics":[{"kind":"window","line":10,"column":3,"proven":true},{"kind":"window","line":12,"column":5,"proven":true},{"kind":"oom","line":14,"column":15,"allowed":true}]},
+{"name":"checkWindow","symbol":"checkWindow$","module":"tests/link/named_files_forward/sink.ts","line":2,"panics":[{"kind":"overflow","line":4,"column":49,"proven":true},{"kind":"panic","line":5,"column":5,"proven":true},{"kind":"oom","line":5,"column":11,"allowed":true}]},
+{"name":"Sink.constructor","symbol":"Sink.constructor","module":"tests/link/named_files_forward/sink.ts","line":11,"panics":[]},
+{"name":"Sink.write","symbol":"Sink.write","module":"tests/link/named_files_forward/sink.ts","line":14,"panics":[{"kind":"window","line":15,"column":5,"proven":true}]}
+]}

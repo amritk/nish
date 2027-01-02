@@ -2313,6 +2313,9 @@ export const classPrivateSections = () => {
     const pairRes = spawnNish(
       [
         renamedPair,
+        // Named, so that the sidecars declare the exports that take a `Point`.
+        path.join(path.dirname(renamedPair), "a.ts"),
+        path.join(path.dirname(renamedPair), "b.ts"),
         "--allow-panics",
         "--emit-header",
         renamedHeader,
@@ -9192,13 +9195,127 @@ export const interopLibSections = async () => {
   if (!picks("interopLib")) {
     return
   }
+  // A root file a dependency reaches by path, which its package's grant does not cover: `main`
+  // calls the function the dependency hands it, so `--sandbox` leaves the directory open. The
+  // answer is one whether the build names that file or not, though its symbol is not.
+  if (!only || "named_files".includes(only)) {
+    const work = path.join(buildDir, "named-files-sandbox")
+    fs.rmSync(work, { recursive: true, force: true })
+    const app = path.join(work, "app")
+    const dependency = path.join(app, "node_modules", "reads")
+    fs.mkdirSync(path.join(dependency, "src"), { recursive: true })
+    fs.mkdirSync(path.join(work, "shared"))
+    fs.mkdirSync(path.join(app, "data"))
+    const grant = { capabilities: { dependencies: { reads: ["fs.read=./data"] } } }
+    fs.writeFileSync(
+      path.join(app, "package.json"),
+      JSON.stringify({ name: "named-files-sandbox", private: true, nish: grant })
+    )
+    fs.writeFileSync(
+      path.join(dependency, "package.json"),
+      JSON.stringify({ name: "reads", exports: { ".": { nish: "./src/index.ts" } } })
+    )
+    fs.writeFileSync(
+      path.join(dependency, "src", "index.ts"),
+      `import { reader } from "../../../../shared/reader";
+
+export type Reader = (path: string) => i32;
+
+export const pick = (): Reader => reader;
+`
+    )
+    const shared = path.join(work, "shared", "reader.ts")
+    fs.writeFileSync(
+      shared,
+      `import { readFileSync } from "nish:fs";
+
+export const reader = (path: string): i32 => {
+  const text = readFileSync(path);
+  return text.isOk() ? text.value.length : -1;
+};
+`
+    )
+    const entry = path.join(app, "main.ts")
+    fs.writeFileSync(
+      entry,
+      `import { pick } from "reads";
+
+export const main = (): i32 => {
+  const args = process.argv;
+  if (args.length < 2) {
+    return 0;
+  }
+  const read = pick();
+  return read(args[1]) < 0 ? 1 : 0;
+};
+`
+    )
+    for (const [label, sources] of [
+      ["unnamed", [entry]],
+      ["named", [entry, shared]],
+    ]) {
+      const out = path.join(work, label)
+      const line = [...sources, "--target", "x86_64-linux-gnu", "--sandbox", "-o", `${out}/`]
+      const built = spawnNish(line, { cwd: root, encoding: "utf8" })
+      const ir = built.status === 0 ? fs.readFileSync(path.join(out, "main.ll"), "utf8") : ""
+      const confined = /^ *call void @nish_sandbox\(.*$/m.exec(ir)?.[0] ?? "no call"
+      check(
+        `named_files --sandbox, ${label}: a function a dependency hands \`main\` is held to no directory`,
+        confined.includes("i8* null, i8* null, i8* null") && !ir.includes("@.sandbox.read"),
+        `${confined}\n${shown(built)}`
+      )
+    }
+
+    // A report gives each function its LLVM name, so an unnamed file's is the one the IR defines.
+    const reports = path.join(work, "reports")
+    fs.mkdirSync(reports)
+    fs.writeFileSync(
+      path.join(reports, "main.ts"),
+      `import { fill } from "./util";
+
+export const total = (n: i32): i32 => fill(n).length;
+`
+    )
+    fs.writeFileSync(
+      path.join(reports, "util.ts"),
+      `export const fill = (n: i32): i32[] => {
+  if (n < 0) {
+    panic("negative");
+  }
+  const xs: i32[] = [];
+  xs.push(n);
+  return xs;
+};
+`
+    )
+    const arena = path.join(reports, "arena.json")
+    const panics = path.join(reports, "panics.json")
+    const reported = spawnNish(
+      [path.join(reports, "main.ts"), "--emit-arena", arena, "--emit-panics", panics, "-o", `${reports}/`],
+      { cwd: root, encoding: "utf8" }
+    )
+    const util = path.join(reports, "util.ll")
+    const defined = reported.status === 0 && /^define .*@fill\$\(/m.test(fs.readFileSync(util, "utf8"))
+    for (const [flag, file] of [
+      ["--emit-arena", arena],
+      ["--emit-panics", panics],
+    ]) {
+      const text = fs.existsSync(file) ? fs.readFileSync(file, "utf8") : ""
+      check(
+        `named_files ${flag}: an unnamed file's function is listed under the symbol its IR defines`,
+        defined && text.includes('"symbol":"fill$"') && !text.includes('"symbol":"fill"'),
+        `defined: ${defined}\n${text}\n${shown(reported)}`
+      )
+    }
+  }
   // --- WP99 S14: a library a C host links, `--lib static|shared` ---
   // The library is written here and its host is tests/interop/lib-output/host.c.
   // Each build is the CLI's own, and a run is judged by the host's exit status, its stdout (the
   // host's lines and the hook's) and its stderr (the runtime's message).
-  if (!HAS_CLANG && (!only || "interop-lib".includes(only))) {
+  const libraryWanted = !only || "interop-lib".includes(only) || "named_files".includes(only)
+  if (!HAS_CLANG && libraryWanted) {
     skip("interop-lib: the libraries and their C host are built with clang, and clang is missing")
-  } else if (!only || "interop-lib".includes(only)) {
+  } else if (libraryWanted) {
     const limit = { encoding: "utf8", timeout: 60_000 }
     const work = path.join(buildDir, "interop-lib")
     fs.rmSync(work, { recursive: true, force: true })
@@ -9231,24 +9348,26 @@ export const main = (): void => {
 };
 `
     )
+    const helper = path.join(work, "twice.ts")
     fs.writeFileSync(
-      path.join(work, "twice.ts"),
-      `// A module of lib.ts's own, so its export is one the header declares too.
+      helper,
+      `// A host is offered this export only by the build that names the file.
 export const twice = (n: number): number => n + n;
 `
     )
     const sharedExt = IS_MACHO ? "dylib" : "so"
     const nmTool = IS_MACHO ? "nm" : (["llvm-nm", "llvm-nm-18"].find(has) ?? "nm")
     // Compiles the library into its own directory, with its header beside it.
-    const buildLibrary = async (dir, kind, args, source = lib) => {
+    const buildLibrary = async (dir, kind, args, sources = [lib]) => {
       const out = path.join(work, dir)
       fs.mkdirSync(out, { recursive: true })
       const file = path.join(out, `libhost.${kind === "static" ? "a" : sharedExt}`)
-      const line = [source, "-o", `${out}/`]
+      const line = [...sources, "-o", `${out}/`]
       line.push("--emit-header", path.join(out, "lib.h"), "--lib", kind, "--link", file, ...args)
       return {
         out,
         file,
+        named: sources.includes(helper),
         built: await spawnAsync(NISH, withAllowPanics(NISH, line), { cwd: root, timeout: 120_000 }),
       }
     }
@@ -9257,6 +9376,7 @@ export const twice = (n: number): number => n + n;
       buildLibrary("shared", "shared", ["--profile", "speed"]),
       buildLibrary("static-threads", "static", ["--profile", "debug", "--threads"]),
       buildLibrary("shared-threads", "shared", ["--profile", "size", "--threads"]),
+      buildLibrary("static-named", "static", ["--profile", "speed"], [lib, helper]),
     ])
     // Links host.c, with nish.h's thread mode as given, against one library.
     const linkHost = ({ out, file }, threads) => {
@@ -9381,9 +9501,10 @@ export const twice = (n: number): number => n + n;
         .filter((name) => name !== "")
         .map((name) => (IS_MACHO ? name.replace(/^_/, "") : name))
       const own = names.filter((name) => !name.startsWith("nish_")).sort()
+      const offered = `at boom expected part quad trimmed${library.named ? " twice" : ""}`
       check(
         `interop-lib ${label}: exports the header's functions, nish_ names, and nothing else`,
-        nm.status === 0 && own.join(" ") === "at boom expected part quad trimmed twice",
+        nm.status === 0 && own.join(" ") === offered,
         `${own.join(" ")}\n${nm.stderr}`
       )
       // Which runtime names: those nish.h spells, so none of the runtime's own.
@@ -9399,6 +9520,44 @@ export const twice = (n: number): number => n + n;
         `interop-lib ${label}: the export list is not left beside the library`,
         !fs.existsSync(`${library.file}.exports`),
         library.file
+      )
+    }
+
+    // A C host that calls `twice`, which `quad` reaches in every one of these libraries: it
+    // links only where the build named `twice.ts`. It writes its own prototype, so that what
+    // answers is the library and not the header, which is asked on its own.
+    const caller = path.join(work, "twice.c")
+    fs.writeFileSync(
+      caller,
+      `extern int twice(int n);
+
+int main(void) {
+  return twice(21) == 42 ? 0 : 1;
+}
+`
+    )
+    for (const library of libraries) {
+      const label = path.basename(library.out)
+      if (library.built.status !== 0) {
+        continue
+      }
+      const named = library.named
+      const exe = path.join(library.out, "twice")
+      const linked = spawnSync(
+        "clang",
+        [caller, library.file, `-Wl,-rpath,${library.out}`, "-lm", "-pthread", "-o", exe],
+        limit
+      )
+      const declared = /\btwice\b/.test(fs.readFileSync(path.join(library.out, "lib.h"), "utf8"))
+      check(
+        named
+          ? `named_files ${label}: the header declares \`twice\` and a C host that calls it links`
+          : `named_files ${label}: the header is silent on \`twice\` and a C host that calls it does not link`,
+        declared === named &&
+          (named
+            ? linked.status === 0 && spawnSync(exe, [], limit).status === 0
+            : linked.status !== 0 && /undefined (reference to|symbol:?) [`'"]?_?twice\b/.test(linked.stderr)),
+        `declared: ${declared}\n${shown(linked)}`
       )
     }
 
@@ -9584,7 +9743,7 @@ int main(void) {
     )
     await Promise.all(
       ["static", "shared"].map(async (kind) => {
-        const { out, file, built } = await buildLibrary(`c-globals-${kind}`, kind, [], globalsLib)
+        const { out, file, built } = await buildLibrary(`c-globals-${kind}`, kind, [], [globalsLib])
         const written = built.status === 0 ? fs.readFileSync(path.join(out, "lib.h"), "utf8") : ""
         check(
           `interop-lib c-globals-${kind}: the header declares the function and none of the C variables it reads`,
@@ -9620,7 +9779,11 @@ int main(void) {
     await Promise.all(
       shapes.map(async (shape) => {
         const dir = path.join(shapesDir, shape)
-        const { out, file, built } = await buildLibrary(shape, "static", [], path.join(dir, "lib.ts"))
+        // The host calls what `shapes.ts` exports too, so the build names it.
+        const sources = ["lib.ts", "shapes.ts"]
+          .map((name) => path.join(dir, name))
+          .filter((source) => fs.existsSync(source))
+        const { out, file, built } = await buildLibrary(shape, "static", [], sources)
         check(`interop-lib ${shape}: the library builds`, built.status === 0, shown(built))
         const strict = ["-Wall", "-Wextra", "-Werror", "-I", out, "-I", path.join(root, "runtime")]
         // `-pedantic` in C only: `runtime/nish.h`, which every header includes,

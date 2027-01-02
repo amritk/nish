@@ -1768,7 +1768,7 @@ const checkIdentity198 = (t: Suite, cli: Cli): void => {
   if (!t.eqI32("a link followed by `..` is a second module, and compiles", dotdot.status, 0)) {
     return;
   }
-  t.contains("the imported `types.ts` keeps its stem", readOrEmpty(`${out}/types.ll`), "@seven(");
+  t.contains("the imported `types.ts` keeps its stem", readOrEmpty(`${out}/types.ll`), "@seven$(");
   t.contains("and the root it shares a stem with is written beside it", readOrEmpty(`${out}/types_2.ll`), "@eleven(");
 };
 

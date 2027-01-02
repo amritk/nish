@@ -1,1 +1,1 @@
---emit-dts build/test/link/fnref_host_export_hint.d.ts
+--emit-dts build/test/link/fnref_host_export_hint.d.ts tests/link/fnref_host_export_hint/ops.ts tests/link/fnref_host_export_hint/pick.ts

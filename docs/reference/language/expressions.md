@@ -714,7 +714,8 @@ fixpoint, so `permute(n)` calling `permute(n - 1)` under `if (n !== 0)` keeps
 (`arr_range_call_grow`). Inside the function the facts end by the rules above
 (`arr_range_call_rebind_callee`). **Not entered with anything:** `main`; an exported
 function or a method of an exported class, since a host may call it with
-anything (`arr_range_call_exported`) — unless the build is a closed-world
+anything (`arr_range_call_exported`), whether or not the command line names its
+file — unless the build is a closed-world
 `--link`, where `export` means only "importable" (see
 [`export` and `import`](declarations.md#export-and-import): `tests/link/range_export`, and
 `range_export_unproven` for a caller that proves nothing); a `hidden` one, a

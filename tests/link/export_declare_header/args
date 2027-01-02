@@ -1,1 +1,1 @@
---emit-header build/test/link/export_declare_header.h --emit-napi build/test/link/export_declare_header.napi.c
+tests/link/export_declare_header/meter.ts tests/link/export_declare_header/sys.ts --emit-header build/test/link/export_declare_header.h --emit-napi build/test/link/export_declare_header.napi.c

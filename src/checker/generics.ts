@@ -64,7 +64,8 @@ import {
 } from "./arrays"
 import { isWithRecordTemplate } from "../features/shm-window/window"
 import { StringMap, StringSet } from "../support/map"
-import { moduleSymbolQualifier } from "../driver/packages"
+import { moduleSymbolQualifier, ROOT_PACKAGE } from "../driver/packages"
+import { offersToHost } from "./visibility"
 import {
   CAPTURE_CALL,
   CAPTURE_NONE,
@@ -2182,6 +2183,19 @@ const exposeTo = (home: CheckContext, fn: FunctionSig): void => {
 }
 
 /**
+ * Give `sig`'s symbol the `$` no source name has, unless its spelling already
+ * is one no C name can have: an instantiation's has a `$` and a method's its
+ * owner's `.`. Returns whether it changed.
+ */
+export const spellApart = (sig: FunctionSig): boolean => {
+  if (sig.name.indexOf("$") >= 0 || sig.name.indexOf(".") >= 0) {
+    return false
+  }
+  sig.name = `${sig.name}$`
+  return true
+}
+
+/**
  * Give a function whose symbol is not its ABI a spelling C cannot reach, when
  * the one it has C could (#610, #618): a `$` at its end, which C cannot spell,
  * no declared name holds, and no instantiation or lifted arrow ends with. A
@@ -2209,12 +2223,28 @@ const exposeTo = (home: CheckContext, fn: FunctionSig): void => {
 export const spellCSymbolsApart = (programs: CheckedProgram[], strictExports: boolean): void => {
   for (const program of programs) {
     for (const sig of program.functions) {
-      if (sig.name.indexOf("$") >= 0 || sig.name.indexOf(".") >= 0 || sig.foreign()) {
-        continue
-      }
       const internal = !sig.exported && strictExports
-      if (sig.hidden || (internal && isCReservedSymbol(sig.name))) {
-        sig.name = `${sig.name}$`
+      if (!sig.foreign() && (sig.hidden || (internal && isCReservedSymbol(sig.name)))) {
+        spellApart(sig)
+      }
+    }
+  }
+}
+
+/**
+ * Hide every export of the root package that no host is offered
+ * (`offersToHost`). Only the marking is done here: the symbol changes in
+ * `Compilation.emit`, so that `--emit-checked` prints one name for a function
+ * whichever files the command line gives.
+ */
+export const hideFromHost = (programs: CheckedProgram[], strictExports: boolean): void => {
+  for (const program of programs) {
+    if (program.packageName !== ROOT_PACKAGE || offersToHost(program, strictExports)) {
+      continue
+    }
+    for (const sig of program.functions) {
+      if (sig.exported && sig.definedIn(program.source) && !sig.foreign()) {
+        sig.programOnly = true
       }
     }
   }

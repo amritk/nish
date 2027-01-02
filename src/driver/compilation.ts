@@ -90,7 +90,13 @@ import { codeFor } from "../diagnostics/codes"
 import { isCLibrarySymbol, isCReservedSymbol } from "../capabilities/c-symbols"
 import { AsyncRegistry, finalizeAsync } from "../features/async/emit"
 import { emitProgram } from "../codegen/emit"
-import { implementsDeclaration, spellCSymbolsApart, templateSymbol } from "../checker/generics"
+import {
+  hideFromHost,
+  implementsDeclaration,
+  spellApart,
+  spellCSymbolsApart,
+  templateSymbol,
+} from "../checker/generics"
 import { StringMap, StringSet } from "../support/map"
 import {
   isBuiltinSpecifier,
@@ -317,6 +323,7 @@ import {
   hostVisible,
   isFreestandingWasmBuild,
   isWasmBuild,
+  offersToHost,
 } from "../checker/visibility"
 import { dataModelRefusal } from "../tools/c-import/model"
 import { CheckContext, NUMBER_MODE_F64 } from "../checker/context"
@@ -1193,6 +1200,13 @@ export class Compilation {
     }
     const self = this
     const loads = roots.map((root) => self.discoverRoot(root))
+    // After every root is read, so that a file an earlier one imports is marked too.
+    for (const root of roots) {
+      const at = this.byPath.get(this.identityOf(root), -1)
+      if (at >= 0 && at < this.modules.length) {
+        this.modules[at].checker.program.named = true
+      }
+    }
     this.settleOwners()
     this.qualifyClashingStructs()
     let loaded = true
@@ -1273,6 +1287,8 @@ export class Compilation {
       const unit = this.modules[load.first]
       this.storeBridge = unit
       const bridge = unit.checker.program
+      // The page calls its exports, though no command line can name it.
+      bridge.named = true
       for (const imp of bridge.imports) {
         const struct = reader.plan.structOf(imp.localName)
         if (struct !== null) {
@@ -1297,7 +1313,7 @@ export class Compilation {
       return
     }
     for (const unit of this.modules) {
-      if (unit.packageName !== ROOT_PACKAGE) {
+      if (!offersToHost(unit.checker.program, this.opts.strictExports)) {
         continue
       }
       for (const sig of unit.checker.program.functions) {
@@ -2441,8 +2457,8 @@ export class Compilation {
 
   /**
    * Marks the functions a build that describes its exports hands a host
-   * (`FunctionSig.described`): the root package's own, outside a host module,
-   * as `externalFunctions` in `src/interop/abi.ts` lists them, generic
+   * (`FunctionSig.described`): those of the modules `offersToHost` answers yes
+   * for, as `externalFunctions` in `src/interop/abi.ts` lists them, generic
    * instances included. After every instantiation is drained and before
    * anything asks a signature its `Result` ABI, so its callers, its body and
    * every `declare` of it agree. The marking may name more than the listing
@@ -2454,7 +2470,7 @@ export class Compilation {
   private markHostDescribed(): void {
     for (const unit of this.modules) {
       const program = unit.checker.program
-      if (unit.packageName !== ROOT_PACKAGE || program.source.host) {
+      if (!offersToHost(program, this.opts.strictExports)) {
         continue
       }
       for (const sig of program.functions) {
@@ -2777,6 +2793,10 @@ export class Compilation {
       programs.push(unit.checker.program)
     }
     const mode = buildModeOf(this.opts, programs)
+    // A closed build has no host, so its exports keep their own names there.
+    if (!mode.closedWorld) {
+      hideFromHost(programs, this.opts.strictExports)
+    }
     // WP51 §5.2: no function reference crosses into code this compiler did not see.
     refuseHostReferences(contexts, mode)
     if (this.sink.hasErrors()) {
@@ -3456,10 +3476,13 @@ export class Compilation {
    * `unsafe`, whose opt-in is the import. What is judged is every function
    * outside code can call (`hostVisible`), so no build mode lets a denied
    * capability through: `main` in a closed `--link` build, and every
-   * host-visible function of every module in an open one. One error per refused capability, in the fixed order, spanned at the
-   * first call of its witness chain and naming the whole chain, so the reader
-   * sees how the program got there. Nothing here moves a byte of the IR: a
-   * program it accepts is the one the build compiles anyway.
+   * host-visible function of every module in an open one. An export no host is
+   * offered (`offersToHost`) is judged too: naming its file on the command line
+   * must not be what a policy turns on. One error per refused capability, in
+   * the fixed order, spanned at the first call of its witness chain and naming
+   * the whole chain, so the reader sees how the program got there. Nothing here
+   * moves a byte of the IR: a program it accepts is the one the build compiles
+   * anyway.
    */
   refuseCapabilities(): void {
     const allow = this.opts.allowCapabilities & this.manifestAllow
@@ -3659,7 +3682,8 @@ export class Compilation {
   /**
    * What a host can call, the functions `refuseHostlessBuiltins` and
    * `refuseTargetBuiltins` judge: `main`, and each exported function of the
-   * root package's own modules.
+   * root package's own modules, whether or not the command line names them, so
+   * the answer does not depend on which files it does name.
    */
   hostEntries(): FunctionSig[] {
     const judged: FunctionSig[] = []
@@ -5184,8 +5208,11 @@ export class Compilation {
     }
     for (const unit of this.modules) {
       const program = unit.checker.program
+      if (!offersToHost(program, this.opts.strictExports)) {
+        continue
+      }
       for (const sig of program.functions) {
-        if (sig.exported) {
+        if (sig.exported && sig.definedIn(program.source)) {
           this.refuseOverloadedExport(program.source, sig, sig.sourceName)
         }
       }
@@ -6096,13 +6123,19 @@ export class Compilation {
   /** The `--emit-panics` file, from the sites `check` settled (`panicsJson`). */
   panicsText(): string {
     const facts = this.analyze() // fills `analysisUnits` when nothing has yet
-    return panicsJson(this.analysisUnits, facts)
+    const spelled = this.spellProgramOnly(facts)
+    const text = panicsJson(this.analysisUnits, facts)
+    this.unspell(spelled)
+    return text
   }
 
   /** The `--emit-arena` file: every allocation site and its placement (`arenaJson`). */
   arenaText(): string {
     const facts = this.analyze()
-    return arenaJson(this.analysisUnits, facts, this.table)
+    const spelled = this.spellProgramOnly(facts)
+    const text = arenaJson(this.analysisUnits, facts, this.table)
+    this.unspell(spelled)
+    return text
   }
 
   /**
@@ -6414,6 +6447,45 @@ export class Compilation {
     return false
   }
 
+  /**
+   * Give every function `hideFromHost` marked the `$` a `hidden` one has
+   * (`spellCSymbolsApart`), so that it meets no C symbol of the library or of
+   * the host it is linked into. The facts stay under the old symbol too, which
+   * is how a caller's facts name the function. Whatever matches a fact's callees
+   * against the functions' symbols, as `narrowSandbox` does, comes before this.
+   *
+   * It runs long after the names C reserves and the ones a `declare function`
+   * binds are refused, which holds for an export of any root-package file:
+   * naming that file on the command line makes its exports C symbols.
+   *
+   * Answers the functions it respelled. A report that prints a function's LLVM
+   * name is written before `emit`, and so before `--emit-checked` and
+   * `narrowSandbox` read the old one, so it gives them to `unspell` once it is
+   * done.
+   */
+  spellProgramOnly(facts: FactsTable): FunctionSig[] {
+    const spelled: FunctionSig[] = []
+    for (const unit of this.modules) {
+      for (const sig of unit.checker.program.functions) {
+        const at = facts.indexOf(sig.name)
+        if (sig.programOnly && spellApart(sig)) {
+          spelled.push(sig)
+          if (at >= 0) {
+            facts.index.set(sig.name, at)
+          }
+        }
+      }
+    }
+    return spelled
+  }
+
+  /** Take back the `$` `spellProgramOnly` put at the end of each of these symbols. */
+  unspell(spelled: FunctionSig[]): void {
+    for (const sig of spelled) {
+      sig.name = sig.name.slice(0, sig.name.length - 1)
+    }
+  }
+
   /** Program-wide attribute analysis, then one IR module per source module. */
   emit(): EmittedModule[] {
     const facts = this.analyze()
@@ -6430,6 +6502,7 @@ export class Compilation {
       const net = (this.opts.sandboxCapabilities & (1 << capabilityIndex("net"))) !== 0
       this.opts.sandboxNetRings = net && fact !== null && fact.ringListen ? this.netRings : 0
     }
+    this.spellProgramOnly(facts)
     this.opts.panicSites = this.guardsPanics()
     this.opts.compactLinks = this.compressesLinks()
     this.opts.rootSymbols = this.rootSymbols()

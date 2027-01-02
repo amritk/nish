@@ -448,9 +448,9 @@ const checkDirectives = async ({ work, nish, root, check, shown }) => {
   )
 }
 
-/** Builds `source` as a static library and its bindings in `out`. */
-const buildLibrary = (nish, source, out) => {
-  const line = [source, "-o", `${out}/`, "--lib", "static", "--link", path.join(out, "liblib.a")]
+/** Builds `sources` as a static library and its bindings in `out`. */
+const buildLibrary = (nish, sources, out) => {
+  const line = [...sources, "-o", `${out}/`, "--lib", "static", "--link", path.join(out, "liblib.a")]
   line.push("--emit-header", path.join(out, "lib.h"), "--emit-rust", path.join(out, "lib.rs"))
   return nish(line)
 }
@@ -468,7 +468,10 @@ const checkHosts = async ({ work, nish, root, check, shown }) => {
     const own = path.join(dir, "lib.ts")
     const source = fs.existsSync(own) ? own : path.join(root, "tests", "hpp", name, "lib.ts")
     const out = path.join(work, name)
-    const lib = await buildLibrary(nish, source, out)
+    // `host.rs` calls what `cord.ts` exports too, so the build names it.
+    const cord = path.join(dir, "cord.ts")
+    const sources = fs.existsSync(cord) ? [source, cord] : [source]
+    const lib = await buildLibrary(nish, sources, out)
     check(`rust ${name}: the library builds, and writes its bindings`, lib.status === 0, shown(lib))
     if (lib.status !== 0) {
       return

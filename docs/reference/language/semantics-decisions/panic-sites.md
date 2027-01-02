@@ -663,7 +663,10 @@ even beside the unproven one (`tests/link/std_bytes_copy_held_mixed`).
 Three kinds of callee are not held call by call.
 
 A function a host may call holds nothing, since no call in the program proves
-the host's (`caller_contract_exported`).
+the host's (`caller_contract_exported`). Without `--no-strict-exports`, an
+export of a file the command line does not name is not one, so it is held call by call
+(`tests/link/named_files_contract`, and `named_files_contract_named` where the
+file is named).
 
 A function passed as a value or dispatched is all or nothing: one unproven
 call, which a dispatcher's always is, leaves every call reaching the `panic`

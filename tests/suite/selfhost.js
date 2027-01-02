@@ -5891,7 +5891,7 @@ export const selfHostingSections = async () => {
       // runs them.
       for (const [workspaceName, wantDefines] of [
         ["package_symlink", ["@app2.twice(", "@shared.val("]],
-        ["package_workspace", ["@foo.foo(", "@foo.helper(", "@helper("]],
+        ["package_workspace", ["@foo.foo(", "@foo.helper(", "@helper$("]],
       ]) {
         const ourDir = path.join(shipDir, `${workspaceName}-stage1`) + path.sep
         fs.rmSync(ourDir, { recursive: true, force: true })

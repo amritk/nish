@@ -1,1 +1,1 @@
---emit-header build/test/link/builder_export_header/greeting.h
+tests/link/builder_export_header/greeting.ts --emit-header build/test/link/builder_export_header/greeting.h

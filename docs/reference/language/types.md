@@ -147,10 +147,12 @@ functions of one module. One whose payloads are both scalars but too wide
 for the word (an `i64`, `u64` or `f64` arm) is passed and returned as
 `{ i1, i64, i64 }` between any two Nish functions, across modules and into
 `std/` included, so it is never allocated in an arena; only a host boundary
-keeps the pointer for it: a root-package export the build describes to a
+keeps the pointer for it: an export the build describes to a
 host (`--emit-header`, `--emit-napi`, a wasm module's exports), every
 function under `--no-strict-exports`, and a foreign function. A `std/`
-export is never described, so it passes the arms in those builds too, and a
+export is never described, nor, without that flag, is that of a file the
+command line does not name (`tests/link/named_files_result`), so each passes the arms in those
+builds too, and a
 plain native build's exports pass them as well: only the listing
 `--emit-header` writes (or `--no-strict-exports`) is the C contract for a
 wide `Result`. In C, a `nish_result_<T>_<E>_word` by value, and a
@@ -1293,19 +1295,21 @@ is one the pass gives up on: it keeps the checker's widened state. Only the
 compatibility dialect's [`labels`](semantics-decisions/the-compatibility-dialect.md#labels) feature (`--compat` or
 `--compat=labels`, or `nish.compat` in `package.json`) accepts such a loop.
 
-**Across a sidecar.** A union has no C spelling yet, so a function exported
-through `--emit-header` or `--emit-napi` whose parameter or return holds a
-union is refused, and so is a union-holding field of any class or interface
-the compilation declares, exported or not, under a flag that lays the classes
-out as C structs (`--emit-header`, `--emit-napi`, `--emit-napi-async`): a
-header lays out every class and interface of the program, a private one too
-(`reject_union_private_field`). A build with `--emit-dts` alone describes no
-class, so there a union field of a class only the module reads — root
-storage's graph among them — is accepted; a union in an exported function's
-parameter or result is still refused under every sidecar flag. The message is
+**Across a sidecar.** A union has no C spelling yet, so a function that a
+file the command line names exports through `--emit-header` or `--emit-napi`
+is refused when a parameter or its return holds a union (every function of the
+package, under `--no-strict-exports`), and so is a union-holding field of any
+class or interface the compilation declares, exported or not, under a flag
+that lays the classes out as C structs (`--emit-header`, `--emit-napi`,
+`--emit-napi-async`): a header lays out every class and interface of the
+program, a private one too (`reject_union_private_field`). A build with
+`--emit-dts` alone describes no class, so there a union field of a class only
+the module reads — root storage's graph among them — is accepted; a union in
+the parameter or result of such a function is still refused under every
+sidecar flag. The message is
 `` `tagOf`'s parameter `s` is `Circle | Square`, which holds a union no sidecar can describe: a union has no C spelling in this version ``
 (NL4009, `reject_union_export_param`, `reject_union_export_return`,
 `reject_union_export_field`, `reject_union_export_array_field`). Unions
-cross Nish modules freely (`tests/link/union_export`). A string enum in an
-exported function's signature is refused under the same flags for a reason
+cross Nish modules freely (`tests/link/union_export`). A string enum in the
+signature of such a function is refused under the same flags for a reason
 of its own (NL4019, [String enums](declarations.md#string-enums)).

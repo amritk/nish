@@ -1,6 +1,6 @@
 // #4383: `run`'s own signature is only numbers, but `ops.ts` and `pick.ts`
-// export what this file imports, and a library build lets a host call every
-// export of the package. NL2733 names each export, its file and the two ways out.
+// export what this file imports, and the command names both, so a host can call
+// their exports. NL2733 names each export, its file and the two ways out.
 import { Stage } from "./ops"
 import { pick } from "./pick"
 

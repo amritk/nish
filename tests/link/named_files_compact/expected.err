@@ -1,0 +1,1 @@
+co.ts:7:14: error: `Cell` implements `Compact`, and `--emit-napi` builds an addon Node loads into its own process

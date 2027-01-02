@@ -510,7 +510,8 @@ const keepExit = (tables: RangeTables, bodies: RangeBody[], at: i32, walk: Bound
 
 /**
  * Whether every call to `sig` is one the pass can see: the rules in the
- * header, less the last, which is found by scanning.
+ * header, less the last, which is found by scanning. An export a host is not
+ * offered (`offersToHost`) still counts as visible here.
  */
 const takesEntryFacts = (sig: FunctionSig, mode: BuildMode, isEntry: boolean): boolean =>
   !hostVisible(mode, sig.exported, isEntry) &&

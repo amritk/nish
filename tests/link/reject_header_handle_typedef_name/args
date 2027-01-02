@@ -1,1 +1,1 @@
---emit-header build/test/link/reject_header_handle_typedef_name.h
+tests/link/reject_header_handle_typedef_name/conn.ts --emit-header build/test/link/reject_header_handle_typedef_name.h

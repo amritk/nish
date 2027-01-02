@@ -1,1 +1,1 @@
---allow-panics
+tests/link/std_bytes_window_unproven/done.ts --allow-panics

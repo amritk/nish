@@ -1150,6 +1150,66 @@ export const wasiLinksSections = async () => {
       }
     }
 
+    // ---- named_files: what a module exports of a file the build does not name -------
+    // `api.ts` calls `twice` of `util.ts`. Named alone, it is all a page gets: the
+    // `wasm-host` link exports what the loader calls, and `--profile wasm`, which
+    // exports every symbol, can offer `twice` only under the name no source spells.
+    if (!only || "named_files".includes(only) || "wasm-host".includes(only)) {
+      const why = wasmHostTools()
+      if (why !== null) {
+        skip(`named_files wasm exports: ${why}`)
+      } else {
+        const dir = path.join(buildDir, "named-files-wasm")
+        fs.rmSync(dir, { recursive: true, force: true })
+        fs.mkdirSync(dir, { recursive: true })
+        fs.writeFileSync(
+          path.join(dir, "api.ts"),
+          'import { twice } from "./util"\n\nexport const quad = (n: f64): f64 => twice(twice(n))\n'
+        )
+        fs.writeFileSync(path.join(dir, "util.ts"), "export const twice = (n: f64): f64 => n + n\n")
+        for (const [stem, sources, offered] of [
+          ["alone", ["api.ts"], { "wasm-host": "quad", wasm: "quad twice$" }],
+          ["both", ["api.ts", "util.ts"], { "wasm-host": "quad twice", wasm: "quad twice" }],
+        ]) {
+          const named = sources.length > 1
+          const out = path.join(dir, stem)
+          const loader = path.join(out, "api.d.ts")
+          const built = spawnNish(
+            [...sources, "--target", "wasm32", "--memories", "1", "--emit-dts", loader, "-o", `${stem}/`],
+            { cwd: dir, encoding: "utf8", timeout: 120000 }
+          )
+          check(
+            `named_files ${stem}: the .d.ts ${named ? "declares" : "is silent on"} \`twice\``,
+            built.status === 0 && /\btwice\b/.test(fs.readFileSync(loader, "utf8")) === named,
+            shown(built)
+          )
+          if (built.status !== 0) {
+            continue
+          }
+          for (const profile of ["wasm-host", "wasm"]) {
+            const file = path.join(out, `${profile}.wasm`)
+            const linked = wasmHostLink(
+              [path.join(out, "api.ll"), path.join(out, "util.ll")],
+              ["-o", file, "--profile", profile, "--memories", "1"]
+            )
+            const names =
+              linked.status === 0
+                ? WebAssembly.Module.exports(new WebAssembly.Module(fs.readFileSync(file)))
+                    .map((e) => e.name)
+                    .filter((name) => /^(quad|twice)/.test(name))
+                    .sort()
+                    .join(" ")
+                : shown(linked)
+            check(
+              `named_files ${stem}: --profile ${profile} exports ${offered[profile]}`,
+              names === offered[profile],
+              names
+            )
+          }
+        }
+      }
+    }
+
     // ---- wasm-memories: every crossing goes through the exchange area (WP59 S2) -----
     // Under NISH_WASM_MEMORIES=2 the page reads memory 1 alone, so the loader moves
     // every array and string through the exchange area and a storage program's
@@ -1788,6 +1848,8 @@ export const wasiLinksSections = async () => {
           const compiled = spawnNish(
             [
               at(`${stem}.ts`),
+              // main.ts's page calls exports of page.ts too.
+              ...(stem === "main" ? [at("page.ts")] : []),
               "--allow-panics",
               "--target",
               "wasm32",
@@ -2640,7 +2702,7 @@ export const wasiLinksSections = async () => {
       )
 
       // The loader answers one member per name, so a store class takes none that is
-      // there already: its own, and the functions the other modules export.
+      // there already: its own, and the functions the other files the build names export.
       const loaderNames = ["memory", "layout", "views", "threads"]
       const takers = [
         ...good.filter((line) => line.startsWith("import")),
@@ -2660,19 +2722,55 @@ export const wasiLinksSections = async () => {
         )
       }
       fs.writeFileSync(path.join(dir, "named.ts"), "export const Good = (): i32 => 7\n")
-      const named = refusal("same", [
-        'import { Good as seven } from "./named"',
-        ...good,
-        "export const n = (): i32 => seven()",
-      ])
+      const same = ['import { Good as seven } from "./named"', ...good, "export const n = (): i32 => seven()"]
+      const named = refusal("same", same, [path.join(dir, "named.ts"), ...wasm])
       check(
-        "store_class: a store class named like a function another module exports is refused",
+        "store_class: a store class named like a function another named file exports is refused",
         refuses(named, "`Good` is the name of a function"),
         shown(named)
       )
+      // The loader has no member for an export of a file the build does not name.
+      const unnamed = refusal("same", same)
+      check(
+        "store_class: a store class may share the name of an export no host is offered",
+        unnamed.status === 0,
+        shown(unnamed)
+      )
+      // A store class in such a file is the program's own: no bridge, nothing in the
+      // declarations or the loader, and no symbol of it that a linker can see.
+      fs.writeFileSync(path.join(dir, "inner.ts"), `${good.join("\n")}\n`)
+      const keeps = [
+        'import { Rt } from "nish/signals"',
+        'import { Good } from "./inner"',
+        "export const first = (): i32 => new Good(new Rt()).n.peek()",
+      ]
+      const own = refusal("own", keeps)
+      const ownOut = path.join(dir, "own-out")
+      const written = (file) => (fs.existsSync(file) ? fs.readFileSync(file, "utf8") : "")
+      const loader = [".d.ts", ".mjs"].map((end) => written(path.join(dir, `own${end}`)))
+      const innerIr = written(path.join(ownOut, "inner.ll"))
+      const seen = innerIr
+        .split("\n")
+        .filter((line) => line.startsWith("define ") && !/^define (?:hidden|internal) /.test(line))
+      check(
+        "store_class: a store class in a file the build does not name stays hidden from the page",
+        own.status === 0 &&
+          !fs.existsSync(path.join(ownOut, "own.store.ll")) &&
+          !fs.existsSync(path.join(ownOut, "inner.store.ll")) &&
+          loader.every((text) => text.includes("first") && !text.includes("Good")) &&
+          innerIr.includes("Good") &&
+          seen.length === 0,
+        `${shown(own)}\n${seen.join("\n")}`
+      )
+      // Naming that file as well offers its exports, so the class is refused there.
+      const second = refusal("own", keeps, [path.join(dir, "inner.ts"), ...wasm])
+      check(
+        "store_class: a store class in a second file the build names stays refused",
+        refuses(second, reached),
+        shown(second)
+      )
       // The class is hidden from the page, not from the program: a module the entry
-      // imports may import it back and call its methods. The class holds no signal,
-      // because an export outside the entry that reaches an `Rt` through one is refused.
+      // imports may import it back and call its methods.
       fs.writeFileSync(
         path.join(dir, "asks.ts"),
         'import { Good } from "./back"\nexport const ask = (g: Good): i32 => g.one()\n'
@@ -3698,13 +3796,14 @@ export const wasiLinksSections = async () => {
             "[5,5]",
             { arena: false, crosses: false },
           ],
-          // The loader carries what a module the entry imports exports too.
+          // The loader carries what a second named module exports too.
           [
             "nested",
             'import { shout } from "./shout.ts"\nexport const size = (n: i32): i32 => shout(n).length\n',
             ["shout", "1"],
             '["HEY","HEY"]',
             { arena: true, crosses: true },
+            [path.join(bareDir, "shout.ts")],
           ],
           [
             "summed",
@@ -3712,6 +3811,7 @@ export const wasiLinksSections = async () => {
             ["total", "i32[1,2,3]"],
             "[6,6]",
             { arena: true, crosses: true },
+            [path.join(bareDir, "total.ts")],
           ],
           // It carries neither a standard module's exports nor an export whose signature it
           // skips (an array with no typed array, one of strings included, a class, a callback, a

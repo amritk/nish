@@ -1,0 +1,3 @@
+define noundef double @twice(double noundef %n)
+define noundef double @quad(double noundef %n)
+declare noundef double @twice(double noundef)

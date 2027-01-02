@@ -1,0 +1,1 @@
+tests/link/named_files_reached_first/api.ts --emit-header build/test/link/named_files_reached_first.h

@@ -264,7 +264,7 @@ import { FLAG_USING, Node, NodeKind, bindsHiddenReceiver, nodeName } from "../sy
 import { compatMetadata } from "../features/compat/compat"
 import { Options } from "../driver/options"
 import { ROOT_PACKAGE } from "../driver/packages"
-import { handedToHost, typedView } from "../interop/abi"
+import { typedView } from "../interop/abi"
 import { isFallibleText, isNullableText, wasmCarries } from "../interop/wasm"
 import { TbaaCache } from "./tbaa"
 import { irEscapeInto, StringBuilder } from "../support/strings"
@@ -321,6 +321,7 @@ import {
   buildsPageModule,
   buildsWasmModule,
   callsWasmC,
+  handedToHost,
   isFreestandingWasmBuild,
   isWasmBuild,
 } from "../checker/visibility"
@@ -882,13 +883,14 @@ export class Emitter {
     // Linkage: exported functions are always external (they are the module's
     // ABI). Every other function is `internal` unless --no-strict-exports.
     // WP29: a function another module's instantiation calls is `hidden`
-    // instead — in the final link, and exported from nothing.
+    // instead — in the final link, and exported from nothing. So is an export
+    // no host is offered, which the program's other modules call.
     if (this.isLibraryCopy(sig)) {
       // WP32: a copy of a `std/collections.ts` function is private to this
       // module whatever its declaration says. Its `Result` ABI stays the one
       // its declaration picks, and the library has no `Result` in it.
       this.fn.linkage = "internal"
-    } else if (sig.hidden || sig.refHidden) {
+    } else if (sig.hidden || sig.refHidden || sig.programOnly) {
       // WP51 §2.3: a reference member another module's dispatcher calls is
       // `hidden` too, but keeps its entry facts, as its body is not copied.
       this.fn.linkage = "hidden"
@@ -1033,7 +1035,7 @@ export class Emitter {
       this.fn.emit("ret void")
     }
     if (suspends(sig)) {
-      if (writesAddonShim(this.opts) && handedToHost(this.opts, this.program, sig)) {
+      if (writesAddonShim(this.opts) && handedToHost(this.program, this.opts.strictExports, sig)) {
         this.module.addFunction(emitAsyncEntry(this, sig))
       }
       transformAsync(this, sig)
@@ -2143,7 +2145,7 @@ export class Emitter {
   pageExports(): string {
     const names = new StringBuilder()
     for (const sig of this.program.functions) {
-      if (jsonRouteOf(sig) === JSON_NONE && handedToHost(this.opts, this.program, sig)) {
+      if (jsonRouteOf(sig) === JSON_NONE && handedToHost(this.program, this.opts.strictExports, sig)) {
         names.add(` ${sig.name}`)
       }
     }

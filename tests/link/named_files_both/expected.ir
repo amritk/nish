@@ -1,0 +1,4 @@
+define noundef double @quad(double noundef %n)
+define noundef double @twice(double noundef %n)
+declare noundef double @twice(double noundef)
+define noundef double @Counter.add(

@@ -43,8 +43,9 @@
 #          strings and I/O still need a WASI runtime and are not available.
 #   wasm-host  the wasm profile's module for a page (WP50 stage 1): the same
 #          inputs, linked with an explicit export list instead of exporting
-#          everything -- the program's own exported functions, never those of
-#          a package or `nish/` module it imports, `memory`, and,
+#          everything -- the exported functions of the files the compile
+#          named, never those of a file, a package or a `nish/` module they
+#          import, `memory`, and,
 #          when runtime-wasm.c is linked or an input carries a
 #          `; nish.arena` line, the arena entry points the
 #          `--emit-dts` loader calls (nish_arena_mark, nish_arena_release,
@@ -2274,8 +2275,8 @@ case "$profile${lib:+ library}" in
       fi
       # The export list. IR compiled for a page names the functions the page may
       # call on its `; nish.exports` line (src/codegen/emit.ts, `pageExports`):
-      # those the generated loader and `.d.ts` list, so the root package's, and
-      # none in a dependency package's module. An export is a root
+      # those the generated loader and `.d.ts` list, so the ones of the files the
+      # compile named, and none in a module they import. An export is a root
       # `--gc-sections` keeps, so exporting a dependency's functions would ship
       # every one the program never calls. wasm-ld exports `memory` itself.
       #

@@ -1,1 +1,1 @@
---allow-panics
+tests/link/window_contract_guard_facts/done.ts --allow-panics

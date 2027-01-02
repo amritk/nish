@@ -769,8 +769,10 @@ The guard stays the function's own, and the default refuses it, when:
 - **the function is a value**: a function kept in a field or a variable, or
   handed to another function (`map(xs, f)`, `s.spawn(f, …)`), is called where
   no caller's test can be seen;
-- **a host calls it**: a function exported for a host to call by its symbol
-  has callers the compiler never sees.
+- **a host calls it**: a function exported from a file you name on the command
+  may have callers the compiler never sees, and is judged that way in every
+  build, `--link` too. One exported from a file you only import does not, unless
+  you pass `--no-strict-exports`, so its callers' tests can prove it.
 
 A guard with a window shape, `(buf, off, len)`, is proved by its own rule
 ([Panic sites](../../reference/language/semantics-decisions/panic-sites.md),

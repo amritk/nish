@@ -1,1 +1,1 @@
-format.ts, which is not the entry, but this build lets a host call every export of this package
+format.ts, which this build names, so a host can call it: drop the `export` if no other file uses it, or leave the file out of the command

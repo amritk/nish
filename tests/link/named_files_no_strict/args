@@ -1,0 +1,1 @@
+--no-strict-exports --emit-header build/test/link/named_files_no_strict.h

@@ -1,0 +1,4 @@
+{"functions":[
+{"name":"main","symbol":"nish_main","module":"tests/link/named_files_callback/main.ts","line":8,"panics":[{"kind":"call","line":9,"column":3,"callee":"visit","via":"panic"},{"kind":"ffi-callback","line":10,"column":10,"proven":false}]},
+{"name":"visit","symbol":"visit$","module":"tests/link/named_files_callback/util.ts","line":2,"panics":[{"kind":"panic","line":4,"column":5,"proven":false,"obligation":true},{"kind":"oom","line":6,"column":15,"allowed":true}]}
+]}

@@ -44,11 +44,11 @@ import { faultProven, isFaultGuard } from "../contracts/fault"
 import { isNetExport, isTermExport, netRangeBuffer } from "../checker/nish-modules"
 import { Node, NodeKind } from "../syntax/nodes"
 import { ALLOW_PANICS_FLAG, DENY_MISUSE_FLAG } from "../driver/options"
-import { ROOT_PACKAGE } from "../driver/packages"
 import { CheckedProgram, FunctionSig, isArraySliceInstance } from "../checker/program"
 import { isSimdAccess } from "../features/simd/simd"
 import { addJsonQuoted, StringBuilder } from "../support/strings"
 import { T_I32, T_STRING, TypeTable, isNarrowSigned, isUnsigned } from "../checker/types"
+import { handedToHost } from "../checker/visibility"
 import { isWindowGuard } from "../contracts/window"
 
 // The kinds. The number is internal and never reused, so a kind added later
@@ -524,11 +524,21 @@ export const resolvePanicSites = (
     for (const sig of program.functions) {
       const f = listedFacts(program, facts, sig)
       if (f !== null) {
-        keepSites(program, facts, may, reach, ordered, sig, f, hostCalls(program, strictExports, sig))
+        keepSites(program, facts, may, reach, ordered, sig, f, calledFromOutside(program, strictExports, sig))
       }
     }
   }
 }
+
+/**
+ * Whether code this program does not hold can call `sig`, with arguments no
+ * call the compiler sees stands for: a host that is offered it by its symbol
+ * (`handedToHost`), or C that was given it as a callback
+ * (`FunctionSig.callback`), whichever file or package it sits in and whether
+ * or not it is exported.
+ */
+const calledFromOutside = (program: CheckedProgram, strictExports: boolean, sig: FunctionSig): boolean =>
+  sig.callback || handedToHost(program, strictExports, sig)
 
 /**
  * A caller contract's panics are its callers' (#2296), once every call into
@@ -542,8 +552,8 @@ export const resolvePanicSites = (
  * every caller reach the check (#2471). A forward's own call into
  * the contract it forwards to (`preconditionForward`) is proven exactly when
  * its holder is held, and the target is held only while every holder of a
- * forward into it is. Never held for a function a host calls by its symbol,
- * or one some function reaches with no call of its own that names it (a
+ * forward into it is. Never held for a function code outside the program calls
+ * (`calledFromOutside`), or one some function reaches with no call of its own that names it (a
  * routed `nish/map` method). Held per call (`split`) only where no call into
  * it can be one that holds nothing: not for a forward's target (`targets`),
  * whose holder decides it; not for one given as a function argument
@@ -629,7 +639,7 @@ const holdCallerContracts = (units: AnalysisUnit[], facts: FactsTable, strictExp
         // Once, from the module that defines it, not once per module listing it.
         sig.definedIn(program.source) &&
         !unnamed.has(sig.name) &&
-        !hostCalls(program, strictExports, sig) &&
+        !calledFromOutside(program, strictExports, sig) &&
         f !== null
       ) {
         if (!unproven.has(sig.name)) {
@@ -962,25 +972,6 @@ const keepWindowGuards = (program: CheckedProgram, facts: FactsTable): void => {
   }
 }
 
-/**
- * Whether a host can call `sig` by its symbol, with arguments no caller in the
- * program checked: one of the root package's external functions, as
- * `externalFunctions` (`src/interop/abi.ts`) lists them for the sidecars.
- */
-const hostCalls = (program: CheckedProgram, strictExports: boolean, sig: FunctionSig): boolean => {
-  const main = program.entryMain
-  if (main !== null && main === sig) {
-    return false
-  }
-  return (
-    program.packageName === ROOT_PACKAGE &&
-    !program.source.host &&
-    sig.definedIn(program.source) &&
-    (sig.exported || !strictExports) &&
-    !sig.compileTimeOnly()
-  )
-}
-
 /** Whether `site` is a forwarding method's call into its guard, which its callers' tests prove. */
 const forwardSite = (sig: FunctionSig, site: PanicSite): boolean => {
   const forward = sig.windowForward ?? sig.faultForward
@@ -1137,7 +1128,7 @@ const keepSites = (
   const named = new StringSet()
   // A contract guard its callers hold lists its own check as proven: each
   // call into it is the site, and counting both would count the check twice.
-  // A host that calls the guard by its symbol is a caller no site stands for,
+  // A host or a C callback that calls the guard is a caller no site stands for,
   // so that guard lists its check as it is.
   // An array slice's check is its callers' in the same way.
   const held: Node | null = f.callerProven && !hostCalled ? (contractCheck(sig) ?? sliceCheck(sig)) : null
@@ -1231,7 +1222,9 @@ export const panicsJson = (units: AnalysisUnit[], facts: FactsTable): string => 
       addJsonQuoted(out, program.source.path)
       out.add(`,"line":${program.source.lineOf(sig.decl.start)},"panics":[`)
       let comma = false
-      while (at < program.panicSites.length && program.panicSites[at].fn === sig.name) {
+      // By position, since `Compilation.panicsText` may have respelled `sig` after its sites were listed.
+      const self = facts.indexOf(sig.name)
+      while (at < program.panicSites.length && facts.indexOf(program.panicSites[at].fn) === self) {
         out.add(comma ? "," : "")
         comma = true
         siteJson(out, program, facts, sig, program.panicSites[at])

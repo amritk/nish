@@ -44,6 +44,7 @@ tests/link/compat_overloads_feature/main.ts  # overload signatures are written o
 tests/link/compat_overloads_incompatible/main.ts  # overload signatures are written on a function declaration, which an arrow cannot carry (WP28 C1)
 tests/link/compat_overloads_no_match/main.ts  # overload signatures are written on a function declaration, which an arrow cannot carry (WP28 C1)
 tests/link/compat_overloads_return/main.ts  # overload signatures are written on a function declaration, which an arrow cannot carry (WP28 C1)
+tests/link/named_files_napi/util.ts  # overload signatures are written on a function declaration, which an arrow cannot carry (WP28 C1)
 
 # A host module that keeps the `function` form src/features/module-storage/host.ts still reads.
 tests/host-import/unimported/counter.ts  # create-vite's counter.ts as it ships: the host reader takes a `function` export too

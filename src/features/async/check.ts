@@ -20,8 +20,8 @@ import { AwaitEdge, CheckedProgram, FunctionSig } from "../../checker/program"
 import { recordRegionCall } from "../region/rules"
 import { Scope } from "../../checker/symbols"
 import { T_BOOL, T_ERROR, T_I32, T_I64, T_STRING, T_VOID, TypeTable, isNumeric } from "../../checker/types"
+import { handedToHost } from "../../checker/visibility"
 import { Options } from "../../driver/options"
-import { handedToHost } from "../../interop/abi"
 import { Node, NodeKind, isPlainSlot } from "../../syntax/nodes"
 
 /** The arity of `awaitAll` and `raceAll`, WP24 §9.3's fixed-arity join. */
@@ -716,7 +716,7 @@ export const writesAddonShim = (opts: Options): boolean =>
  */
 export const waitForSpawned = (program: CheckedProgram, opts: Options): void => {
   for (const sig of program.functions) {
-    if (!sig.isAsync() || !handedToHost(opts, program, sig)) {
+    if (!sig.isAsync() || !handedToHost(program, opts.strictExports, sig)) {
       continue
     }
     const { start, end } = sig.decl

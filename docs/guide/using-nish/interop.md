@@ -43,11 +43,19 @@ A host calls the exported function as it is compiled, with every argument: a
 JavaScript or C caller passes it, and a rest parameter `...xs: f64[]` takes one
 plain `Float64Array`.
 
+**A host gets the functions exported by the files you name on the command.** An
+exported function of a file yours only imports stays inside the program: no file
+the flags below write declares it, and C code that calls it does not link. The
+header may still define the struct of a class or interface from that file. To
+hand the function out too, name its file as well, `nish api.ts util.ts …`, or
+export a function that calls it from a file you name. `--no-strict-exports`
+hands over every function of your package instead.
+
 A compile writes the IR and, with these flags, the file each host needs:
 
 | Flag | Writes | For |
 | --- | --- | --- |
-| `--emit-header <file.h>` | C prototypes for every exported function | a C or C++ host |
+| `--emit-header <file.h>` | C prototypes for every exported function of the files you name, or for every function of your package under `--no-strict-exports` | a C or C++ host |
 | `--emit-hpp <file.hpp>` | a C++17 header over that one: owning handle classes, `std::string_view`, spans and results | a C++ host |
 | `--emit-rust <file.rs>` | Rust bindings over that one, with no `unsafe` for the caller | [a Rust host](rust.md) |
 | `--emit-napi <shim.c>` | an N-API shim, compiled into a `.node` addon | Node, as native code |
@@ -218,7 +226,8 @@ A game — a framebuffer, keys, sounds, a loop at the display's rate — has a
 page of its own: [Writing a browser game](browser-games.md).
 
 For a page, compile with `--target wasm32` and link with the `wasm-host`
-profile instead. It exports your program's own exported functions, `memory`,
+profile instead. It exports the exported functions of the files you name (every function of your
+package, under `--no-strict-exports`), `memory`,
 and the runtime's entry points a loader may call: the arena's (`nish_arena_mark`,
 `nish_arena_release` and the rest) when `runtime-wasm.c` is among the inputs. A
 two-memory module also has the page helpers (`nish_page_copy_in` and the
@@ -913,7 +922,7 @@ rewrite in the message. The one that surprises people is NL4026: a `Map`, a
 `private`, because the runtime moves a store's objects between calls. Keep an
 array of a class instead.
 
-Three more limits:
+Four more limits:
 
 - An enum does not cross. Keep it `private`, and give the page a `string` or an
   `i32` that stands for it.
@@ -922,6 +931,8 @@ Three more limits:
   `Signal` of one needs `--allow-panics`, because `set` checks the range.
 - A program that loads `nish:region` or `nish/threads` cannot export a store
   class (NL4034).
+- Export it from the entry, the first file you give the build. The page does not
+  get a store class from a file the program only imports.
 
 `--emit-dts` writes the loader the page calls. `-o` names a directory,
 because the compiler writes `counter.store.ll` beside `counter.ll`, and the
@@ -1506,6 +1517,10 @@ does.
   what it owns is outside.
 - **Get one from a function that returns it.** The header declares the
   constructor too, but it fills in an object only Nish can allocate.
+- **Name the file that declares the handle to get its methods.** With `Log` in
+  `log.ts`, compile `nish api.ts log.ts …`. Without `log.ts`, the header has
+  `Log_free` when a function of `api.ts` takes or returns a `Log`, and no other
+  method of it. With `--no-strict-exports` it has them all either way.
 
 ## Calling C from Nish: `declare function`
 

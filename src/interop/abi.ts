@@ -26,8 +26,6 @@
 import { analyzeFunctions, AnalysisUnit, FunctionFacts } from "../analysis/attributes"
 import { CLI } from "../driver/branding"
 import { Compilation, ModuleUnit } from "../driver/compilation"
-import { Options } from "../driver/options"
-import { privateAbi } from "../codegen/result"
 import { firstHolder, holdsBuilder } from "../features/builder/check"
 import {
   HandleFinding,
@@ -38,19 +36,12 @@ import {
 } from "../features/handles/handles"
 import { isSecretStruct, secretFieldOf } from "../features/secret/secret"
 import { StringMap, StringSet } from "../support/map"
-import { ROOT_PACKAGE } from "../driver/packages"
 import { hasFunctionParameter, isCollectionStruct } from "../checker/generics"
+import { handedToHost, offersToHost } from "../checker/visibility"
+import { ROOT_PACKAGE } from "../driver/packages"
 import { basename } from "../support/paths"
 import { Node, NodeKind } from "../syntax/nodes"
-import {
-  CheckedProgram,
-  EnumInfo,
-  FieldInfo,
-  FunctionSig,
-  STRUCT_CLASS,
-  StructInfo,
-  TemplateInfo,
-} from "../checker/program"
+import { EnumInfo, FieldInfo, FunctionSig, STRUCT_CLASS, StructInfo, TemplateInfo } from "../checker/program"
 import { splitByte, StringBuilder } from "../support/strings"
 import {
   K_ARRAY,
@@ -152,50 +143,8 @@ export const withoutHandles = (fns: ExternalFunction[]): ExternalFunction[] =>
   fns.filter((fn) => !fn.namesHandle)
 
 /**
- * Whether `sig`, one of `program`'s functions, is one a host may be handed: the
- * test `externalFunctions` lists by. The emitter asks it too, for the
- * `; nish.exports` line `scripts/build.sh` takes a `wasm-host` module's export
- * list from, so the module exports what the sidecars describe.
- */
-export const handedToHost = (opts: Options, program: CheckedProgram, sig: FunctionSig): boolean => {
-  // WP21 S1: a dependency package's `export` is an export to an Nish
-  // consumer, not a promise to a C host -- wp21-packages.md sections 1 and 4
-  // are explicit that a package's artifact rows are a narrowed projection of
-  // what an Nish consumer sees, and that the projection is the embedding
-  // program's to choose. So the foreign surface is the root package's, which
-  // for every single-package program is all of it and changes nothing.
-  //
-  // Re-exporting a dependency's function from the root package is how it
-  // should reach the C ABI, and that needs `export { f } from`, which the
-  // language does not have. So it waits on that construct rather than on a
-  // stage of WP21: none of S3, S4 or S5 owns it (wp21-packages.md 10d).
-  //
-  // WP50 S2: a host module's functions are the page's, imported by the
-  // module, never exported from it.
-  if (program.packageName !== ROOT_PACKAGE || program.source.host) {
-    return false
-  }
-  const entryMain = program.entryMain
-  if (!sig.definedIn(program.source) || (entryMain !== null && sig === entryMain)) {
-    return false
-  }
-  // WP89 S3b: an exported `declare function` is a C function this program
-  // calls, offered to the modules that import it, not a symbol it defines for
-  // a host. A sidecar declaring it would describe C's own function as the
-  // program's (`export_declare_header`).
-  //
-  // A private function is `internal`, so no host can name it (the linkage
-  // condition, WP31 §9).
-  //
-  // WP29: an instantiation that was given a function, or an arrow lifted out
-  // of one, is a symbol of the compiled program and nothing a host can call by
-  // name, so no sidecar describes it.
-  return !sig.foreign() && !privateAbi(opts, sig.exported) && !sig.compileTimeOnly()
-}
-
-/**
- * Every function of the *root package* that is an external symbol of the final
- * link, in module and source order: exported functions always, non-exported
+ * Every function of a module `offersToHost` answers yes for that is an external
+ * symbol of the final link, in module and source order: exported functions always, non-exported
  * ones unless `--strict-exports` made them `internal`. The entry
  * `export const main` is excluded: it is emitted as `@nish_main` behind the
  * process entry wrapper and is not a library call, and since WP21 S1 a
@@ -220,7 +169,7 @@ export const externalFunctions = (compilation: Compilation): ExternalFunction[] 
   for (const unit of compilation.modules) {
     const program = unit.checker.program
     for (const sig of program.functions) {
-      if (!handedToHost(compilation.opts, program, sig)) {
+      if (!handedToHost(program, compilation.opts.strictExports, sig)) {
         continue
       }
       const written = writtenArrayParams(compilation.table, sig, facts.get(sig.name))
@@ -497,20 +446,55 @@ const addLayout = (unit: ModuleUnit, info: StructInfo, seen: StringSet, out: Hea
   out.push(new HeaderRecord(unit, info))
 }
 
-/** The names of the records behind each export that names or holds a `declare class`, that layout included. */
+/**
+ * The names of the records behind each export that names or holds a `declare class`, that layout included.
+ * An export of a root file the command does not name counts only when a signature a host is offered reaches
+ * its record: the host then needs the struct, whichever file declares it.
+ */
 const exportedRecords = (compilation: Compilation): StringSet => {
   const table = compilation.table
+  const handed = signatureRecords(compilation)
   const reached = new StringSet()
-  let grew = false
   for (const unit of compilation.modules) {
     const program = unit.checker.program
     if (program.packageName !== ROOT_PACKAGE || program.source.host) {
       continue
     }
+    const offered = offersToHost(program, compilation.opts.strictExports)
     for (const use of program.exportedLayouts) {
-      grew = addRecordsIn(table, use.type, reached) || grew
+      if (offered || holdsRecordIn(table, use.type, handed)) {
+        addRecordsIn(table, use.type, reached)
+      }
     }
   }
+  addHeldRecords(compilation, reached)
+  return reached
+}
+
+/** The names of the records the signatures a host is offered name, and of those they hold. */
+const signatureRecords = (compilation: Compilation): StringSet => {
+  const table = compilation.table
+  const reached = new StringSet()
+  for (const unit of compilation.modules) {
+    const program = unit.checker.program
+    for (const sig of program.functions) {
+      if (!handedToHost(program, compilation.opts.strictExports, sig)) {
+        continue
+      }
+      addRecordsIn(table, sig.returnType, reached)
+      for (const type of sig.paramTypes) {
+        addRecordsIn(table, type, reached)
+      }
+    }
+  }
+  addHeldRecords(compilation, reached)
+  return reached
+}
+
+/** Adds to `reached` every record a field of one already there names, through any depth. */
+const addHeldRecords = (compilation: Compilation, reached: StringSet): void => {
+  const table = compilation.table
+  let grew = true
   while (grew) {
     grew = false
     for (const unit of compilation.modules) {
@@ -527,7 +511,6 @@ const exportedRecords = (compilation: Compilation): StringSet => {
       }
     }
   }
-  return reached
 }
 
 /** Adds every record `t` names, itself or inside it, to `reached`; true when one was new. */
@@ -844,7 +827,7 @@ export const headerEnums = (compilation: Compilation, fns: ExternalFunction[]): 
 /**
  * The handle classes a header offers to a C host, in module and source order:
  * the ones a prototype it declares names, wherever they are declared, and
- * every one the root package exports.
+ * every one a module `offersToHost` answers yes for exports.
  */
 export const headerHandles = (compilation: Compilation, fns: ExternalFunction[]): HeaderRecord[] => {
   const table = compilation.table
@@ -857,7 +840,7 @@ export const headerHandles = (compilation: Compilation, fns: ExternalFunction[])
   const out: HeaderRecord[] = []
   for (const unit of compilation.modules) {
     const program = unit.checker.program
-    const exports = program.packageName === ROOT_PACKAGE
+    const exports = offersToHost(program, compilation.opts.strictExports)
     for (const info of program.structList) {
       const offered = (exports && info.exported) || named.has(info.symbol)
       if (!info.handle || info.origin !== unit.source || !offered) {
@@ -1601,8 +1584,9 @@ const cNameClashes = (table: TypeTable, declared: ExternalFunction[]): ExternalF
  *   - **An exported generic that this program never instantiates**
  *     (`docs/wp18-generics.md` §8, message 9). It has no symbol, so every
  *     sidecar would silently leave it out and a host expecting `identity`
- *     would find nothing. Only the root package's templates count, because
- *     only its exports are described (`externalFunctions`).
+ *     would find nothing. Only the templates of the modules `offersToHost`
+ *     answers yes for count, because only their exports are described
+ *     (`externalFunctions`).
  *   - **Two functions with one C identifier** (`cNameClashes`), which a header
  *     would declare twice and which would not compile.
  *   - **A discriminated union** in a signature or a field (`refuseUnions`).
@@ -1620,7 +1604,7 @@ export const acceptsSidecars = (
   let ok = true
   for (const unit of compilation.modules) {
     const program = unit.checker.program
-    if (program.packageName !== ROOT_PACKAGE) {
+    if (!offersToHost(program, compilation.opts.strictExports)) {
       continue
     }
     for (const template of program.templateList) {
@@ -1949,7 +1933,7 @@ const refuseLayouts = (compilation: Compilation): boolean => {
   let ok = true
   for (const unit of compilation.modules) {
     const program = unit.checker.program
-    if (program.packageName !== ROOT_PACKAGE) {
+    if (!offersToHost(program, compilation.opts.strictExports)) {
       continue
     }
     for (const use of program.exportedLayouts) {
@@ -2158,9 +2142,10 @@ export const refuseCompactSidecars = (
         continue
       }
       reported.add(info.symbol)
+      // An importer lists the class too, so the file is the one that declares it.
       const at = info.decl.children[0]
       compilation.sink.report(
-        unit.source,
+        info.origin,
         at.start,
         at.end,
         `\`${info.name}\` implements \`Compact\`, and \`${flag}\` builds an addon Node loads into its own process, which Nish does not own, so nothing keeps free the range its 32-bit links count from; build a C host with \`--emit-header\`, or drop the marker`

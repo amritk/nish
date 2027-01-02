@@ -285,10 +285,12 @@ Every other type is a pointer, 8 bytes and 8-aligned, to:
   for the word (an `i64`, `u64` or `f64` arm) is passed and returned as
   `{ i1, i64, i64 }` between any two Nish functions, across modules and into
   `std/` included, so it is never allocated in an arena; only a host boundary
-  keeps the pointer for it: a root-package export the build describes to a
+  keeps the pointer for it: an export the build describes to a
   host (`--emit-header`, `--emit-napi`, a wasm module's exports), every
   function under `--no-strict-exports`, and a foreign function. A `std/`
-  export is never described, so it passes the arms in those builds too, and a
+  export is never described, nor, without that flag, is that of a file the
+  command line does not name (`tests/link/named_files_result`), so each passes the arms in those
+  builds too, and a
   plain native build's exports pass them as well: only the listing
   `--emit-header` writes (or `--no-strict-exports`) is the C contract for a
   wide `Result`. In C, a `nish_result_<T>_<E>_word` by value, and a
@@ -1385,21 +1387,23 @@ is one the pass gives up on: it keeps the checker's widened state. Only the
 compatibility dialect's [`labels`](#labels) feature (`--compat` or
 `--compat=labels`, or `nish.compat` in `package.json`) accepts such a loop.
 
-**Across a sidecar.** A union has no C spelling yet, so a function exported
-through `--emit-header` or `--emit-napi` whose parameter or return holds a
-union is refused, and so is a union-holding field of any class or interface
-the compilation declares, exported or not, under a flag that lays the classes
-out as C structs (`--emit-header`, `--emit-napi`, `--emit-napi-async`): a
-header lays out every class and interface of the program, a private one too
-(`reject_union_private_field`). A build with `--emit-dts` alone describes no
-class, so there a union field of a class only the module reads — root
-storage's graph among them — is accepted; a union in an exported function's
-parameter or result is still refused under every sidecar flag. The message is
+**Across a sidecar.** A union has no C spelling yet, so a function that a
+file the command line names exports through `--emit-header` or `--emit-napi`
+is refused when a parameter or its return holds a union (every function of the
+package, under `--no-strict-exports`), and so is a union-holding field of any
+class or interface the compilation declares, exported or not, under a flag
+that lays the classes out as C structs (`--emit-header`, `--emit-napi`,
+`--emit-napi-async`): a header lays out every class and interface of the
+program, a private one too (`reject_union_private_field`). A build with
+`--emit-dts` alone describes no class, so there a union field of a class only
+the module reads — root storage's graph among them — is accepted; a union in
+the parameter or result of such a function is still refused under every
+sidecar flag. The message is
 `` `tagOf`'s parameter `s` is `Circle | Square`, which holds a union no sidecar can describe: a union has no C spelling in this version ``
 (NL4009, `reject_union_export_param`, `reject_union_export_return`,
 `reject_union_export_field`, `reject_union_export_array_field`). Unions
-cross Nish modules freely (`tests/link/union_export`). A string enum in an
-exported function's signature is refused under the same flags for a reason
+cross Nish modules freely (`tests/link/union_export`). A string enum in the
+signature of such a function is refused under the same flags for a reason
 of its own (NL4019, [String enums](#string-enums)).
 
 ## Result and error handling
@@ -2754,7 +2758,7 @@ refuses any program of two modules.
   `set(i, new Item(…))`.
 - **Its name is its own in the loader.** A store class named like a member the
   loader has (`memory`, `layout`, `views`, and `threads` with `--threads`), or
-  like a function another module exports, is NL4033
+  like a function exported by a file the build names, is NL4033
   (`tests/wordings/nl4033_store_loader_name`).
 - **An arena reset disposes every store.** `nish_reset_arena` and
   `nish_free_arena` empty the root the instances are in, so each call on a store
@@ -2763,10 +2767,13 @@ refuses any program of two modules.
 - **A module holds at most 65,536 stores at once**, of all its classes
   together. The next `create` throws.
 - **Only that class, in that build.** On another target, with
-  `--no-strict-exports`, `--emit-header`, `--emit-napi` or `--emit-ts`, or in a
-  module that is not the entry, nothing is generated, and the export is refused
+  `--no-strict-exports`, `--emit-header`, `--emit-napi` or `--emit-ts`, or in
+  another file the build names, nothing is generated, and the export is refused
   as one of any other class or function that reaches an `Rt` is, because a host
-  could then hold its function references (NL2733).
+  could then hold its function references (NL2733). Without
+  `--no-strict-exports`, a store class in a file the build does not name is for
+  the program's own modules: the page is not given it, so it is neither
+  generated for nor refused. With the flag it is refused there too.
 
 ### Type aliases
 
@@ -3115,8 +3122,10 @@ and their `.ll` goldens are byte-identical files.
   (`tests/cases/reject_enum_declare`; `declare const enum` too, since `declare`
   is written first).
 - **A numeric enum crosses to C, and no enum crosses to JavaScript.**
-  `--emit-header` writes each numeric enum an export reaches, through its
-  parameters, its result or a field of a class it names, as
+  `--emit-header` writes each numeric enum that an export of a file the
+  command line names (any function of the package, under
+  `--no-strict-exports`) reaches, through its parameters, its result or a field of
+  a class it names, as
   `typedef int32_t Kind;` beside a C `enum` of its members, `Kind_If`
   (`tests/interop/header-enums`). The typedef is the fixed-width integer
   because that is what the function takes; C chooses the width of an `enum`
@@ -3324,8 +3333,9 @@ const name = (r: Role): string => String(r); // name(Role.Admin) is "admin"
   on that output; Nish refuses all three, so it is the stricter of the two,
   and every program it accepts is one `tsc` accepts too.
 - **A string enum does not cross to C, N-API or wasm yet.** An exported
-  function whose parameter or result is a string enum, or an array, `| null`
-  or `Result` that holds one, is refused under `--emit-header`, `--emit-dts`,
+  function of a file the command line names (any function of the package, under
+  `--no-strict-exports`) whose parameter or result is a string enum, or an array, `| null` or `Result` that holds one, is refused
+  under `--emit-header`, `--emit-dts`,
   `--emit-napi` and `--emit-napi-async`:
   `` `rank`'s parameter `r` is `Role`, which holds a string enum: a string enum has no C, N-API or wasm spelling in this version, so take or return a `string` and convert with `String(r)` and a `switch` ``
   (NL4019, `tests/cases/reject_enum_string_export`,
@@ -3366,9 +3376,29 @@ const name = (r: Role): string => String(r); // name(Role.Admin) is "admin"
   output something else links or loads — `-o` alone (IR for a C host to link),
   `--emit-header`, `--emit-dts`, `--emit-napi`, `--emit-napi-async`,
   `--profile wasi` or a wasm `--target` — also makes an exported function, and
-  every method of an exported class, callable by that host with any arguments,
-  so the compiler assumes nothing about them from the program's own calls
+  every method of an exported class, callable by that host with any arguments
+  when a **file the command line names** declares it (under
+  `--no-strict-exports`, every function and method of the package, exported or
+  not), and the compiler assumes
+  nothing about an exported function's arguments from the program's own calls
   (`tests/cases/arr_range_call_exported`, where a C host's `pick(7)` panics).
+  Without `--no-strict-exports`, an export of a file of the package the command
+  line does not name is importable inside the program only. No sidecar declares its functions or its
+  methods, and the symbol of each is `hidden` and one no C name spells: a
+  function's takes a final `$`, an instance of a generic one already holds a `$`
+  (`id$i32`), and a method's (`C.m`) a `.`
+  (`tests/link/named_files_ir`, `named_files_header`, `named_files_type_only`).
+  Its types are another matter. A header still defines the struct of a class or
+  an interface such a file declares, and a handle an offered signature names
+  keeps its `_free` (`named_files_held_layout`, `named_files_type_only`).
+  A `--emit-dts` or wasm build still refuses a `declare class` held as a field
+  of such a class, and that class as a parameter or a return type of an exported
+  function, in whichever file each is. Naming the file too, `nish api.ts util.ts …`, hands
+  a host its exports under their own names, in whichever order the files are
+  named (`named_files_both`, `named_files_reached_first`).
+  `--no-strict-exports` keeps every function of the package public, whichever
+  file holds it (`named_files_no_strict`). The rule is `offersToHost` in
+  `src/checker/visibility.ts`, which every sidecar and every check asks.
   A **`--link` build with none of those flags and no `declare function`** is
   its own final link: the executable holds the program's modules and the
   runtime and nothing else, so every call to an exported function is one the
@@ -3384,8 +3414,8 @@ const name = (r: Role): string => String(r); // name(Role.Admin) is "admin"
   call-site ranges row of the attribute soundness rules) is why it is sound.
 - **An exported function is not named after a C library function.** A module of
   the program's own package has no symbol prefix, so an exported function's
-  symbol is its name, in the entry module and in every other module of the
-  package, and under `--no-strict-exports` every function's is. Named `write`,
+  symbol is its name, in the entry module and in every other module the command
+  line names, and under `--no-strict-exports` every function's is. Named `write`,
   `read`, `free`, `exit`, `sin` or another function the C library defines for
   the runtime or for the program's own arithmetic, it would be the definition
   those references reach in the linked program (`console.log` printing nothing,
@@ -3398,7 +3428,10 @@ const name = (r: Role): string => String(r); // name(Role.Admin) is "admin"
   `reject_export_c_symbol_libm_f32`, `tests/link/export_c_symbol_sibling`,
   `export_c_symbol_sibling_function`; with `--no-strict-exports`,
   `reject_export_c_symbol_no_strict` and
-  `reject_export_c_symbol_no_strict_exported`). A name that begins with `_`,
+  `reject_export_c_symbol_no_strict_exported`). An export of a file the command
+  line does not name is refused too, though without `--no-strict-exports` its
+  symbol would end in a `$`, so that naming the file later breaks no name (`tests/link/named_files_c_name`). A
+  name that begins with `_`,
   which C reserves for its library and start-up code (C11 7.1.3), or with
   `napi_` or `node_api_`, which Node-API reserves, is refused the same way with
   `` begins with `_`, which C reserves for its library and start-up code `` or
@@ -3446,8 +3479,9 @@ const name = (r: Role): string => String(r); // name(Role.Admin) is "admin"
   linear memory as `memory` (the second one, where a `wasm-host` module has
   two), and `scripts/build.sh --profile wasm` links with `--export-all`
   (or `--export-dynamic`, for a module that seeds a hash key;
-  `--profile wasm-host` with an export list of the root package's
-  exported functions and `memory`), so in that module an exported
+  `--profile wasm-host` with an export list of the exported functions of the
+  files the build names, or of every function of the package under
+  `--no-strict-exports`, and `memory`), so in that module an exported
   function of that name, or any function under `--no-strict-exports`, is a
   second export of it, and Node refuses the module ("Duplicate export name 'memory'"). The
   `wasi` command module exports only `memory` and `_start`, so the function
@@ -3455,7 +3489,7 @@ const name = (r: Role): string => String(r); // name(Role.Admin) is "admin"
   that builds for wasi also builds as a freestanding wasm module. On a wasm
   `--target`, under `--profile wasi`, and in an `--emit-dts` compile, whose
   loader is for the module `scripts/build.sh --profile wasm` or `wasm-host`
-  links its IR into, it is
+  links its IR into, it is, in a file the command line does not name as well,
   `` `memory` is the name a wasm module exports its linear memory under: an exported function of the program's own package keeps its name as its symbol, so the module would export two things named `memory` and no host could load it; rename it ``
   (NL3038; `tests/cases/reject_export_wasm_memory`,
   `reject_export_wasm_memory_wasi`, `reject_export_wasm_memory_dts`,
@@ -4167,6 +4201,8 @@ export const main = (): i32 => {
   declares `nish_gen_identity_i32` and `nish_gen_identity_arr_i32`, bound to the
   symbols with `NISH_SYMBOL`, and `--emit-dts`, the wasm loader and `--emit-napi`
   export the same names; the comment above each says which instantiation it is.
+  The template's file must be one the command line names, as for any export;
+  under `--no-strict-exports` it may be any file of the package.
   An instantiated class is `struct nish_gen_Box_i32` with methods such as
   `nish_gen_Box_i32_get`. A user name cannot start with `nish_`, so no
   declaration of the program can take one of these names — a user
@@ -4177,7 +4213,8 @@ export const main = (): i32 => {
 - **An exported generic that nothing instantiates is refused when a sidecar is
   asked for.** It has no symbol, so a header, a `.d.ts` or an N-API shim would
   leave it out without a word. With any of `--emit-header`, `--emit-dts`,
-  `--emit-napi` or `--emit-napi-async` it is
+  `--emit-napi` or `--emit-napi-async`, and in a file the command line names
+  (any file of the package, under `--no-strict-exports`), it is
   `` `identity` is generic, so it has no single C signature: a generic function becomes a symbol only where it is instantiated, and this program instantiates none ``
   (NL4007), and for a class
   `` `Box` is generic, so it has no single C layout: a generic class becomes a struct only where it is instantiated, and this program instantiates none ``
@@ -4540,7 +4577,8 @@ new Box<i32>(7).keep("seven");   // @Box$i32.keep$str
   first: `int32_t nish_gen_Holder_pick_i32(struct Holder *this_, int32_t a, int32_t b) NISH_SYMBOL("Holder.pick$i32");`
   (`tests/cases/gen_method_export`). The wasm and N-API sidecars bridge no method.
   An exported class's generic method that nothing calls has no symbol, so with a
-  sidecar flag it is refused:
+  sidecar flag, and in a file the command line names (any file of the package,
+  under `--no-strict-exports`), it is refused:
   `` `Holder.pick` is generic, so it has no single C signature: a generic method becomes a symbol only where it is instantiated, and this program instantiates none ``
   (`reject_generic_method_unused`).
 - **A constructor has no type parameters of its own**: it takes its class's,
@@ -5011,11 +5049,13 @@ export const main = (): void => {
   signature reaches keeps its function-typed field
   (`tests/link/fnref_sidecar_emit_dts`, `fnref_sidecar_emit_napi`,
   `fnref_sidecar_wasm32`), since no host is handed one to store into.
-  Every export of the root package is host-visible, not only the entry's, so
-  an export two of its modules share is refused too. Where only such an
-  export lets a host reach the reference, the message goes on to name it and
-  its file
-  (`` ...; `Stage` is exported from ops.ts, which is not the entry, but this build lets a host call every export of this package: drop the `export` if no other file uses it, or move the module into a dependency package ``,
+  Every export of a file the command line names is host-visible, not only the
+  entry's. One two modules share is not, while only the entry is named and
+  `--no-strict-exports`, which makes every function of the package
+  host-visible, is not given (`tests/link/named_files_fnref`, `named_files_fnref_field`). Where only an
+  export of another named file lets a host reach the reference, the message
+  goes on to name it and its file
+  (`` ...; `Stage` is exported from ops.ts, which this build names, so a host can call it: drop the `export` if no other file uses it, or leave the file out of the command ``,
   `tests/link/fnref_host_export_hint`, `fnref_host_export_hint_field`). It
   does not when the entry's own signature reaches it
   (`fnref_host_export_hint_entry`), where neither would help, or under
@@ -9008,15 +9048,18 @@ before code that may panic when those bytes matter.
   opens, lends, closes and owns it as its own module does: the close is the
   exporting module's dispose, inlined (`tests/link/ffi_handle_owned`).
 - **It crosses an export to C with its close.** `--emit-header` writes a
-  handle class an export names as an opaque `typedef struct File File;` beside
+  handle class that a file the command line names exports, or that a function,
+  constructor or method the header declares takes or returns, as an opaque
+  `typedef struct File File;` beside
   `void File_free(struct File *handle);`, which runs what leaving a `using`
   block runs: `[Symbol.dispose]`, once, and nothing for `NULL`
   (`tests/interop/header-handles`). A handle a function returns is the host's
   to free once; one the host passes stays the host's, unless the function keeps
-  it in a handle it makes or fills, whose free then closes both. Only a class an export
-  names has a `File_free`. One whose `File_free` is already another function
-  is refused (`tests/link/reject_header_handle_free_name`), and so is one
-  that shares its C name with a function the header declares
+  it in a handle it makes or fills, whose free then closes both.
+- **The names its close needs must be free.** A handle class whose `File_free`
+  is already another function is refused
+  (`tests/link/reject_header_handle_free_name`), and so is one that shares its
+  C name with a function the header declares
   (`tests/link/reject_header_handle_typedef_name`).
 - **`--emit-hpp` gives it a C++ class,** which calls `File_free` from its
   destructor and can be moved and not copied (`tests/hpp/handles`). An export
@@ -11773,7 +11816,8 @@ fixpoint, so `permute(n)` calling `permute(n - 1)` under `if (n !== 0)` keeps
 (`arr_range_call_grow`). Inside the function the facts end by the rules above
 (`arr_range_call_rebind_callee`). **Not entered with anything:** `main`; an exported
 function or a method of an exported class, since a host may call it with
-anything (`arr_range_call_exported`) — unless the build is a closed-world
+anything (`arr_range_call_exported`), whether or not the command line names its
+file — unless the build is a closed-world
 `--link`, where `export` means only "importable" (see
 [`export` and `import`](#export-and-import): `tests/link/range_export`, and
 `range_export_unproven` for a caller that proves nothing); a `hidden` one, a
@@ -13665,9 +13709,11 @@ class Cell implements Compact {
 - **A compact class is refused where Node or the runtime would read its
   layout as full pointers**, each with its own code: in a build with `--emit-napi` or
   `--emit-napi-async`, also beside `--emit-header`, because the addon runs
-  in Node's process, which Nish does not own, at the name of each exported
-  function (every function, under `--no-strict-exports`) and each
-  constructor and method of an exported class whose signature holds one (NL4020,
+  in Node's process, which Nish does not own, at the name of each function
+  a file the command line names exports and each constructor and method of a
+  class such a file exports (under `--no-strict-exports`, of every function and
+  every class of the package, exported or not), whose signature holds one
+  (NL4020,
   `compact_reject_export`, `compact_reject_header_export`), which names the
   first compact class of its return type and then its parameters in order,
   and at the name of each compact class no NL4020 names (NL4021,
@@ -13912,7 +13958,7 @@ also free the builders its callee left, and the key does not list those calls.
 | a function that makes a builder, directly or through a callee, handed to `spawn`, `awaitAll` or `raceAll`, whose tasks run interleaved on one thread | **NL2914** (`builder_reject_task_maker`, `reject_builder_await_all_maker`, `reject_builder_race_all_maker`) |
 | a value whose type holds a `Builder` at any depth handed to, or answered by, another thread; or handed to a `spawn`ed task, as an argument or captured by a function given to it. An `Error` holds one when a class that implements it does. An `awaitAll` lane may take one, because the caller waits for every lane | **NL2915** (`builder_reject_crossing`, `builder_reject_crossing_error`, `reject_builder_spawn_argument`, `reject_builder_spawn_capture`) |
 | the module on `wasm32`, which has no memory outside the arena | **NL2916** (`builder_reject_wasm`) |
-| an exported signature that holds a `Builder` in a program built for a host (`--emit-header`, `--emit-dts`, `--emit-napi`) | **NL4022** (`builder_reject_sidecar`, `builder_reject_sidecar_error`) |
+| a signature that holds a `Builder`, exported by a file the command line names (any of the package, under `--no-strict-exports`), in a program built for a host (`--emit-header`, `--emit-dts`, `--emit-napi`) | **NL4022** (`builder_reject_sidecar`, `builder_reject_sidecar_error`) |
 | `jsonEncode` or `jsonDecode` of a `Builder`, or of a value that holds one | **NL2918** (`reject_builder_json`, `reject_builder_json_field`) |
 
 - **A capture is seen only on a function handed over by itself.** The type of a
@@ -21680,7 +21726,10 @@ which no contract proof stands in for: a run that tests `q < 0` first proves it
   Three kinds of callee are not held call by call.
 
   A function a host may call holds nothing, since no call in the program proves
-  the host's (`caller_contract_exported`).
+  the host's (`caller_contract_exported`). Without `--no-strict-exports`, an
+  export of a file the command line does not name is not one, so it is held call by call
+  (`tests/link/named_files_contract`, and `named_files_contract_named` where the
+  file is named).
 
   A function passed as a value or dispatched is all or nothing: one unproven
   call, which a dispatcher's always is, leaves every call reaching the `panic`
@@ -22577,9 +22626,10 @@ a caller may call (`compat_overloads_no_match`,
 Only a call that names the function, the method or the class is held to the
 signatures: a call through a function value is held to the implementation alone.
 
-A function with signatures is refused by `--emit-header`, `--emit-napi` and
-`--emit-dts`, NL2802, since the file would spell only the implementation
-(`compat_overloads_emit_header`, `compat_overloads_emit_dts`). A generic
+A function with signatures that a file the command line names exports (any
+exported one of the package, under `--no-strict-exports`) is refused by `--emit-header`,
+`--emit-napi` and `--emit-dts`, NL2802, since the file would spell
+only the implementation (`compat_overloads_emit_header`, `compat_overloads_emit_dts`). A generic
 function or class keeps the strict refusal.
 
 ##### `date`

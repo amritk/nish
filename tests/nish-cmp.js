@@ -28081,18 +28081,6 @@ const DECLARED = [
     changelog: "two memories by default for the wasm-host profile",
     why: "a wasm32 build without --threads now crosses two memories with no flag, so its loader gains the `crossing` test for a module that exports `nish_exchange` and the paths that lend and copy values through the exchange area",
   },
-  // A guarded loader marks a failed release or keep a `trap` only when no
-  // panic recorded its own kind first (guardLoader, src/interop/wasm.ts).
-  ...[
-    ["tests/cases/host_import_string.ts", "host_import_string.mjs"],
-    ["tests/link/net_fetch_async_dns_slow/main.ts", "main.mjs"],
-    ["tests/link/storage_lend_import/main.ts", "main.mjs"],
-  ].map(([program, file]) => ({
-    program,
-    file,
-    changelog: "the panic kind a failed root keep recorded",
-    why: "the guarded loader's catch around the arena release keeps a panic kind already recorded instead of overwriting it with `trap`",
-  })),
   // The security fixes of this release move the std modules they touch and
   // every program that lays out or calls what they changed.
   {
@@ -37893,7 +37881,10 @@ const prepare = (work, file, options) => {
     ...(options.extraFlags ?? []),
     ...(options.sidecars === false || sandboxed ? [] : sidecarFlags(dir, stem)),
   ]
-  return { referenceDir, candidateDir, argv }
+  // A program's flags may name more files after its own. A module's
+  // `source_filename` is the path as it was named; its file's name is not
+  // enough, as two modules called `types` are `types.ll` and `types_2.ll`.
+  return { referenceDir, candidateDir, argv, namedPaths: new Set([named, ...flags]) }
 }
 
 /** What the two compilers' runs over one prepared program say: agreement, a refusal by both, or the differences. */
@@ -37996,10 +37987,14 @@ const judge = (pair, job, reference, candidate, { lines: limit = 3, entries = AL
     const gotPlain = withoutOwnVersion(gotRooted, pair.candidate.version)
     // An `undo` is tried on the files as written too: removing a root can
     // rewrite a relative path on one side only (a `--host` import that climbs
-    // out of the temporary directory), which no undo can put back.
+    // out of the temporary directory), which no undo can put back. It is told
+    // whether the file is a module the command line names, as an export moves
+    // in one way there and in another in a module it only imports.
+    const isNamed = job.namedPaths.has(/^source_filename = "(.*)"$/m.exec(gotText)?.[1])
     const undone = entries.find(
       (entry) =>
-        entry.undo !== undefined && (entry.undo(gotPlain) === wantPlain || entry.undo(gotText) === wantText)
+        entry.undo !== undefined &&
+        (entry.undo(gotPlain, isNamed) === wantPlain || entry.undo(gotText, isNamed) === wantText)
     )
     const where = excerpt(wantText, gotText, limit)
     differences.push({

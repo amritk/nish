@@ -1597,10 +1597,16 @@ export const cliChecksSections = () => {
         looseHeader || loose.stderr
       )
 
-      const entry = emit("examples/multi/main.ts", ["--emit-header", sidecar("multi", "h")], "multi", true)
+      // A header declares the exports of the files the build names, so math.ts is named too.
+      const entry = emit(
+        "examples/multi/main.ts",
+        ["examples/multi/math.ts", "--emit-header", sidecar("multi", "h")],
+        "multi",
+        true
+      )
       const entryHeader = entry.status === 0 ? fs.readFileSync(sidecar("multi", "h"), "utf8") : ""
       check(
-        "the entry `export const main` is omitted; imported modules are listed",
+        "the entry `export const main` is omitted; named modules are listed",
         !entryHeader.includes("main(") &&
           entryHeader.includes("nish_result_i32_i32_word square(int32_t n);") &&
           entryHeader.includes("/* examples/multi/math.ts */"),

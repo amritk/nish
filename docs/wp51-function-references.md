@@ -922,7 +922,10 @@ reference never crosses the boundary in either direction:
   (`src/interop/abi.ts`, "Every function of the *root package* that is an
   external symbol"), so a dependency's exported function is no external
   symbol and no host can hand it a tag. A `declare function` is checked in
-  every package.
+  every package. **2027-01-01 ([#4383](https://github.com/amritk/nish/issues/4383)):** within the root package,
+  the rule reads only the files the command line names (every file, under
+  `--no-strict-exports`), by the same
+  `offersToHost` (`src/checker/visibility.ts`) the sidecars ask.
 
   **A store class is not in the refusal's scope** (WP97 S12). A class exported
   from a wasm32 entry whose constructor takes `Rt` first
