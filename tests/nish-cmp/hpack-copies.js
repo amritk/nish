@@ -973,4 +973,5 @@ export const declared = [
     ["fetch.ll", "hpack.ll", "http2-client.ll", "json-schema-http.ll", "main.ll"],
     link(["std_json_schema_http_caps"])
   ),
+  ...moved(["hpack.ll"], link(["net_http_server_h2_index", "net_http_server_h2_streams"])),
 ]
