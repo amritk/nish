@@ -99,7 +99,8 @@ const sidecars = (programs, extensions, why) =>
 /** Programs whose four sidecars all listed an export of a file the build does not name. */
 const listed = [
   ...words(`
-  bench/gfx-raytrace/main bench/http1-parse/main bench/http1-request/main bench/httparena/main
+  bench/gfx-raytrace/main bench/http1-parse/main bench/http1-request/main bench/http3-fields/main
+  bench/httparena/main
   bench/jwt-verify/main bench/lexer bench/pg-decode/main bench/quic-goodput
   bench/runtime-copies/main bench/sha256-block/main bench/sha256/main bench/sqlite-feed/main
   bench/wp28-s6/main bench/wp68-be-load bench/wp68-grow bench/wp68-grow-policy
