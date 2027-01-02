@@ -69,6 +69,7 @@ node scripts/gen-diagnostic-codes.mjs --check  # src/diagnostics/codes.ts well f
 node scripts/security-scope.mjs                # every std/net, std/crypto, runtime C file in a docs/security/ scope (CI + npm test)
 node scripts/rfc-specs.mjs                     # every RFC std/ cites has a vector spec of its module, or a scripts/rfc-unspecified.txt line (npm run lint)
 node scripts/interop-survey.mjs [--vendored]  # WP99: what c-import binds, types and calls at C's cost, per header
+node scripts/pr-block.mjs --pr <number>       # write the checked block into a PR's description (docs/pr-descriptions.md)
 node scripts/ci-profile.mjs                  # which check a CI job's wall clock went to
 node scripts/ci-profile.mjs -- npm run test:nish   # ...for any suite command
 ```
