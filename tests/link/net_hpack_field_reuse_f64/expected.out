@@ -1,0 +1,21 @@
+PASS  literals of every kind, raw and Huffman-coded, in lengths that grow and shrink
+PASS  fields and names by index
+PASS  a block of one client
+PASS  whose field is as it was written
+PASS  and one of the next client, its table emptied
+PASS  shows its own octets and no more
+PASS  a list past the limit
+PASS  then a short one
+PASS  is exact
+PASS  a reference kept past a shorter block reads nothing of its own
+PASS  nor past an empty block
+PASS  nor past one that fails
+PASS  nor past a window outside its block
+PASS  nor once the decoder is spent
+PASS  a field's name given back as the next block is an empty one
+PASS  and so is its value
+PASS  which an empty window lies in
+PASS  the size class of each length is the first with room past it
+PASS  2,200 more blocks are decoded
+PASS  and leave nothing in the arena
+nish/net/hpack: a field never shows an octet of an earlier one: 20 passed, 0 failed, 0 skipped

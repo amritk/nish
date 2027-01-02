@@ -683,6 +683,7 @@
   ],
   "g12": [
     "ffi_c_layout_shadow",
+    "net_hpack_field_reuse",
     "net_http1_accept_from",
     "net_http1_server_bad_config_tls",
     "net_http1_server_bad_pool",

@@ -93,6 +93,8 @@
 
 import { wrappingAdd } from "nish:unsafe"
 
+import { tryCopyBytes } from "nish/bytes"
+
 /** A decode that read the whole block and answered every field. */
 export const HPACK_OK: i32 = 0
 
@@ -397,6 +399,31 @@ const hpackAppend = (out: u8[], src: u8[], at: i32, n: i32): void => {
 const hpackEmpty = (bytes: u8[]): void => {
   while (toI32(bytes.length) > 0) {
     bytes.pop()
+  }
+}
+
+/**
+ * Makes `bytes` exactly `n` octets long, `n` being a length and so never negative. What it then holds
+ * is for the caller to overwrite, every octet of it: the ones it already had are an earlier field's.
+ */
+const fitOctets = (bytes: u8[], n: i32): void => {
+  while (toI32(bytes.length) > 0 && toI32(bytes.length) > n) {
+    bytes.pop()
+  }
+  while (toI32(bytes.length) < n) {
+    bytes.push(0)
+  }
+}
+
+/**
+ * Overwrites `out`, which is `n` octets long, with `src[at, at + n)`, in one copy. A window that does
+ * not lie in `src`, which only a caller writing a table's public fields makes, leaves `out` empty
+ * rather than holding an earlier field's octets.
+ */
+const overwriteOctets = (out: u8[], src: u8[], at: i32, n: i32): void => {
+  const start: i32 = 0
+  if (!tryCopyBytes(out, start, src, at, n)) {
+    hpackEmpty(out)
   }
 }
 
@@ -1074,6 +1101,16 @@ export const hpackEncodeStaticField = (
  *   `HPACK_ERR_HUFFMAN_EOS` or `HPACK_ERR_HUFFMAN_PADDING` from `hpackHuffmanDecode` for a Huffman-coded one.
  */
 export const hpackDecodeString = (h: HpackHuffman, c: HpackCursor, out: u8[]): i32 => {
+  const append: boolean = false
+  return readString(h, c, out, append)
+}
+
+/**
+ * `hpackDecodeString`, or, when `replace` is true, the same read with `out` left holding the string
+ * alone, whatever it held before: a raw literal is then one copy over `out`'s own octets. After a
+ * negative answer `out` may still hold what it did.
+ */
+const readString = (h: HpackHuffman, c: HpackCursor, out: u8[], replace: boolean): i32 => {
   // A position or end outside the buffer is a cursor whose public `pos` a caller moved; it has nothing to
   // read.
   const buf: u8[] = c.buf
@@ -1094,7 +1131,15 @@ export const hpackDecodeString = (h: HpackHuffman, c: HpackCursor, out: u8[]): i
   }
   c.pos = toI32(stop)
   if (huffman) {
+    if (replace) {
+      hpackEmpty(out)
+    }
     return hpackHuffmanDecode(h, buf, at, n, out)
+  }
+  if (replace) {
+    fitOctets(out, n)
+    overwriteOctets(out, buf, at, n)
+    return HPACK_OK
   }
   for (let i: i32 = at; toI64(i) < stop && i < toI32(buf.length); i += 1) {
     out.push(buf[i])
@@ -1505,11 +1550,9 @@ export class HpackWork {
    * @internal Called by `HpackDecoder` as it gives fields back; not for callers.
    */
   classOf(length: i32): i32 {
-    let j: i32 = 0
-    while (j < HPACK_FIELD_CLASSES - 1 && 1 << j <= length) {
-      j += 1
-    }
-    return j
+    // The bits `length` takes, which is that class; `Math.clz32` reads a negative one as 32 bits.
+    const bits: i32 = length > 0 ? 32 - Math.clz32(length) : 0
+    return bits < HPACK_FIELD_CLASSES ? bits : HPACK_FIELD_CLASSES - 1
   }
 
   /**
@@ -1534,9 +1577,10 @@ export class HpackWork {
   }
 
   /**
-   * An empty array with room for `length` octets: one an earlier block gave
-   * back, emptied, to its class's pool, or, once the pool is empty, a new one made with
-   * the class's room.
+   * An array of exactly `length` octets for the caller to overwrite: one an earlier block gave back to
+   * its class's pool, made that long, or, once the pool is empty, a new one made with the class's room.
+   * One given back by a field of the same length, as most are on a connection that repeats its
+   * requests, needs no change; any other of its class is under `length` octets away.
    * @internal Called by `HpackDecoder` for each field it answers; not for callers.
    */
   take(length: i32): u8[] {
@@ -1546,18 +1590,58 @@ export class HpackWork {
     if (kept > 0 && toI32(pool.length) > 0) {
       const out: u8[] = pool[kept - 1]
       pool.pop()
+      fitOctets(out, length)
       return out
     }
     // `classOf` answers below `HPACK_FIELD_CLASSES`, so the room is at most 2^23 and an unsigned shift holds it.
     const room: u32 = toU32(1) << toU32(j)
     // One allocation of the class's room; the guard proves its length.
     const size: i32 = room < toU32(8388609) ? toI32(room) : 0
-    if (size <= 0) {
-      return []
-    }
-    const made: u8[] = new Array<u8>(size)
-    hpackEmpty(made)
+    const made: u8[] = size > 0 ? new Array<u8>(size) : []
+    fitOctets(made, length)
     return made
+  }
+
+  /**
+   * Empties each array given back at this block's start that the block did not take again, so a
+   * reference a caller kept past its block reads nothing. Those are the last of each pool: the ones
+   * under them were emptied by an earlier call, and the first empty one ends the walk. Class 0 holds
+   * only empty arrays.
+   * @internal Called by `HpackDecoder` as each `decode` ends; not for callers.
+   */
+  emptyIdle(): void {
+    for (const pool of this.pools) {
+      for (let i: i32 = toI32(pool.length) - 1; i >= 0 && i < toI32(pool.length); i -= 1) {
+        const bytes: u8[] = pool[i]
+        if (toI32(bytes.length) <= 0) {
+          break
+        }
+        hpackEmpty(bytes)
+      }
+    }
+  }
+
+  /**
+   * A pooled copy of `src[at, at + n)`, a window the caller has checked.
+   * @internal Called by `HpackDecoder` for each field it answers; not for callers.
+   */
+  copyOf(src: u8[], at: i32, n: i32): u8[] {
+    const out: u8[] = this.take(n)
+    overwriteOctets(out, src, at, n)
+    return out
+  }
+
+  /**
+   * A pooled copy of the octets of the ASCII string `text`.
+   * @internal Called by `HpackDecoder` for each static name and value it answers; not for callers.
+   */
+  textOf(text: string): u8[] {
+    const n: i32 = toI32(text.length)
+    const out: u8[] = this.take(n)
+    for (let i: i32 = 0; i < n && i < toI32(out.length); i += 1) {
+      out[i] = toU8(text.charCodeAt(i))
+    }
+    return out
   }
 }
 
@@ -1685,26 +1769,48 @@ export class HpackDecoder {
     return true
   }
 
-  /** Appends the name at static or dynamic index `index`, which must be in range, to `out`. */
-  private appendNameAt(index: i32, out: u8[]): void {
+  /** Makes `out` the name at static or dynamic index `index`, which must be in range and `length` octets. */
+  private readNameAt(index: i32, length: i32, out: u8[]): void {
     if (index <= HPACK_STATIC_LENGTH) {
+      hpackEmpty(out)
       hpackAppendText(out, hpackStaticName(index))
       return
     }
-    const i: i32 = hpackDynamicIndex(index)
-    hpackAppend(out, this.table.bytes, this.table.nameStart(i), this.table.nameLength(i))
-    this.countCopied(this.table.nameLength(i))
+    fitOctets(out, length)
+    overwriteOctets(out, this.table.bytes, this.table.nameStart(hpackDynamicIndex(index)), length)
+    this.countCopied(length)
   }
 
-  /** Appends the value at `index` to `out`, as `appendNameAt` does the name. */
-  private appendValueAt(index: i32, out: u8[]): void {
+  /** A pooled copy of the name at static or dynamic index `index`, which must be in range and `length` octets. */
+  private nameOf(index: i32, length: i32): u8[] {
+    const work: HpackWork = this.working()
     if (index <= HPACK_STATIC_LENGTH) {
-      hpackAppendText(out, hpackStaticValue(index))
+      return work.textOf(hpackStaticName(index))
+    }
+    this.countCopied(length)
+    return work.copyOf(this.table.bytes, this.table.nameStart(hpackDynamicIndex(index)), length)
+  }
+
+  /**
+   * Answers the field at static or dynamic index `index`, which must be in range and cost `size`: pooled
+   * copies of its name and its value, which the table holds one after the other.
+   */
+  private pushIndexed(index: i32, size: i32): void {
+    const nameLength: i32 = this.nameLengthAt(index)
+    this.names.push(this.nameOf(index, nameLength))
+    const work: HpackWork = this.working()
+    if (index <= HPACK_STATIC_LENGTH) {
+      this.values.push(work.textOf(hpackStaticValue(index)))
       return
     }
-    const i: i32 = hpackDynamicIndex(index)
-    hpackAppend(out, this.table.bytes, this.table.valueStart(i), this.table.valueLength(i))
-    this.countCopied(this.table.valueLength(i))
+    // The size is the overhead, the name and the value, so what is left is the value's length; the tests
+    // are what prove both differences, and only an empty value fails the last.
+    const octets: i32 = size > HPACK_ENTRY_OVERHEAD ? size - HPACK_ENTRY_OVERHEAD : 0
+    const valueLength: i32 = nameLength >= 0 && octets > nameLength ? octets - nameLength : 0
+    this.values.push(
+      work.copyOf(this.table.bytes, this.table.valueStart(hpackDynamicIndex(index)), valueLength)
+    )
+    this.countCopied(valueLength)
   }
 
   /** How many octets the name at `index` has. */
@@ -1743,14 +1849,20 @@ export class HpackDecoder {
     return index >= 1 && toI64(index) <= toI64(HPACK_STATIC_LENGTH) + toI64(this.table.count())
   }
 
-  /** Empties the fields and gives each one's array back, emptied, to its class's pool, for the next block. */
+  /**
+   * Empties the fields and gives each one's array back to its class's pool, for the next block: last
+   * field first and its value before its name, the reverse of the order `take` is asked in, so that a
+   * block like the last one gets each field's own array back, already its length.
+   */
   private clear(): void {
     const names: u8[][] = this.names
     const values: u8[][] = this.values
     if (toI32(names.length) > 0 || toI32(values.length) > 0) {
       const work: HpackWork = this.working()
-      hpackGiveBack(work, names)
-      hpackGiveBack(work, values)
+      while (toI32(names.length) > 0 || toI32(values.length) > 0) {
+        hpackGiveBack(work, values)
+        hpackGiveBack(work, names)
+      }
     }
     const neverIndexed: boolean[] = this.neverIndexed
     while (toI32(neverIndexed.length) > 0) {
@@ -1764,6 +1876,7 @@ export class HpackDecoder {
    * module comment lists what each means. After a negative answer the fields
    * are empty and the decoder is spent.
    * @param block The bytes holding the block; only read during the call, since every field is copied out.
+   *   One of this decoder's own fields, which the call gives back, is read as an empty array.
    * @param off Where the block starts in `block`.
    * @param len How many bytes the block has.
    * @returns `HPACK_OK`; `HPACK_LIST_TOO_LARGE` when the list passed `maxHeaderListSize`; or one of
@@ -1775,10 +1888,26 @@ export class HpackDecoder {
    *   is negative or the window runs past `block.length`.
    */
   decode(block: u8[], off: i32, len: i32): i32 {
+    // A block that is itself one of the last block's fields counts as emptied with them, since a field
+    // of this block may overwrite its array: any window of it but the empty one lies outside it.
+    const gone: boolean = this.holds(block) && (off !== 0 || len !== 0)
     this.clear()
+    // A spent decoder has no array to empty: the decode that failed gave back and emptied them all.
     if (this.failed !== 0) {
       return this.failed
     }
+    const result: i32 = gone ? HPACK_ERR_WINDOW : this.decodeWindow(block, off, len)
+    this.working().emptyIdle()
+    return result
+  }
+
+  /** Whether `block` is the array of one of the last block's fields. */
+  private holds(block: u8[]): boolean {
+    return this.names.includes(block) || this.values.includes(block)
+  }
+
+  /** `decode` by a decoder that is not spent, once the last block's fields are given back. */
+  private decodeWindow(block: u8[], off: i32, len: i32): i32 {
     const cursor: HpackCursor = this.working().cursor
     // A window outside `block` is the caller's mistake, answered rather than
     // read short, and the decoder is not spent by it.
@@ -1869,16 +1998,7 @@ export class HpackDecoder {
           listSize += toU64(size)
           tooLarge = tooLarge || listSize > toU64(this.maxHeaderListSize)
           if (!tooLarge) {
-            // The entry's cost less the overhead is its name and value.
-            const nameLength: i32 = this.nameLengthAt(index)
-            const name: u8[] = this.working().take(nameLength)
-            this.appendNameAt(index, name)
-            // The size is the overhead, the name and the value, so the unsigned difference is the value's length.
-            const valueLength: u32 = toU32(toI32(size)) - toU32(HPACK_ENTRY_OVERHEAD) - toU32(nameLength)
-            const value: u8[] = this.working().take(toI32(valueLength))
-            this.appendValueAt(index, value)
-            this.names.push(name)
-            this.values.push(value)
+            this.pushIndexed(index, toI32(size))
             this.neverIndexed.push(false)
           }
           break
@@ -1894,16 +2014,15 @@ export class HpackDecoder {
           const work: HpackWork = this.working()
           // A new name is read into the scratch; one named by index stays in its table until it is needed.
           const name: u8[] = work.nameScratch
-          hpackEmpty(name)
+          const replace: boolean = true
           if (index === 0) {
-            const status: i32 = hpackDecodeString(this.huffman, c, name)
+            const status: i32 = readString(this.huffman, c, name, replace)
             if (status < 0) {
               return status
             }
           }
           const value: u8[] = work.valueScratch
-          hpackEmpty(value)
-          const status: i32 = hpackDecodeString(this.huffman, c, value)
+          const status: i32 = readString(this.huffman, c, value, replace)
           if (status < 0) {
             return status
           }
@@ -1932,18 +2051,16 @@ export class HpackDecoder {
           // move what `bytes` holds (§4.4). A field that is neither costs its
           // value's octets and a lookup.
           if (index !== 0 && added) {
-            this.appendNameAt(index, name)
+            this.readNameAt(index, nameLength, name)
           }
           if (!tooLarge) {
-            const kept: u8[] = work.take(nameLength)
-            if (index === 0 || added) {
-              const from: i32 = 0
-              hpackAppend(kept, name, from, toI32(name.length))
-            } else {
-              this.appendNameAt(index, kept)
-            }
-            this.names.push(kept)
-            this.values.push(this.copyOf(value))
+            const from: i32 = 0
+            this.names.push(
+              index === 0 || added
+                ? work.copyOf(name, from, toI32(name.length))
+                : this.nameOf(index, nameLength)
+            )
+            this.values.push(work.copyOf(value, from, toI32(value.length)))
             this.neverIndexed.push(rep === HPACK_REP_NEVER)
           }
           if (added) {
@@ -1957,33 +2074,18 @@ export class HpackDecoder {
     }
     return tooLarge ? HPACK_LIST_TOO_LARGE : HPACK_OK
   }
-
-  /** A pooled copy of `bytes`, for the caller. */
-  private copyOf(bytes: u8[]): u8[] {
-    const out: u8[] = this.working().take(toI32(bytes.length))
-    for (const b of bytes) {
-      out.push(b)
-    }
-    return out
-  }
 }
 
 /**
- * Empties `list`, giving each array in it back, emptied, to its class's pool
- * in `work`, for the next block. Each is emptied as it goes back, so a
- * reference a caller kept past the block reads nothing until the array is
- * taken again.
+ * Gives the last field of `list` back to its class's pool in `work`, as long as it is, for this block
+ * to overwrite or `HpackWork.emptyIdle` to empty; nothing once `list` is empty.
  */
 const hpackGiveBack = (work: HpackWork, list: u8[][]): void => {
-  while (true) {
-    const n: i32 = toI32(list.length)
-    if (n <= 0 || toI32(list.length) <= 0) {
-      return
-    }
+  const n: i32 = toI32(list.length)
+  if (n > 0 && toI32(list.length) > 0) {
     const bytes: u8[] = list[n - 1]
     list.pop()
     work.pool(work.classOf(toI32(bytes.length))).push(bytes)
-    hpackEmpty(bytes)
   }
 }
 

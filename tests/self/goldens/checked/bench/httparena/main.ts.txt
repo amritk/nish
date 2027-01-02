@@ -55860,8 +55860,9 @@ function Http2Connection.goaway(this: Http2Connection): i32 -> @nish.Http2Connec
   callee +3:12 Http2Connection.sendGoaway -> @nish.Http2Connection.sendGoaway
 module std/net/hpack.ts [package nish]
 import wrappingAdd from "nish:unsafe" -> builtin wrappingAdd
+import tryCopyBytes from "nish/bytes" -> function @nish.tryCopyBytes
 unsafe import 94:10 wrappingAdd from "nish:unsafe"
-unsafe call 1737:26 wrappingAdd (node 6664)
+unsafe call 1843:26 wrappingAdd (node 7186)
 const HPACK_OK: i32 = 0 [exported]
 const HPACK_LIST_TOO_LARGE: i32 = 1 [exported]
 const HPACK_ERR_TRUNCATED: i32 = -1 [exported]
@@ -55940,6 +55941,9 @@ struct HpackWork (class) size=32 align=8 exported
   method classOf -> @nish.HpackWork.classOf
   method pool -> @nish.HpackWork.pool
   method take -> @nish.HpackWork.take
+  method emptyIdle -> @nish.HpackWork.emptyIdle
+  method copyOf -> @nish.HpackWork.copyOf
+  method textOf -> @nish.HpackWork.textOf
 struct HpackDecoder (class) size=80 align=8 exported
   field table: HpackTable index=0 offset=0
   field huffman: HpackHuffman index=1 offset=8
@@ -55956,16 +55960,18 @@ struct HpackDecoder (class) size=80 align=8 exported
   constructor -> @nish.HpackDecoder.constructor
   method working -> @nish.HpackDecoder.working
   method setSettingsLimit -> @nish.HpackDecoder.setSettingsLimit
-  method appendNameAt -> @nish.HpackDecoder.appendNameAt
-  method appendValueAt -> @nish.HpackDecoder.appendValueAt
+  method readNameAt -> @nish.HpackDecoder.readNameAt
+  method nameOf -> @nish.HpackDecoder.nameOf
+  method pushIndexed -> @nish.HpackDecoder.pushIndexed
   method nameLengthAt -> @nish.HpackDecoder.nameLengthAt
   method sizeAt -> @nish.HpackDecoder.sizeAt
   method countCopied -> @nish.HpackDecoder.countCopied
   method hasIndex -> @nish.HpackDecoder.hasIndex
   method clear -> @nish.HpackDecoder.clear
   method decode -> @nish.HpackDecoder.decode
+  method holds -> @nish.HpackDecoder.holds
+  method decodeWindow -> @nish.HpackDecoder.decodeWindow
   method decodeFields -> @nish.HpackDecoder.decodeFields
-  method copyOf -> @nish.HpackDecoder.copyOf
 struct HpackEncoder (class) size=24 align=8 exported
   field table: HpackTable index=0 offset=0
   field huffman: HpackHuffman index=1 offset=8
@@ -56020,6 +56026,23 @@ function hpackEmpty(bytes: u8[]): void -> @nish.hpackEmpty
   sharedWrite: +0:5
   pointer bytes: size=0 writesThrough=true captured=false
   stackSites=0 stackLocals=0
+function fitOctets(bytes: u8[], n: i32): void -> @nish.fitOctets
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:5
+  calls: nish_array_grow
+  pointer bytes: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+function overwriteOctets(out: u8[], src: u8[], at: i32, n: i32): void -> @nish.overwriteOctets
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via nish.tryCopyBytes
+  escaping: at n
+  calls: nish.hpackEmpty nish.tryCopyBytes
+  pointer out: size=0 writesThrough=true captured=false passedTo=nish.tryCopyBytes#0 nish.hpackEmpty#0
+  pointer src: size=0 writesThrough=false captured=false passedTo=nish.tryCopyBytes#2
+  stackSites=0 stackLocals=0
+  local +0:9 start: i32 (const)
+  callee +1:8 tryCopyBytes -> @nish.tryCopyBytes
+  callee +2:5 hpackEmpty -> @nish.hpackEmpty
 function shortenZeroed(bytes: u8[], kept: i32): void -> @nish.shortenZeroed
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:3
@@ -56245,12 +56268,22 @@ function hpackEncodeStaticField(h: HpackHuffman, out: u8[], name: u8[], value: u
   callee +6:3 appendInteger -> @nish.appendInteger
   callee +7:3 appendLiteral -> @nish.appendLiteral
 function hpackDecodeString(h: HpackHuffman, c: HpackCursor, out: u8[]): i32 -> @nish.hpackDecodeString [exported]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via nish.readString
+  calls: nish.readString
+  pointer h: size=48 writesThrough=false captured=false passedTo=nish.readString#0
+  pointer c: size=16 writesThrough=true captured=false passedTo=nish.readString#1
+  pointer out: size=0 writesThrough=true captured=false passedTo=nish.readString#2
+  stackSites=0 stackLocals=0
+  local +0:9 append: boolean (const)
+  callee +1:10 readString -> @nish.readString
+function readString(h: HpackHuffman, c: HpackCursor, out: u8[], replace: boolean): i32 -> @nish.readString
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:3
-  calls: nish.hpackDecodeInteger nish.hpackHuffmanDecode nish_array_grow
+  calls: nish.fitOctets nish.hpackDecodeInteger nish.hpackEmpty nish.hpackHuffmanDecode nish.overwriteOctets nish_array_grow
   pointer h: size=48 writesThrough=false captured=false passedTo=nish.hpackHuffmanDecode#0
   pointer c: size=16 writesThrough=true captured=false passedTo=nish.hpackDecodeInteger#0
-  pointer out: size=0 writesThrough=true captured=false passedTo=nish.hpackHuffmanDecode#4
+  pointer out: size=0 writesThrough=true captured=false passedTo=nish.hpackEmpty#0 nish.hpackHuffmanDecode#4 nish.fitOctets#0 nish.overwriteOctets#0
   stackSites=0 stackLocals=0
   local -16:9 buf: u8[] (const)
   local -15:9 first: i32 (const)
@@ -56259,8 +56292,11 @@ function hpackDecodeString(h: HpackHuffman, c: HpackCursor, out: u8[]): i32 -> @
   callee -10:18 hpackDecodeInteger -> @nish.hpackDecodeInteger
   local -6:9 at: i32 (const)
   local -4:9 stop: i64 (const)
-  callee +2:12 hpackHuffmanDecode -> @nish.hpackHuffmanDecode
-  local +4:12 i: i32 (let)
+  callee +3:7 hpackEmpty -> @nish.hpackEmpty
+  callee +5:12 hpackHuffmanDecode -> @nish.hpackHuffmanDecode
+  callee +8:5 fitOctets -> @nish.fitOctets
+  callee +9:5 overwriteOctets -> @nish.overwriteOctets
+  local +12:12 i: i32 (let)
 function HpackTable.constructor(this: HpackTable, maxSize: i32): void -> @nish.HpackTable.constructor [exported constructor]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=true sharedWrite=false
   escaping: maxSize
@@ -56451,10 +56487,11 @@ function HpackWork.constructor(this: HpackWork): void -> @nish.HpackWork.constru
   local +0:11 nothing: i32 (const)
   callee +1:19 new HpackCursor -> @nish.HpackCursor.constructor
 function HpackWork.classOf(this: HpackWork, length: i32): i32 -> @nish.HpackWork.classOf [exported method]
-  facts: effect=none willReturn=false hasLoops=true loopsBounded=false readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  calls: llvm.ctlz.i32
   pointer this: size=32 writesThrough=false captured=false
   stackSites=0 stackLocals=0
-  local +0:9 j: i32 (let)
+  local +0:11 bits: i32 (const)
 function HpackWork.pool(this: HpackWork, j: i32): u8[][] -> @nish.HpackWork.pool [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
@@ -56471,7 +56508,7 @@ function HpackWork.take(this: HpackWork, length: i32): u8[] -> @nish.HpackWork.t
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
   escaping: length
-  calls: nish.HpackWork.classOf nish.HpackWork.pool nish.hpackEmpty
+  calls: nish.HpackWork.classOf nish.HpackWork.pool nish.fitOctets
   pointer this: size=32 writesThrough=false captured=false passedTo=nish.HpackWork.classOf#0 nish.HpackWork.pool#0
   stackSites=0 stackLocals=0
   local -5:11 j: i32 (const)
@@ -56480,10 +56517,42 @@ function HpackWork.take(this: HpackWork, length: i32): u8[] -> @nish.HpackWork.t
   callee -4:26 HpackWork.pool -> @nish.HpackWork.pool
   local -3:11 kept: i32 (const)
   local -1:13 out: u8[] (const)
-  local +4:11 room: u32 (const)
-  local +6:11 size: i32 (const)
-  local +10:11 made: u8[] (const)
-  callee +11:5 hpackEmpty -> @nish.hpackEmpty
+  callee +1:7 fitOctets -> @nish.fitOctets
+  local +5:11 room: u32 (const)
+  local +7:11 size: i32 (const)
+  local +8:11 made: u8[] (const)
+  callee +9:5 fitOctets -> @nish.fitOctets
+function HpackWork.emptyIdle(this: HpackWork): void -> @nish.HpackWork.emptyIdle [exported method]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via nish.hpackEmpty
+  calls: nish.hpackEmpty
+  pointer this: size=32 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  local +0:16 pool: u8[][] (const)
+  local +1:16 i: i32 (let)
+  local +2:15 bytes: u8[] (const)
+  callee +6:9 hpackEmpty -> @nish.hpackEmpty
+function HpackWork.copyOf(this: HpackWork, src: u8[], at: i32, n: i32): u8[] -> @nish.HpackWork.copyOf [exported method]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via nish.HpackWork.take
+  escaping: at n
+  calls: nish.HpackWork.take nish.overwriteOctets
+  pointer this: size=32 writesThrough=false captured=false passedTo=nish.HpackWork.take#0
+  pointer src: size=0 writesThrough=false captured=false passedTo=nish.overwriteOctets#1
+  stackSites=0 stackLocals=0
+  local +0:11 out: u8[] (const)
+  callee +0:23 HpackWork.take -> @nish.HpackWork.take
+  callee +1:5 overwriteOctets -> @nish.overwriteOctets
+function HpackWork.textOf(this: HpackWork, text: string): u8[] -> @nish.HpackWork.textOf [exported method]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:7
+  calls: nish.HpackWork.take
+  pointer this: size=32 writesThrough=false captured=false passedTo=nish.HpackWork.take#0
+  stackSites=0 stackLocals=0
+  local -3:11 n: i32 (const)
+  local -2:11 out: u8[] (const)
+  callee -2:23 HpackWork.take -> @nish.HpackWork.take
+  local -1:14 i: i32 (let)
 function HpackDecoder.constructor(this: HpackDecoder, settingsLimit: i32, maxHeaderListSize: i32): void -> @nish.HpackDecoder.constructor [exported constructor]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=true sharedWrite=false
   escaping: maxHeaderListSize settingsLimit
@@ -56507,40 +56576,57 @@ function HpackDecoder.setSettingsLimit(this: HpackDecoder, limit: i32): boolean 
   escaping: limit
   pointer this: size=80 writesThrough=true captured=false
   stackSites=0 stackLocals=0
-function HpackDecoder.appendNameAt(this: HpackDecoder, index: i32, out: u8[]): void -> @nish.HpackDecoder.appendNameAt [exported method]
+function HpackDecoder.readNameAt(this: HpackDecoder, index: i32, length: i32, out: u8[]): void -> @nish.HpackDecoder.readNameAt [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: via nish.hpackAppendText
-  escaping: index
-  calls: nish.HpackDecoder.countCopied nish.HpackTable.nameLength nish.HpackTable.nameStart nish.hpackAppend nish.hpackAppendText nish.hpackDynamicIndex nish.hpackStaticName
+  sharedWrite: via nish.hpackEmpty
+  escaping: index length
+  calls: nish.HpackDecoder.countCopied nish.HpackTable.nameStart nish.fitOctets nish.hpackAppendText nish.hpackDynamicIndex nish.hpackEmpty nish.hpackStaticName nish.overwriteOctets
   pointer this: size=80 writesThrough=true captured=false passedTo=nish.HpackDecoder.countCopied#0
-  pointer out: size=0 writesThrough=true captured=false passedTo=nish.hpackAppendText#0 nish.hpackAppend#0
+  pointer out: size=0 writesThrough=true captured=false passedTo=nish.hpackEmpty#0 nish.hpackAppendText#0 nish.fitOctets#0 nish.overwriteOctets#0
   stackSites=0 stackLocals=0
-  callee +0:7 hpackAppendText -> @nish.hpackAppendText
-  callee +0:28 hpackStaticName -> @nish.hpackStaticName
-  local +3:11 i: i32 (const)
-  callee +3:20 hpackDynamicIndex -> @nish.hpackDynamicIndex
-  callee +4:5 hpackAppend -> @nish.hpackAppend
-  callee +4:40 HpackTable.nameStart -> @nish.HpackTable.nameStart
-  callee +4:65 HpackTable.nameLength -> @nish.HpackTable.nameLength
-  callee +5:5 HpackDecoder.countCopied -> @nish.HpackDecoder.countCopied
-  callee +5:22 HpackTable.nameLength -> @nish.HpackTable.nameLength
-function HpackDecoder.appendValueAt(this: HpackDecoder, index: i32, out: u8[]): void -> @nish.HpackDecoder.appendValueAt [exported method]
+  callee +0:7 hpackEmpty -> @nish.hpackEmpty
+  callee +1:7 hpackAppendText -> @nish.hpackAppendText
+  callee +1:28 hpackStaticName -> @nish.hpackStaticName
+  callee +4:5 fitOctets -> @nish.fitOctets
+  callee +5:5 overwriteOctets -> @nish.overwriteOctets
+  callee +5:44 HpackTable.nameStart -> @nish.HpackTable.nameStart
+  callee +5:65 hpackDynamicIndex -> @nish.hpackDynamicIndex
+  callee +6:5 HpackDecoder.countCopied -> @nish.HpackDecoder.countCopied
+function HpackDecoder.nameOf(this: HpackDecoder, index: i32, length: i32): u8[] -> @nish.HpackDecoder.nameOf [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: via nish.hpackAppendText
-  escaping: index
-  calls: nish.HpackDecoder.countCopied nish.HpackTable.valueLength nish.HpackTable.valueStart nish.hpackAppend nish.hpackAppendText nish.hpackDynamicIndex nish.hpackStaticValue
-  pointer this: size=80 writesThrough=true captured=false passedTo=nish.HpackDecoder.countCopied#0
-  pointer out: size=0 writesThrough=true captured=false passedTo=nish.hpackAppendText#0 nish.hpackAppend#0
+  sharedWrite: via nish.HpackDecoder.working
+  escaping: index length
+  calls: nish.HpackDecoder.countCopied nish.HpackDecoder.working nish.HpackTable.nameStart nish.HpackWork.copyOf nish.HpackWork.textOf nish.hpackDynamicIndex nish.hpackStaticName
+  pointer this: size=80 writesThrough=true captured=false passedTo=nish.HpackDecoder.working#0 nish.HpackDecoder.countCopied#0
   stackSites=0 stackLocals=0
-  callee +0:7 hpackAppendText -> @nish.hpackAppendText
-  callee +0:28 hpackStaticValue -> @nish.hpackStaticValue
-  local +3:11 i: i32 (const)
-  callee +3:20 hpackDynamicIndex -> @nish.hpackDynamicIndex
-  callee +4:5 hpackAppend -> @nish.hpackAppend
-  callee +4:40 HpackTable.valueStart -> @nish.HpackTable.valueStart
-  callee +4:66 HpackTable.valueLength -> @nish.HpackTable.valueLength
-  callee +5:5 HpackDecoder.countCopied -> @nish.HpackDecoder.countCopied
-  callee +5:22 HpackTable.valueLength -> @nish.HpackTable.valueLength
+  local +0:11 work: HpackWork (const)
+  callee +0:29 HpackDecoder.working -> @nish.HpackDecoder.working
+  callee +2:14 HpackWork.textOf -> @nish.HpackWork.textOf
+  callee +2:26 hpackStaticName -> @nish.hpackStaticName
+  callee +4:5 HpackDecoder.countCopied -> @nish.HpackDecoder.countCopied
+  callee +5:12 HpackWork.copyOf -> @nish.HpackWork.copyOf
+  callee +5:42 HpackTable.nameStart -> @nish.HpackTable.nameStart
+  callee +5:63 hpackDynamicIndex -> @nish.hpackDynamicIndex
+function HpackDecoder.pushIndexed(this: HpackDecoder, index: i32, size: i32): void -> @nish.HpackDecoder.pushIndexed [exported method]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:5
+  escaping: index
+  calls: nish.HpackDecoder.countCopied nish.HpackDecoder.nameLengthAt nish.HpackDecoder.nameOf nish.HpackDecoder.working nish.HpackTable.valueStart nish.HpackWork.copyOf nish.HpackWork.textOf nish.hpackDynamicIndex nish.hpackStaticValue nish_array_grow
+  pointer this: size=80 writesThrough=true captured=false passedTo=nish.HpackDecoder.nameLengthAt#0 nish.HpackDecoder.nameOf#0 nish.HpackDecoder.working#0 nish.HpackDecoder.countCopied#0
+  stackSites=0 stackLocals=0
+  local -1:11 nameLength: i32 (const)
+  callee -1:29 HpackDecoder.nameLengthAt -> @nish.HpackDecoder.nameLengthAt
+  callee +0:21 HpackDecoder.nameOf -> @nish.HpackDecoder.nameOf
+  local +1:11 work: HpackWork (const)
+  callee +1:29 HpackDecoder.working -> @nish.HpackDecoder.working
+  callee +3:24 HpackWork.textOf -> @nish.HpackWork.textOf
+  callee +3:36 hpackStaticValue -> @nish.hpackStaticValue
+  local +8:11 octets: i32 (const)
+  local +9:11 valueLength: i32 (const)
+  callee +11:7 HpackWork.copyOf -> @nish.HpackWork.copyOf
+  callee +11:37 HpackTable.valueStart -> @nish.HpackTable.valueStart
+  callee +11:59 hpackDynamicIndex -> @nish.hpackDynamicIndex
+  callee +13:5 HpackDecoder.countCopied -> @nish.HpackDecoder.countCopied
 function HpackDecoder.nameLengthAt(this: HpackDecoder, index: i32): i32 -> @nish.HpackDecoder.nameLengthAt [exported method]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: index
@@ -56577,22 +56663,41 @@ function HpackDecoder.clear(this: HpackDecoder): void -> @nish.HpackDecoder.clea
   calls: nish.HpackDecoder.working nish.hpackGiveBack
   pointer this: size=80 writesThrough=true captured=false passedTo=nish.HpackDecoder.working#0
   stackSites=0 stackLocals=0
-  local -9:11 names: u8[][] (const)
-  local -8:11 values: u8[][] (const)
-  local -6:13 work: HpackWork (const)
-  callee -6:31 HpackDecoder.working -> @nish.HpackDecoder.working
-  callee -5:7 hpackGiveBack -> @nish.hpackGiveBack
-  callee -4:7 hpackGiveBack -> @nish.hpackGiveBack
+  local -11:11 names: u8[][] (const)
+  local -10:11 values: u8[][] (const)
+  local -8:13 work: HpackWork (const)
+  callee -8:31 HpackDecoder.working -> @nish.HpackDecoder.working
+  callee -6:9 hpackGiveBack -> @nish.hpackGiveBack
+  callee -5:9 hpackGiveBack -> @nish.hpackGiveBack
   local -2:11 neverIndexed: boolean[] (const)
 function HpackDecoder.decode(this: HpackDecoder, block: u8[], off: i32, len: i32): i32 -> @nish.HpackDecoder.decode [exported method]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via nish.HpackDecoder.clear
+  escaping: len off
+  calls: nish.HpackDecoder.clear nish.HpackDecoder.decodeWindow nish.HpackDecoder.holds nish.HpackDecoder.working nish.HpackWork.emptyIdle
+  pointer this: size=80 writesThrough=true captured=false passedTo=nish.HpackDecoder.holds#0 nish.HpackDecoder.clear#0 nish.HpackDecoder.decodeWindow#0 nish.HpackDecoder.working#0
+  pointer block: size=0 writesThrough=true captured=true passedTo=nish.HpackDecoder.holds#1 nish.HpackDecoder.decodeWindow#1
+  stackSites=0 stackLocals=0
+  local +0:11 gone: boolean (const)
+  callee +0:27 HpackDecoder.holds -> @nish.HpackDecoder.holds
+  callee +1:5 HpackDecoder.clear -> @nish.HpackDecoder.clear
+  local +6:11 result: i32 (const)
+  callee +6:51 HpackDecoder.decodeWindow -> @nish.HpackDecoder.decodeWindow
+  callee +7:5 HpackWork.emptyIdle -> @nish.HpackWork.emptyIdle
+  callee +7:5 HpackDecoder.working -> @nish.HpackDecoder.working
+function HpackDecoder.holds(this: HpackDecoder, block: u8[]): boolean -> @nish.HpackDecoder.holds [exported method]
+  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  pointer this: size=80 writesThrough=false captured=false
+  pointer block: size=0 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+function HpackDecoder.decodeWindow(this: HpackDecoder, block: u8[], off: i32, len: i32): i32 -> @nish.HpackDecoder.decodeWindow [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
   escaping: len off
   calls: nish.HpackCursor.reset nish.HpackDecoder.clear nish.HpackDecoder.decodeFields nish.HpackDecoder.working
-  pointer this: size=80 writesThrough=true captured=false passedTo=nish.HpackDecoder.clear#0 nish.HpackDecoder.working#0 nish.HpackDecoder.decodeFields#0 nish.HpackDecoder.clear#0
+  pointer this: size=80 writesThrough=true captured=false passedTo=nish.HpackDecoder.working#0 nish.HpackDecoder.decodeFields#0 nish.HpackDecoder.clear#0
   pointer block: size=0 writesThrough=true captured=true passedTo=nish.HpackCursor.reset#1
   stackSites=0 stackLocals=0
-  callee -12:5 HpackDecoder.clear -> @nish.HpackDecoder.clear
   local -8:11 cursor: HpackCursor (const)
   callee -8:33 HpackDecoder.working -> @nish.HpackDecoder.working
   callee -5:10 HpackCursor.reset -> @nish.HpackCursor.reset
@@ -56602,9 +56707,9 @@ function HpackDecoder.decode(this: HpackDecoder, block: u8[], off: i32, len: i32
 function HpackDecoder.decodeFields(this: HpackDecoder, c: HpackCursor): i32 -> @nish.HpackDecoder.decodeFields [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:11
-  calls: nish.HpackDecoder.appendNameAt nish.HpackDecoder.appendValueAt nish.HpackDecoder.copyOf nish.HpackDecoder.countCopied nish.HpackDecoder.hasIndex nish.HpackDecoder.nameLengthAt nish.HpackDecoder.sizeAt nish.HpackDecoder.working nish.HpackTable.add nish.HpackTable.evictTo nish.HpackTable.resize nish.HpackWork.take nish.hpackAppend nish.hpackDecodeInteger nish.hpackDecodeString nish.hpackEmpty nish.hpackRepresentationOf nish_array_grow
-  pointer this: size=80 writesThrough=true captured=false passedTo=nish.HpackDecoder.hasIndex#0 nish.HpackDecoder.sizeAt#0 nish.HpackDecoder.nameLengthAt#0 nish.HpackDecoder.working#0 nish.HpackDecoder.appendNameAt#0 nish.HpackDecoder.working#0 nish.HpackDecoder.appendValueAt#0 nish.HpackDecoder.hasIndex#0 nish.HpackDecoder.working#0 nish.HpackDecoder.nameLengthAt#0 nish.HpackDecoder.appendNameAt#0 nish.HpackDecoder.appendNameAt#0 nish.HpackDecoder.copyOf#0 nish.HpackDecoder.countCopied#0
-  pointer c: size=16 writesThrough=true captured=false passedTo=nish.hpackDecodeInteger#0 nish.hpackDecodeInteger#0 nish.hpackDecodeInteger#0 nish.hpackDecodeString#1 nish.hpackDecodeString#1
+  calls: nish.HpackDecoder.countCopied nish.HpackDecoder.hasIndex nish.HpackDecoder.nameLengthAt nish.HpackDecoder.nameOf nish.HpackDecoder.pushIndexed nish.HpackDecoder.readNameAt nish.HpackDecoder.sizeAt nish.HpackDecoder.working nish.HpackTable.add nish.HpackTable.evictTo nish.HpackTable.resize nish.HpackWork.copyOf nish.hpackDecodeInteger nish.hpackRepresentationOf nish.readString nish_array_grow
+  pointer this: size=80 writesThrough=true captured=false passedTo=nish.HpackDecoder.hasIndex#0 nish.HpackDecoder.sizeAt#0 nish.HpackDecoder.pushIndexed#0 nish.HpackDecoder.hasIndex#0 nish.HpackDecoder.working#0 nish.HpackDecoder.nameLengthAt#0 nish.HpackDecoder.readNameAt#0 nish.HpackDecoder.nameOf#0 nish.HpackDecoder.countCopied#0
+  pointer c: size=16 writesThrough=true captured=false passedTo=nish.hpackDecodeInteger#0 nish.hpackDecodeInteger#0 nish.hpackDecodeInteger#0 nish.readString#1 nish.readString#1
   stackSites=0 stackLocals=0
   local -37:9 listSize: u64 (let)
   local -36:9 tooLarge: boolean (let)
@@ -56625,74 +56730,49 @@ function HpackDecoder.decodeFields(this: HpackDecoder, c: HpackCursor): i32 -> @
   callee +9:16 HpackDecoder.hasIndex -> @nish.HpackDecoder.hasIndex
   local +13:17 size: i64 (const)
   callee +13:29 HpackDecoder.sizeAt -> @nish.HpackDecoder.sizeAt
-  local +18:19 nameLength: i32 (const)
-  callee +18:37 HpackDecoder.nameLengthAt -> @nish.HpackDecoder.nameLengthAt
-  local +19:19 name: u8[] (const)
-  callee +19:32 HpackWork.take -> @nish.HpackWork.take
-  callee +19:32 HpackDecoder.working -> @nish.HpackDecoder.working
-  callee +20:13 HpackDecoder.appendNameAt -> @nish.HpackDecoder.appendNameAt
-  local +22:19 valueLength: u32 (const)
-  local +23:19 value: u8[] (const)
-  callee +23:33 HpackWork.take -> @nish.HpackWork.take
-  callee +23:33 HpackDecoder.working -> @nish.HpackDecoder.working
-  callee +24:13 HpackDecoder.appendValueAt -> @nish.HpackDecoder.appendValueAt
-  local +32:17 index: i32 (const)
-  callee +32:30 hpackDecodeInteger -> @nish.hpackDecodeInteger
-  callee +36:31 HpackDecoder.hasIndex -> @nish.HpackDecoder.hasIndex
-  local +39:17 work: HpackWork (const)
-  callee +39:35 HpackDecoder.working -> @nish.HpackDecoder.working
-  local +41:17 name: u8[] (const)
-  callee +42:11 hpackEmpty -> @nish.hpackEmpty
-  local +44:19 status: i32 (const)
-  callee +44:33 hpackDecodeString -> @nish.hpackDecodeString
-  local +49:17 value: u8[] (const)
-  callee +50:11 hpackEmpty -> @nish.hpackEmpty
-  local +51:17 status: i32 (const)
-  callee +51:31 hpackDecodeString -> @nish.hpackDecodeString
-  local +55:17 nameLength: i32 (const)
-  callee +55:70 HpackDecoder.nameLengthAt -> @nish.HpackDecoder.nameLengthAt
-  local +56:17 size: i64 (const)
-  local +60:17 incremental: boolean (const)
-  local +61:17 fits: boolean (const)
-  local +63:17 added: boolean (const)
-  local +64:17 nameOut: i64 (const)
-  local +66:17 cost: u64 (const)
-  local +68:17 maxSize: i64 (const)
-  local +69:17 scale: i64 (const)
-  callee +80:13 HpackDecoder.appendNameAt -> @nish.HpackDecoder.appendNameAt
-  local +83:19 kept: u8[] (const)
-  callee +83:32 HpackWork.take -> @nish.HpackWork.take
-  local +85:21 from: i32 (const)
-  callee +86:15 hpackAppend -> @nish.hpackAppend
-  callee +88:15 HpackDecoder.appendNameAt -> @nish.HpackDecoder.appendNameAt
-  callee +91:30 HpackDecoder.copyOf -> @nish.HpackDecoder.copyOf
-  callee +95:13 HpackDecoder.countCopied -> @nish.HpackDecoder.countCopied
-  callee +95:30 HpackTable.add -> @nish.HpackTable.add
-  local +97:19 nothing: i32 (const)
-  callee +98:13 HpackTable.evictTo -> @nish.HpackTable.evictTo
-function HpackDecoder.copyOf(this: HpackDecoder, bytes: u8[]): u8[] -> @nish.HpackDecoder.copyOf [exported method]
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: +0:7
-  calls: nish.HpackDecoder.working nish.HpackWork.take nish_array_grow
-  pointer this: size=80 writesThrough=true captured=false passedTo=nish.HpackDecoder.working#0
-  pointer bytes: size=0 writesThrough=false captured=false
-  stackSites=0 stackLocals=0
-  local -2:11 out: u8[] (const)
-  callee -2:23 HpackWork.take -> @nish.HpackWork.take
-  callee -2:23 HpackDecoder.working -> @nish.HpackDecoder.working
-  local -1:16 b: u8 (const)
+  callee +17:13 HpackDecoder.pushIndexed -> @nish.HpackDecoder.pushIndexed
+  local +23:17 index: i32 (const)
+  callee +23:30 hpackDecodeInteger -> @nish.hpackDecodeInteger
+  callee +27:31 HpackDecoder.hasIndex -> @nish.HpackDecoder.hasIndex
+  local +30:17 work: HpackWork (const)
+  callee +30:35 HpackDecoder.working -> @nish.HpackDecoder.working
+  local +32:17 name: u8[] (const)
+  local +33:17 replace: boolean (const)
+  local +35:19 status: i32 (const)
+  callee +35:33 readString -> @nish.readString
+  local +40:17 value: u8[] (const)
+  local +41:17 status: i32 (const)
+  callee +41:31 readString -> @nish.readString
+  local +45:17 nameLength: i32 (const)
+  callee +45:70 HpackDecoder.nameLengthAt -> @nish.HpackDecoder.nameLengthAt
+  local +46:17 size: i64 (const)
+  local +50:17 incremental: boolean (const)
+  local +51:17 fits: boolean (const)
+  local +53:17 added: boolean (const)
+  local +54:17 nameOut: i64 (const)
+  local +56:17 cost: u64 (const)
+  local +58:17 maxSize: i64 (const)
+  local +59:17 scale: i64 (const)
+  callee +70:13 HpackDecoder.readNameAt -> @nish.HpackDecoder.readNameAt
+  local +73:19 from: i32 (const)
+  callee +76:19 HpackWork.copyOf -> @nish.HpackWork.copyOf
+  callee +77:19 HpackDecoder.nameOf -> @nish.HpackDecoder.nameOf
+  callee +79:30 HpackWork.copyOf -> @nish.HpackWork.copyOf
+  callee +83:13 HpackDecoder.countCopied -> @nish.HpackDecoder.countCopied
+  callee +83:30 HpackTable.add -> @nish.HpackTable.add
+  local +85:19 nothing: i32 (const)
+  callee +86:13 HpackTable.evictTo -> @nish.HpackTable.evictTo
 function hpackGiveBack(work: HpackWork, list: u8[][]): void -> @nish.hpackGiveBack
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
-  calls: nish.HpackWork.classOf nish.HpackWork.pool nish.hpackEmpty nish_array_grow
+  calls: nish.HpackWork.classOf nish.HpackWork.pool nish_array_grow
   pointer work: size=32 writesThrough=false captured=false passedTo=nish.HpackWork.pool#0 nish.HpackWork.classOf#0
   pointer list: size=0 writesThrough=true captured=false
   stackSites=0 stackLocals=0
-  local -5:11 n: i32 (const)
+  local -3:9 n: i32 (const)
   local -1:11 bytes: u8[] (const)
   callee +1:5 HpackWork.pool -> @nish.HpackWork.pool
   callee +1:15 HpackWork.classOf -> @nish.HpackWork.classOf
-  callee +2:5 hpackEmpty -> @nish.hpackEmpty
 function HpackEncoder.constructor(this: HpackEncoder, maxSize: i32): void -> @nish.HpackEncoder.constructor [exported constructor]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=true sharedWrite=false
   escaping: maxSize

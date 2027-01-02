@@ -300,7 +300,7 @@ loop-push std/gfx/actions.ts 1
 loop-push std/json-lines.ts 1
 loop-push std/json.ts 1
 loop-push std/net/fetch.ts 1
-loop-push std/net/hpack.ts 2
+loop-push std/net/hpack.ts 1
 loop-push std/net/http-compress.ts 1
 loop-push std/net/http-fields.ts 1
 loop-push std/net/http2.ts 1
