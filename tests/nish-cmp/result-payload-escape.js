@@ -309,6 +309,18 @@ const shared = [
     lost: [],
     why: "the checks of a grant release the tokens they made",
   },
+  {
+    source: "examples/gfx/demos/ballpark-scene.ts",
+    gained: [],
+    lost: ["ballparkSetup"],
+    why: "`gfxBloomSetup` releases what it allocated, and `ballparkSetup` has nothing left to release",
+  },
+  {
+    source: "examples/gfx/demos/web/ballpark.ts",
+    gained: [],
+    lost: ["draw"],
+    why: "`ballparkRunFrame` releases what it allocated, and `draw` has nothing left to release",
+  },
 ]
 
 /** Whether a function is one of `names`, as its module writes it. */
@@ -526,6 +538,8 @@ const mains = [
   "tests/link/std_credential_keychain/main.ts",
   "tests/link/std_credential_secret_service/main.ts",
   "tests/link/std_sqlite_vfs_wasi/main.ts",
+  "tests/link/gfx_sweep/main.ts",
+  "tests/link/gfx_sweep_wasm/main.ts",
   "tests/link/thread_channel_exit_paths/main.ts",
   "tests/link/thread_scope_nested_arena/main.ts",
   "tests/link/window_kept_control/main.ts",
@@ -533,7 +547,9 @@ const mains = [
 
 /** The modules where other functions do, by the functions that gained the scope. */
 const others = [
+  ["examples/gfx/demos/ballpark-run.ts", ["ballparkRunFrame"]],
   ["std/crypto/public-suffix.ts", ["isPublicSuffix"]],
+  ["std/gfx/bloom.ts", ["gfxBloomSetup"]],
   ["tests/cases/arr_header_tbaa_pop.ts", ["test"]],
   ["tests/cases/arr_path_cond_f64.ts", ["test"]],
   ["tests/cases/arr_repeat_check_field_store.ts", ["test"]],
@@ -752,6 +768,7 @@ const moved = [
 const emptied = [
   ["bench/gfx-arena/main.ts", "main.ll"],
   ["bench/gfx-sprites/main.ts", "gfx.ll"],
+  ["examples/gfx/demos/ballpark.ts", "gfx.ll"],
   ["tests/cases/mem_result_payload_holder_cycle.ts", "mem_result_payload_holder_cycle.ll"],
   ["tests/link/async_cancel/main.ts", "main.ll"],
   ["tests/link/async_fd_reuse/main.ts", "main.ll"],
