@@ -1,0 +1,11 @@
+handled
+first: 200
+second: closed
+serve: 0, answered 1
+handled
+first: 200
+second: closed
+serve: 0, answered 1
+serve: 0, answered 51, sends one an answer
+serve: 0, answered 51, sends one an answer
+arena the stop cost: under 1 KB

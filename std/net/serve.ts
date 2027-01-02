@@ -247,6 +247,8 @@ export class ServeStats {
   usedWarm: i64 = 0
   /** `Arena.used()` in the server's loop once `maxRequests` were answered, before draining. */
   usedEnd: i64 = 0
+  /** `Arena.used()` in the server's loop as it returned, once the last connection had closed. */
+  usedStop: i64 = 0
   /** The writes the server began to send answers, counted at the end of each loop turn: a pipelined burst that fits the output is one. */
   sends: i64 = 0
 }
@@ -1517,7 +1519,11 @@ class ServeConns {
     this.server.date.pin(toI64(Date.now()))
   }
 
-  /** Stops taking connections; a connection between exchanges closes, the others close after their exchange. */
+  /**
+   * Stops taking connections; a connection between exchanges ends, the
+   * others after their exchange. Each lingers as `Http1Server.finish` says,
+   * so that a client still sending does not lose its last answer.
+   */
   drain(): void {
     if (this.draining) {
       return
@@ -1526,18 +1532,22 @@ class ServeConns {
     if (this.acceptRestUntil === 0) {
       pollRemove(this.loop, this.listener)
     }
+    // One reading stamps every linger begun here; no handler runs in the loop.
+    this.server.tick(monotonicNanos())
     const open: boolean[] = this.open
     const ex: ServeExchange[] = this.ex
     for (let s: i32 = 0; s < toI32(open.length) && s < toI32(ex.length); s++) {
       const e: ServeExchange = ex[s]
       if (open[s] && this.server.holds(s)) {
-        if (e.state === ExchangeState.Idle && !e.conn.wantsWrite()) {
-          this.closeSlot(s)
+        if (e.state === ExchangeState.Idle) {
+          // `settle` sends what is left, then lingers or closes.
+          this.settle(s, e.conn)
         } else {
           e.conn.closeAfter = true
         }
       }
     }
+    this.server.tick(0)
   }
 
   /** Accepts every waiting connection; out of descriptors or memory, rests the listener rather than spin. */
@@ -1630,6 +1640,11 @@ class ServeConns {
   driveOn(s: i32, e: ServeExchange): void {
     // A slot's connection is lent to it while it is busy and given back when
     // it rests, so the exchange takes the one it holds now.
+    if (this.draining && this.server.resting(s)) {
+      // It lingers, and needs no connection lent to throw its input away.
+      this.settle(s, e.conn)
+      return
+    }
     const conn: Http1Connection = this.server.connection(s)
     e.conn = conn
     let event: i32 = this.server.next(s)
@@ -1709,20 +1724,24 @@ class ServeConns {
 
   /** Sends slot `s`'s output and rearms it; a parked exchange is queued once there is room. */
   settle(s: i32, conn: Http1Connection): void {
-    if (conn.wantsWrite()) {
+    // While draining, a resting slot may come with a connection that is another's by now.
+    if (conn.wantsWrite() && !(this.draining && this.server.resting(s))) {
       this.sent = serveLater(this.sent, toI64(1))
     }
-    const wants: i32 = this.server.flush(s)
     const ex: ServeExchange[] = this.ex
     if (s < 0 || s >= toI32(ex.length)) {
       return
     }
     const e: ServeExchange = ex[s]
+    const over: boolean = this.draining && e.state === ExchangeState.Idle
+    // Closed with its next request on the way, a connection would be reset and its last answer cut short.
+    const lingers: boolean = over && this.server.finish(s)
+    const wants: i32 = this.server.flush(s)
     if ((wants & H1_DONE) !== 0) {
       this.closeSlot(s)
       return
     }
-    if (this.draining && e.state === ExchangeState.Idle && !conn.wantsWrite()) {
+    if (over && !lingers && (this.server.resting(s) || !conn.wantsWrite())) {
       this.closeSlot(s)
       return
     }
@@ -2329,6 +2348,7 @@ export const serveOn = async (
       }
     }
     if (draining && c.server.busy() === 0 && !serveAnyBusy(st)) {
+      stats.usedStop = Arena.used()
       break
     }
     if (c.ready()) {
