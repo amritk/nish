@@ -63,9 +63,12 @@ property, a test vector and a passing test are never called proven.
 - vector refuses some functions with `UNSUPPORTED`: one that writes to an array,
   has a `switch`, or calls a function of `nish/array`, among others. Those keep
   their tests.
-- It cannot read a module that itself imports `nish/array`, such as
-  `nish/net/quic-stream`: `prove` then exits 2, saying that `--emit-ast` and
-  `--emit-checked` disagree about the program's modules.
+- It cannot read a program that calls a method named like an array method and
+  uses nothing of `nish/array`. nish loads that module for the name alone,
+  whatever the method is called on: a string's `slice`, a `Map`'s `forEach`, or
+  the `find` of a class in `nish/net/quic-stream`. `--emit-ast` then lists the
+  module and `--emit-checked` leaves it out, and `prove` exits 2, saying that
+  the two disagree about the program's modules.
 
 ## Survivors
 

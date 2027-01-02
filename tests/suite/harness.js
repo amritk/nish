@@ -15,6 +15,7 @@ import { panicOracle } from "../panics-oracle.js"
 import { blockingStdio } from "../stdio.js"
 import { suiteSource } from "../suite-source.js"
 import { isRecording, keepsAccessTimes, perSection, readsUnder, steadyGit, uncovered } from "./std-reads.js"
+import { judgedJob, unlistedSkips } from "./ci-skips.js"
 import { enforced, forget, overBudget, said, stopwatch, twoFixes } from "../suite-budget.js"
 import {
   creditedList,
@@ -291,6 +292,9 @@ const skipped = []
 // section starts does not report into this one's.
 const SKIP_REPORT = process.env.NISH_SKIP_REPORT
 delete process.env.NISH_SKIP_REPORT
+// Read here and not at the end, because it leaves the environment with this: a
+// suite that a section starts skips what its test makes it skip.
+const SKIP_JOB = judgedJob(process.env)
 export const skip = (reason) => {
   console.log(`SKIP  ${reason}`)
   skipped.push(reason)
@@ -472,6 +476,22 @@ const checkStdReads = () => {
 }
 
 /**
+ * Fails in CI for each skip that tests/suite/ci-skips.js does not allow in this
+ * job, so that a check cannot stop running there unnoticed. On any other machine
+ * a skip stays a skip: what a contributor has installed is their own affair.
+ */
+const checkSkips = () => {
+  for (const reason of SKIP_JOB === null ? [] : unlistedSkips(SKIP_JOB, skipped)) {
+    fail(
+      `skip not listed for the CI job ${SKIP_JOB}: ${reason}`,
+      "CI fails on a skipped check that CI_SKIPS of tests/suite/ci-skips.js does not name for its job.\n" +
+        "Make the check run there again, or add the skip with the reason the job cannot run it.\n" +
+        'testing.md → "A skip in CI is on a list".'
+    )
+  }
+}
+
+/**
  * The WASI sysroot the `wasi` profile links against, or undefined: wasi-sdk's,
  * or the wasi-libc package's (`WASI_SYSROOT=/usr` on Debian and Ubuntu, which
  * install it under /usr/lib/wasm32-wasi). The same places scripts/build.sh
@@ -522,6 +542,7 @@ export const IS_MACHO = process.platform === "darwin"
 export const summarise = () => {
   checkBudget()
   checkStdReads()
+  checkSkips()
   const summary = [`${passes} passed`, `${failures} failed`]
   if (skipped.length > 0) {
     summary.push(`${skipped.length} skipped`)
@@ -1535,7 +1556,7 @@ export const DEALT_SECTIONS = {
   sandboxGrants: { name: "the sandbox dependency grants section", selected: true, tail: true },
   wasiLinks: { name: "the link programs' --profile wasi builds", selected: true, tail: true },
   wasmHost: {
-    name: "the wasm-host, vite, web_store, wasm-math, wasm-multi3, host-import, store_class, module-storage, panic and page sections",
+    name: "the wasm-host, vite, web_store, web_signals_store, wasm-math, wasm-multi3, host-import, store_class, module-storage, panic and page sections",
     selected: true,
     tail: true,
   },
