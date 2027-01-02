@@ -451,14 +451,14 @@ Wall time on a virtual machine moves by more than a codegen regression of a few
 percent, so a regression can hide in the noise of the table above. What the
 compiler emits is also caught by a number that does not move:
 the instructions each program executes, counted by valgrind's cachegrind.
-`bench/instructions.json` holds one count for each of the 123 programs, and one for the compiler
+`bench/instructions.json` holds one count for each of the 143 programs, and one for the compiler
 itself (`self-compile`, below): the
 first eight above (`treesum` is not counted), the four map layout prototypes, the three `Map` measurements,
-the seven AWFY ports, fourteen crypto kernels (the eleven of
-`bench/crypto/`'s families, `hash/`'s SHA3-256 and `kem/`'s ML-KEM-768
-decapsulation among them, with HMAC-SHA-256 and HKDF-SHA-256, and
+the seven AWFY ports, fifteen crypto kernels (the twelve of
+`bench/crypto/`'s families, `hash/`'s SHA3-256, `kem/`'s ML-KEM-768
+decapsulation and ML-DSA-65 verification among them, with HMAC-SHA-256 and HKDF-SHA-256, and
 `bench/jwt-verify`'s HS256 `verify`), one `nish/gfx` program counted with nothing drawn
-(`gfx-raytrace`), `json-fields` (`bench/json-fields/`), `std-ui-import-tokens` (`std/ui/import-tokens.ts` itself, over `bench/std-ui-tokens.json`), `sound-ears-measured` (`tests/link/sound_mixer/measured.ts`, the table of `nish/sound/ears-measured`), `net-dispatch` (`tests/link/net_dispatch/counted.ts`, six requests answered by `nish/net/dispatch`, each with and without a deadline), `builder-loop` and eighty programs that drive the
+(`gfx-raytrace`), `json-fields` (`bench/json-fields/`), `std-ui-import-tokens` (`std/ui/import-tokens.ts` itself, over `bench/std-ui-tokens.json`), `sound-ears-measured` (`tests/link/sound_mixer/measured.ts`, the table of `nish/sound/ears-measured`), `net-dispatch` (`tests/link/net_dispatch/counted.ts`, six requests answered by `nish/net/dispatch`, each with and without a deadline), `builder-loop` and a hundred programs that drive the
 std/ modules the panic ratchet counts (`std-threads`, `std-json-typed`,
 `std-json-constraints` for `nish/json-constraints`' checks under a typed decode's `constraints`,
 `std-json-coerce` for `jsonDecodeCoerce` over clean, string-spelled and incomplete records,
@@ -475,7 +475,8 @@ a browser game draws and plays through, `sound-foley` for every kind of sound
 each bed of `nish/sound/ambience`, `sound-parts` for every part of `nish/sound/parts` over
 blocks of 128 samples, `sound-mixer` for `nish/sound/mixer` with 64 voices heard
 (`sound-wasm.mjs` takes its times by the number of voices, natively and as WebAssembly), `sound-music` for a whole song of `nish/sound/music`
-played by every instrument of `nish/sound/instruments`, `sound-compose` for the bars `nish/sound/compose` writes, `sound-room` for `nish/sound/room` with
+played by every instrument of `nish/sound/instruments`, `sound-full` for the full mix, 64 moving
+voices in a room with five walls under that song, `sound-compose` for the bars `nish/sound/compose` writes, `sound-room` for `nish/sound/room` with
 eight voices that echo off five walls in rooms that change, `std-temporal-arith`, `std-temporal-format` and
 `std-temporal-parse` for `nish/temporal`'s arithmetic, writers and readers, `std-base64-encode` for
 `nish/base64`, `std-fsm-step` for a `nish/fsm` machine's `step`, `next` and `effect`, `std-math-kernel` for `nish/math`'s kernels and exact decimal readers, `std-yaml-parse` for
@@ -703,7 +704,7 @@ count come back later as a new row. The tolerance is the smaller of the two
 files', so a change cannot widen its own band, and a head that widens it gets a
 line saying so. A fall, a change within the tolerance, a new row and a removed
 row are listed and pass. A file it cannot read, or one whose `tolerance`,
-`programs` or `raises` is malformed, exits 2. That includes a count that is not
+`programs`, `raises` or `wasm` is malformed, exits 2. That includes a count that is not
 a positive integer. `tests/run.js`'s
 `instruction-raises` checks run it on the fixture pairs in
 `tests/fixtures/instruction-raises/`. They run `--update` on a temporary copy
@@ -711,12 +712,42 @@ of this file through two test hooks: `--baseline <file>` reads and writes the
 copy, and `--counts <file>` supplies the measured counts, so neither valgrind
 nor a build is needed.
 
+**The count under `wasm`.** The sound a page plays runs as simd128 WebAssembly,
+where V8 and not LLVM writes the last machine code. So `sound-full` has a second
+count, in the `wasm` field of the same file:
+
+```bash
+WASI_SYSROOT=/usr node bench/sound-wasm.mjs --count            # the count beside the baseline
+WASI_SYSROOT=/usr node bench/sound-wasm.mjs --count --check    # exits 1 above the tolerance
+WASI_SYSROOT=/usr node bench/sound-wasm.mjs --count --update   # writes it
+```
+
+It builds the program with simd128, runs it in Node under cachegrind at the two
+numbers of `blocks` the row stores, and divides the difference by the blocks between
+them. Starting Node and compiling the module are in both runs, so they cancel. What
+is left is the instructions of one block of 128 frames.
+
+V8 generates other code in another version, for another CPU and when a helper thread
+finishes at another moment. So the field names the one Node version the count holds
+for and the flags that fix the rest, and `--check` and `--update` exit 2 under any
+other version. The field has a `tolerance` of its own, which widens no native row's.
+To move CI to another Node version, change `node` in the field and run `--update`
+under that version in the same pull request.
+
+A rise is named as a native one is, with `--raise wasm/sound-full --why "…"`, and
+its entry goes in the same `raises`. `scripts/instruction-raises.mjs` compares the
+rows under `wasm` too, as `wasm/<program>` and at the field's tolerance, and
+`bench/run.mjs --update` leaves the field as it was.
+
 **Where it runs.** `tests/run.js` runs `--instructions --check` with the compiler
 under test. The counts are only meaningful on x86-64 Linux, and valgrind does not
 run on macOS. So on any other host, or where valgrind is not on `PATH`, the check
 is a counted skip that names the reason. CI's Linux job installs valgrind beside
 LLVM, so the check runs there on every push. On a pass, `tests/run.js` prints
 the whole table, so each runner's own counts are in its log.
+`sound-wasm-count` is the check of the count under `wasm`. It needs clang,
+`wasm-ld`, a WASI sysroot and the Node version the field names as well, and it is
+a counted skip that names whichever is missing.
 
 **Which environment a count is from.** The file-level `valgrind` and every
 entry stamped `valgrind-3.22.0` were counted in a cloud container with glibc

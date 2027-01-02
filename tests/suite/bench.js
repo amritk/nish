@@ -18,6 +18,7 @@ import {
   HAS_CLANG,
   HOST_TRIPLE,
   NISH,
+  WASI_SYSROOT,
   buildDir,
   caseLl,
   casesDir,
@@ -1612,6 +1613,51 @@ entry:
     }
   }
 
+  // ---- The instructions of a block of sound as the page runs it ------------------------
+  // The full mix as simd128 WebAssembly, under the Node version and flags the
+  // `wasm` field of bench/instructions.json names (bench/README.md, "The count
+  // under `wasm`"). V8 generates other code in another version, so this is a
+  // counted skip there, as it is where the check above is one.
+  if (dealtHere("bench") && (!only || "sound-wasm-count".includes(only))) {
+    const counts = JSON.parse(fs.readFileSync(path.join(root, "bench", "instructions.json"), "utf8"))
+    const host = `${process.platform}-${process.arch}`
+    if (host !== counts.platform) {
+      skip(`sound-wasm-count: the baseline is counted on ${counts.platform}, not ${host}`)
+    } else if (!has("valgrind")) {
+      skip("sound-wasm-count: valgrind is not on PATH, so a block of sound as WebAssembly is not counted")
+    } else if (!HAS_CLANG || !has("wasm-ld")) {
+      skip("sound-wasm-count: clang or wasm-ld is not on PATH, so the module cannot be linked")
+    } else if (!WASI_SYSROOT) {
+      skip("sound-wasm-count: no WASI sysroot (set WASI_SYSROOT), so the module cannot be linked")
+    } else if (process.version !== counts.wasm.node) {
+      skip(`sound-wasm-count: the baseline is counted on Node ${counts.wasm.node}, not ${process.version}`)
+    } else {
+      const counted = spawnSync(
+        process.execPath,
+        [
+          path.join(root, "bench", "sound-wasm.mjs"),
+          "--compiler",
+          path.relative(root, NISH),
+          "--count",
+          "--check",
+        ],
+        { cwd: root, encoding: "utf8", env: { ...process.env, WASI_SYSROOT } }
+      )
+      const lines = counted.stdout.split("\n").filter((l) => l.startsWith("wasm/"))
+      check(
+        "sound-wasm-count: a block of the full mix executes no more instructions as simd128 than bench/instructions.json allows",
+        counted.status === 0 &&
+          lines.length === Object.keys(counts.wasm.programs).length &&
+          lines.every((l) => l.includes("(baseline ")),
+        `${counted.stdout}${counted.stderr}`
+      )
+      // Printed on a pass too, as the table above is, for each runner's own count.
+      if (counted.status === 0) {
+        console.log(`  ${counted.stdout.trimEnd().replaceAll("\n", "\n  ")}`)
+      }
+    }
+  }
+
   // ---- Instruction baseline raises -----------------------------------------------------
   // No count in bench/instructions.json rises unrecorded (bench/README.md, "Raising a
   // baseline"). scripts/instruction-raises.mjs compares a base file with a head one
@@ -1727,10 +1773,56 @@ entry:
         ),
       `${malformed.stdout}${malformed.stderr}`
     )
+    // The counts under `wasm`, at their own tolerance and as `wasm/<program>`.
+    const wasmBase = fixture("wasm-base")
+    const wasmRaised = compare(wasmBase, fixture("wasm-raised"))
+    check(
+      "instruction-raises: a `wasm` count raised past the `wasm` tolerance with no entry fails, and one inside it passes",
+      wasmRaised.status === 1 &&
+        row(wasmRaised.stdout, "wasm/mix").endsWith("| +2.000% | raised |") &&
+        row(wasmRaised.stdout, "wasm/within").endsWith("| +0.500% | ok |") &&
+        /^instruction-raises: 1 of 2 rose more than \+1\.000% with no `raises` entry: wasm\/mix \(1000000 to 1020000\)$/m.test(
+          wasmRaised.stdout
+        ),
+      `${wasmRaised.stdout}${wasmRaised.stderr}`
+    )
+    const wasmRecorded = compare(wasmBase, fixture("wasm-recorded"))
+    check(
+      "instruction-raises: the same `wasm` raise with an entry for wasm/mix passes",
+      wasmRecorded.status === 0 && row(wasmRecorded.stdout, "wasm/mix").endsWith("| recorded |"),
+      `${wasmRecorded.stdout}${wasmRecorded.stderr}`
+    )
+    const wasmWider = compare(wasmBase, fixture("wasm-wider"))
+    check(
+      "instruction-raises: a head that widens the `wasm` tolerance is still held to the base's, and the widening is named",
+      wasmWider.status === 1 &&
+        row(wasmWider.stdout, "wasm/mix").endsWith("| raised |") &&
+        /^instruction-raises: the head widens the tolerance from \+1\.000% to \+5\.000%; /m.test(
+          wasmWider.stdout
+        ),
+      `${wasmWider.stdout}${wasmWider.stderr}`
+    )
+    const wasmDropped = compare(wasmBase, fixture("wasm-dropped"))
+    check(
+      "instruction-raises: a `wasm` row the head keeps without its count fails",
+      wasmDropped.status === 1 && row(wasmDropped.stdout, "wasm/mix").endsWith("| dropped |"),
+      `${wasmDropped.stdout}${wasmDropped.stderr}`
+    )
+    const wasmNew = compare(base, fixture("wasm-raised"))
+    const wasmGone = compare(fixture("wasm-raised"), base)
+    check(
+      "instruction-raises: a base or a head with no `wasm` field compares, and the other's `wasm` rows are new or removed",
+      wasmNew.status === 0 &&
+        row(wasmNew.stdout, "wasm/mix").endsWith("| new |") &&
+        wasmGone.status === 0 &&
+        row(wasmGone.stdout, "wasm/mix").endsWith("| removed |"),
+      `${wasmNew.stdout}${wasmNew.stderr}${wasmGone.stdout}${wasmGone.stderr}`
+    )
     // Each malformed file is the base with one field broken; the comparison
     // refuses it, as base or head, before it compares a row.
     const shapes = fs.mkdtempSync(path.join(os.tmpdir(), "nish-raise-shapes-"))
     const baseData = JSON.parse(fs.readFileSync(base, "utf8"))
+    const { wasm } = JSON.parse(fs.readFileSync(wasmBase, "utf8"))
     const entry = { row: "rises", from: 200000000, to: 202000000, why: "w", pr: null }
     const broken = [
       ["raises is not an array", { raises: {} }, "is not an array"],
@@ -1749,6 +1841,21 @@ entry:
       ["a negative tolerance", { tolerance: -1 }, "has no `tolerance`"],
       ["no programs", { programs: undefined }, "`programs` is not an object"],
       ["a row that is not an object", { programs: { kept: 5 } }, "programs.kept is not an object"],
+      ["a `wasm` that is not an object", { wasm: [] }, "`wasm` is not an object"],
+      ["no `wasm` Node version", { wasm: { ...wasm, node: "26" } }, "wasm.node is not a Node version"],
+      ["`wasm` flags that are not flags", { wasm: { ...wasm, flags: ["x"] } }, "wasm.flags is not"],
+      ["no `wasm` tolerance", { wasm: { ...wasm, tolerance: undefined } }, "wasm.tolerance is not"],
+      ["no `wasm` programs", { wasm: { ...wasm, programs: undefined } }, "`wasm.programs` is not an object"],
+      [
+        "a `wasm` count that is not a count",
+        { wasm: { ...wasm, programs: { mix: { ...wasm.programs.mix, instructions: 1.5 } } } },
+        "wasm.programs.mix.instructions is 1.5, not a positive",
+      ],
+      [
+        "`wasm` block counts that do not rise",
+        { wasm: { ...wasm, programs: { mix: { blocks: [2, 2] } } } },
+        "wasm.programs.mix.blocks is not two rising counts",
+      ],
     ]
     for (const [what, edit, says] of broken) {
       const file = path.join(shapes, "broken.json")
@@ -1857,6 +1964,11 @@ entry:
           ]),
       `${named.stdout}${named.stderr}\n${JSON.stringify(after.raises)}`
     )
+    check(
+      "instruction-raises: --instructions --update keeps the `wasm` counts as they were",
+      real.wasm !== undefined && JSON.stringify(after.wasm) === JSON.stringify(real.wasm),
+      JSON.stringify(after.wasm)
+    )
     const againstReal = compare(path.join(root, "bench", "instructions.json"), copy)
     check(
       "instruction-raises: the comparison passes the file the named --update wrote",
@@ -1954,6 +2066,115 @@ entry:
       "instruction-raises: a --counts entry that is not a positive integer is refused",
       badCount.status === 2 && badCount.stderr.includes("--counts: `fib` is not a listed program"),
       `${badCount.stdout}${badCount.stderr}`
+    )
+
+    // bench/sound-wasm.mjs --count checks and writes the counts under `wasm`. The
+    // same two hooks stand in for the build and valgrind, so these run on any host.
+    const mix = real.wasm.programs["sound-full"].instructions
+    const count = (to, ...extra) => {
+      fs.writeFileSync(counts, JSON.stringify({ "sound-full": to }))
+      return spawnSync(
+        "node",
+        [
+          path.join(root, "bench", "sound-wasm.mjs"),
+          "--count",
+          "--baseline",
+          copy,
+          "--counts",
+          counts,
+          ...extra,
+        ],
+        { cwd: root, encoding: "utf8" }
+      )
+    }
+    writeCopy()
+    const edge = mix + Math.floor(mix * real.wasm.tolerance)
+    const up = mix + Math.ceil(mix / 100)
+    const above = count(edge + 1, "--check")
+    const inside = [count(edge, "--check"), count(1, "--check")]
+    check(
+      "instruction-raises: sound-wasm.mjs --count --check fails a count above its baseline by more than the `wasm` tolerance, and no other",
+      above.status === 1 &&
+        /^wasm\/sound-full: .*, above the tolerance\)$/m.test(above.stdout) &&
+        above.stdout.includes("sound-wasm-count: FAILED. ") &&
+        inside.every((r) => r.status === 0),
+      [above, ...inside].map((r) => `${r.stdout}${r.stderr}`).join("")
+    )
+    const kept = fs.readFileSync(copy, "utf8")
+    const wasmUnnamed = count(up, "--update")
+    check(
+      "instruction-raises: sound-wasm.mjs --count --update refuses a raise --raise does not name and leaves the file as it was",
+      wasmUnnamed.status === 1 &&
+        /^refused: wasm\/sound-full rises \+1\.000% /m.test(wasmUnnamed.stdout) &&
+        fs.readFileSync(copy, "utf8") === kept,
+      `${wasmUnnamed.stdout}${wasmUnnamed.stderr}`
+    )
+    const wasmNamed = count(up, "--update", "--raise", "wasm/sound-full", "--why", "the fixture's raise")
+    const wasmAfter = JSON.parse(fs.readFileSync(copy, "utf8"))
+    const wasmAgainst = compare(path.join(root, "bench", "instructions.json"), copy)
+    check(
+      "instruction-raises: a named `wasm` raise is written with its entry and nothing else moves, and the comparison passes it",
+      wasmNamed.status === 0 &&
+        wasmAfter.wasm.programs["sound-full"].instructions === up &&
+        JSON.stringify(wasmAfter.raises) ===
+          JSON.stringify([
+            { row: "wasm/sound-full", from: mix, to: up, why: "the fixture's raise", pr: null },
+          ]) &&
+        JSON.stringify(wasmAfter.programs) === JSON.stringify(real.programs) &&
+        wasmAgainst.status === 0 &&
+        row(wasmAgainst.stdout, "wasm/sound-full").endsWith("| recorded |"),
+      `${wasmNamed.stdout}${wasmNamed.stderr}${wasmAgainst.stderr}\n${JSON.stringify(wasmAfter.raises)}`
+    )
+    writeCopy()
+    const wasmFell = count(mix - 5000, "--update")
+    const fallen = JSON.parse(fs.readFileSync(copy, "utf8"))
+    check(
+      "instruction-raises: sound-wasm.mjs --count --update locks a fall in without --raise",
+      wasmFell.status === 0 &&
+        fallen.wasm.programs["sound-full"].instructions === mix - 5000 &&
+        fallen.raises.length === 0,
+      `${wasmFell.stdout}${wasmFell.stderr}`
+    )
+    writeCopy()
+    const wasmRaise = ["--raise", "wasm/sound-full", "--why", "w"]
+    const wasmFlags = [
+      [
+        "a --raise row that is not under `wasm`",
+        mix,
+        ["--update", "--raise", "sound-full", "--why", "w"],
+        "--raise names `sound-full`",
+      ],
+      ["--raise without --why", mix, ["--update", ...wasmRaise.slice(0, 2)], "--raise and --why go together"],
+      ["--pr without --raise", mix, ["--update", "--pr", "7"], "--pr expects the pull request number"],
+      ["--raise without --update", mix, ["--check", ...wasmRaise], "belong to --count --update"],
+      ["--check beside --update", mix, ["--check", "--update"], "do not go together"],
+      ["a count that is not a positive integer", 1.5, ["--check"], "has no positive integer count"],
+      ["an unknown option", mix, ["--chekc"], "unknown option --chekc"],
+    ]
+    for (const [what, to, extra, says] of wasmFlags) {
+      const r = count(to, ...extra)
+      check(
+        `instruction-raises: sound-wasm.mjs --count refuses ${what}`,
+        r.status === 2 && r.stderr.includes(says) && fs.readFileSync(copy, "utf8") === kept,
+        `${r.stdout}${r.stderr}`
+      )
+    }
+    writeCopy((x) => {
+      x.wasm.tolerance = "wide"
+      return x
+    })
+    const wasmBad = [count(mix, "--check"), update()]
+    writeCopy((x) => {
+      delete x.wasm
+      return x
+    })
+    const wasmNone = count(mix, "--check")
+    check(
+      "instruction-raises: both scripts refuse a malformed `wasm` field, and sound-wasm.mjs --count a file with none",
+      wasmBad.every((r) => r.status === 2 && r.stderr.includes("wasm.tolerance is not")) &&
+        wasmNone.status === 2 &&
+        wasmNone.stderr.includes("has no `wasm` field"),
+      [...wasmBad, wasmNone].map((r) => `${r.stdout}${r.stderr}`).join("")
     )
     fs.rmSync(work, { recursive: true, force: true })
     fs.rmSync(path.dirname(summary), { recursive: true, force: true })

@@ -1456,6 +1456,7 @@ export const DEALT_SECTIONS = {
       "json-compare",
       "yaml-compare",
       "instructions",
+      "sound-wasm-count",
       "instruction-raises",
       "instruction-coverage",
       "wp95-gates",

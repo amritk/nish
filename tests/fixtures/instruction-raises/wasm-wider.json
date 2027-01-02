@@ -1,0 +1,17 @@
+{
+  "about": "wasm-raised.json with its `wasm` tolerance widened to 5%: the base's 1% still holds, so the comparison fails mix.",
+  "tolerance": 0.001,
+  "wasm": {
+    "node": "v1.2.3",
+    "flags": ["--single-threaded"],
+    "tolerance": 0.05,
+    "programs": {
+      "mix": { "blocks": [1, 2], "instructions": 1020000 },
+      "within": { "blocks": [1, 2], "instructions": 2010000 }
+    }
+  },
+  "programs": {
+    "kept": { "instructions": 100000000 }
+  },
+  "raises": []
+}

@@ -1,9 +1,39 @@
 {
-  "about": "Instructions each benchmark executes, whole process, under `valgrind --tool=cachegrind --cache-sim=no`, built with `--profile speed` and checks on. Sizes (`n` for bench/<name>.ts, `inner` for an AWFY port, `size` and `iterations` for a crypto kernel) are edited by hand; counts are written only by `node bench/run.mjs --instructions --update`, which raises one only when `--raise <row> --why` names it and records it in `raises` ({row, from, to, why, pr}); scripts/instruction-raises.mjs fails a raise with no entry (bench/README.md, Raising a baseline).",
+  "about": "Instructions each benchmark executes, whole process, under `valgrind --tool=cachegrind --cache-sim=no`, built with `--profile speed` and checks on. Sizes (`n` for bench/<name>.ts, `inner` for an AWFY port, `size` and `iterations` for a crypto kernel) are edited by hand; counts are written only by `node bench/run.mjs --instructions --update`, and those in `wasm`, each of one block of sound as Node runs it, by `node bench/sound-wasm.mjs --count --update`; either raises one only when `--raise <row> --why` names it and records it in `raises` ({row, from, to, why, pr}); scripts/instruction-raises.mjs fails a raise with no entry (bench/README.md, Raising a baseline).",
   "tolerance": 0.001,
   "platform": "linux-x64",
   "valgrind": "valgrind-3.22.0",
   "commit": "7daee70aa",
+  "wasm": {
+    "node": "v26.13.1",
+    "flags": [
+      "--single-threaded",
+      "--predictable",
+      "--no-wasm-tier-up",
+      "--no-wasm-lazy-compilation",
+      "--no-liftoff",
+      "--hash-seed=1",
+      "--random-seed=1",
+      "--no-enable-avx",
+      "--no-enable-fma3",
+      "--no-enable-bmi1",
+      "--no-enable-bmi2",
+      "--no-enable-lzcnt",
+      "--no-enable-popcnt"
+    ],
+    "tolerance": 0.001,
+    "programs": {
+      "sound-full": {
+        "blocks": [
+          750,
+          1500
+        ],
+        "instructions": 1281076,
+        "commit": "99e421bd6",
+        "valgrind": "valgrind-3.22.0"
+      }
+    }
+  },
   "programs": {
     "fib": { "n": 35, "instructions": 410318065 },
     "nbody": { "n": 600000, "instructions": 280952062 },
@@ -76,6 +106,7 @@
     "sound-mixer": { "n": 200, "instructions": 154942591, "commit": "f262a84e", "valgrind": "valgrind-3.22.0" },
     "sound-room": { "n": 200, "instructions": 189073372, "commit": "700b2cd94", "valgrind": "valgrind-3.22.0" },
     "sound-music": { "n": 1500, "instructions": 521179093, "commit": "5cd1eff10", "valgrind": "valgrind-3.22.0" },
+    "sound-full": { "n": 1500, "instructions": 1620580189, "commit": "99e421bd", "valgrind": "valgrind-3.22.0" },
     "sound-compose": { "n": 4000, "instructions": 30895554, "commit": "4062ef820", "valgrind": "valgrind-3.22.0" },
     "std-temporal-arith": { "n": 160, "instructions": 116407391, "commit": "ad6c33f02", "valgrind": "valgrind-3.26.0" },
     "std-temporal-format": { "n": 180, "instructions": 137379898, "commit": "ad6c33f02", "valgrind": "valgrind-3.26.0" },

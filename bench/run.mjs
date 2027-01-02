@@ -50,7 +50,7 @@
 //                       --no-rayon and --no-regress set what is expected
 //     --compiler <nish> the compiler under test (default build/nish; a
 //                       native nish runs directly, a .js entry under node)
-//     --instructions    count the instructions each of the 123 programs, and the
+//     --instructions    count the instructions each of the 143 programs, and the
 //                       compiler building itself, executes
 //                       (the crypto kernels among them) under valgrind's cachegrind, at the sizes in
 //                       bench/instructions.json; nothing is timed. With --check,
@@ -121,7 +121,13 @@ import { fileURLToPath } from "node:url"
 import { defaultJobs, pool, run as runAsync } from "../tests/pool.js"
 import { compileArgv, compilerFrom } from "./compiler.mjs"
 import { resolveSeed } from "../tests/self/seed.js"
-import { programsProblems, raisesProblems } from "../scripts/instruction-raises.mjs"
+import {
+  baselineText,
+  programsProblems,
+  raisesProblems,
+  updateRefusals,
+  wasmProblems,
+} from "../scripts/instruction-raises.mjs"
 import {
   BAND_EDGE,
   TWIN_COLUMNS,
@@ -1173,6 +1179,10 @@ const STD_COUNTED = [
     what: "nish/sound/music: seven instruments made, then 1500 blocks of a song of seven tracks in four layers",
   },
   {
+    name: "sound-full",
+    what: "the full mix: 64 moving sounds in a hall with five walls under the song of sound-music, 1500 blocks",
+  },
+  {
     name: "sound-compose",
     what: "nish/sound/compose: 4000 bars written in six moods while the tension goes up and down",
   },
@@ -1608,7 +1618,11 @@ const runInstructions = async () => {
   if (!Array.isArray(baseline.raises)) {
     fail(`${path.relative(root, BASELINE_FILE)} has no \`raises\` array`)
   }
-  const malformed = [...programsProblems(baseline.programs), ...raisesProblems(baseline.raises)]
+  const malformed = [
+    ...programsProblems(baseline.programs),
+    ...raisesProblems(baseline.raises),
+    ...wasmProblems(baseline.wasm),
+  ]
   if (malformed.length > 0) {
     fail(`${path.relative(root, BASELINE_FILE)}: ${malformed.join("; ")}`)
   }
@@ -1892,21 +1906,9 @@ const reportInstructions = (valgrind, baseline, names, rows, runs) => {
   }
 
   if (opts.update) {
-    // A count only rises when --raise names its row, and each named row has to
-    // rise: the entry it gets records a raise that happened.
-    const unnamed = rows.filter((r) => status(r) === above && !opts.raise.has(r.name))
-    const idle = [...opts.raise].filter((name) => !rows.some((r) => r.name === name && status(r) === above))
-    if (unnamed.length > 0 || idle.length > 0) {
-      for (const r of unnamed) {
-        console.log(
-          `refused: ${r.name} rises ${pct(r.change)} (${r.base} to ${r.count}); name it with --raise ${r.name} --why "..." to record the raise`
-        )
-      }
-      for (const name of idle) {
-        console.log(
-          `refused: --raise names ${name}, which this update does not raise above ${pct(tolerance)}`
-        )
-      }
+    const refused = updateRefusals(rows, tolerance, opts.raise)
+    if (refused.length > 0) {
+      console.log(refused.join("\n"))
       console.log(`instructions: ${rel(BASELINE_FILE)} is left as it was`)
       return 1
     }
@@ -1937,25 +1939,9 @@ const reportInstructions = (valgrind, baseline, names, rows, runs) => {
         delete p.valgrind
       }
     }
-    // One program to a line, so a diff of the file reads as the table above.
-    const { programs: baselinePrograms, raises, ...header } = baseline
-    const entry = (p) =>
-      `{ ${Object.entries(p)
-        .map(([k, v]) => `${JSON.stringify(k)}: ${JSON.stringify(v)}`)
-        .join(", ")} }`
-    const body = Object.entries(baselinePrograms).map(
-      ([name, p]) => `    ${JSON.stringify(name)}: ${entry(p)}`
-    )
-    const raised = raises.length === 0 ? "[]" : `[\n${raises.map((e) => `    ${entry(e)}`).join(",\n")}\n  ]`
-    fs.writeFileSync(
-      BASELINE_FILE,
-      JSON.stringify(header, null, 2).replace(
-        /\n}$/,
-        `,\n  "programs": {\n${body.join(",\n")}\n  },\n  "raises": ${raised}\n}\n`
-      )
-    )
+    fs.writeFileSync(BASELINE_FILE, baselineText(baseline))
     console.log(
-      `wrote ${rel(BASELINE_FILE)}: ${rows.length} count(s), ${raises.length} raise(s) recorded in all`
+      `wrote ${rel(BASELINE_FILE)}: ${rows.length} count(s), ${baseline.raises.length} raise(s) recorded in all`
     )
     return 0
   }

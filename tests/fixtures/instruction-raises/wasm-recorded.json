@@ -1,0 +1,19 @@
+{
+  "about": "wasm-raised.json with the raise recorded as wasm/mix: the comparison passes it.",
+  "tolerance": 0.001,
+  "wasm": {
+    "node": "v1.2.3",
+    "flags": ["--single-threaded"],
+    "tolerance": 0.01,
+    "programs": {
+      "mix": { "blocks": [1, 2], "instructions": 1020000 },
+      "within": { "blocks": [1, 2], "instructions": 2010000 }
+    }
+  },
+  "programs": {
+    "kept": { "instructions": 100000000 }
+  },
+  "raises": [
+    { "row": "wasm/mix", "from": 1000000, "to": 1020000, "why": "the fixture's recorded raise", "pr": null }
+  ]
+}
