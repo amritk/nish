@@ -17,8 +17,8 @@ export const ROUNDS: i32 = 7
 /** The most the process may have in memory after the last body: 100 MiB, so one body fits and two do not. */
 const FULL_LIMIT_KIB: i64 = 102400
 
-/** The longest one case may take, in milliseconds; its run is killed after that. */
-const CASE_MS: i32 = 120000
+/** The longest one case may take, in milliseconds; its run is killed after that. A case takes well under a second, and six of these fit in the two minutes the suite gives the program. */
+const CASE_MS: i32 = 10000
 
 /** The first argument that makes this program run one case. */
 const CASE: string = "full"
@@ -52,12 +52,15 @@ export const ranCase = (argv: readonly string[]): boolean => {
   return true
 }
 
+/** The path of this program, to run it again. */
+export const selfPath = (): string =>
+  platform === "linux" ? realpathSync("/proc/self/exe").unwrapOr(process.argv[0]) : process.argv[0]
+
 /** Checks one case, of carrier `c`, in a process of its own. */
 export const fullSize = (t: Suite, label: string, c: i32, path: string): void => {
-  const self: string = platform === "linux" ? realpathSync("/proc/self/exe").unwrapOr(process.argv[0]) : process.argv[0]
   const out: u8[] = []
   const err: u8[] = []
-  const status: i32 = spawnPipedWithin([self, CASE, `${c}`, path], [], out, err, CASE_MS)
+  const status: i32 = spawnPipedWithin([selfPath(), CASE, `${c}`, path], [], out, err, CASE_MS)
   const said: string = String.fromBytes(out, 0, toI32(out.length))
   const space: i32 = said.indexOf(" ")
   const answered: boolean = status === 0 && space > 0

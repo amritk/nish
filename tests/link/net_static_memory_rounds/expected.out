@@ -14,9 +14,6 @@ PASS  HTTP/1.1 client gone: and what waited on it is given back
 PASS  HTTP/1.1 client gone part-way: a quarter of the body arrives
 PASS  HTTP/1.1 client gone part-way: every response ends
 PASS  HTTP/1.1 client gone part-way: and what waited on it is given back
-PASS  HTTP/1.1 idle timeout: a quarter of the body arrives
-PASS  HTTP/1.1 idle timeout: every response ends
-PASS  HTTP/1.1 idle timeout: and what waited on it is given back
 PASS  HTTP/1.1 client gone after the end: every response ends
 PASS  HTTP/1.1 client gone after the end: and what waited on it is given back
 PASS  HTTP/1.1 client gone after the end: and the next client gets its own answer
@@ -56,9 +53,6 @@ PASS  h2c client gone: and what waited on it is given back
 PASS  h2c client gone part-way: a quarter of the body arrives
 PASS  h2c client gone part-way: every response ends
 PASS  h2c client gone part-way: and what waited on it is given back
-PASS  h2c idle timeout: a quarter of the body arrives
-PASS  h2c idle timeout: every response ends
-PASS  h2c idle timeout: and what waited on it is given back
 PASS  h2c client gone after the end: every response ends
 PASS  h2c client gone after the end: and what waited on it is given back
 PASS  h2c client gone after the end: and the next client gets its own answer
@@ -98,9 +92,6 @@ PASS  HttpHandler client gone: and what waited on it is given back
 PASS  HttpHandler client gone part-way: a quarter of the body arrives
 PASS  HttpHandler client gone part-way: every response ends
 PASS  HttpHandler client gone part-way: and what waited on it is given back
-PASS  HttpHandler idle timeout: a quarter of the body arrives
-PASS  HttpHandler idle timeout: every response ends
-PASS  HttpHandler idle timeout: and what waited on it is given back
 PASS  HttpHandler client gone after the end: every response ends
 PASS  HttpHandler client gone after the end: and what waited on it is given back
 PASS  HttpHandler client gone after the end: and no piece of any body is refused
@@ -148,4 +139,13 @@ PASS  HttpHandler tryServeHandler 206 GET /static/big.txt range: and none keeps 
 PASS  HttpHandler: two files have two ETags
 PASS  HttpHandler: two clients at once each get their own file and ETag
 PASS  HttpHandler: one client asking for two files in turn gets each one's own file and ETag
+PASS  HTTP/1.1 idle timeout: a quarter of the body arrives
+PASS  HTTP/1.1 idle timeout: every response ends
+PASS  HTTP/1.1 idle timeout: and what waited on it is given back
+PASS  h2c idle timeout: a quarter of the body arrives
+PASS  h2c idle timeout: every response ends
+PASS  h2c idle timeout: and what waited on it is given back
+PASS  HttpHandler idle timeout: a quarter of the body arrives
+PASS  HttpHandler idle timeout: every response ends
+PASS  HttpHandler idle timeout: and what waited on it is given back
 net static memory rounds: 150 passed, 0 failed, 0 skipped
