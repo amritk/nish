@@ -2669,6 +2669,105 @@ define void @nish_root_keep(i64 %mark) {
   storage does not prove a parameter-only allocation stays in its caller's
   scope from the signature alone; the compiler's other proofs are unchanged.
 
+### Store classes: a class of signals the page holds
+
+A class exported from the entry of a `--target wasm32` build whose
+constructor's first parameter is `Rt` from `nish/signals` is a **store class**.
+Through the loader `--emit-dts` writes, the page creates instances of it, calls
+their public methods and watches their public signals:
+
+```ts
+import { Ref, Rt, Signal, Store, signal } from "nish/signals"
+import { wrappingAdd, wrappingMul } from "nish:unsafe"
+
+const twice = (n: Signal<i32>): i32 => wrappingMul(n.get(), 2)
+export class Counter {
+  readonly count: Signal<i32>
+  readonly double: Ref<i32>
+  constructor(rt: Rt, counts: Store<Signal<i32>>) {
+    this.count = signal(rt, toI32(0))
+    this.double = counts.computedI32(this.count, twice)
+  }
+  add(n: i32): void {
+    this.count.set(wrappingAdd(this.count.peek(), n))
+  }
+}
+```
+
+Nothing marks the class: its constructor does. The compiler writes one more
+Nish module, the **bridge**, which makes the `Rt` and the stores, holds the
+instances in [root storage](#root-storage-an-object-graph-kept-between-calls)
+and exports the functions the loader calls. It is checked and emitted as the
+program's own modules are, in a file of its own beside the entry's
+(`app.store.ll` for `app.ts`), so `-o app.ll` refuses such an entry as it
+refuses any program of two modules.
+
+| Member of the class | What the page gets |
+| --- | --- |
+| `Signal<T>` or `Ref<T>` of a number, a `boolean` or a `string` | a signal of that value; `bigint` for `i64` and `u64` |
+| `ListSignal<string>` | a signal of an array of strings |
+| `ListSignal<Item>`, `Item` a class whose public fields are `readonly` numbers, booleans and strings | a signal of an array of objects with those fields |
+| a method over numbers, booleans and strings | a function; its writes are one batch |
+| a `private` or `protected` member | nothing: the loader and the `.d.ts` do not name it |
+
+- **An enum does not cross.** It is refused wherever a number is taken, as it is
+  [anywhere at the JavaScript boundary](#enums) (`tests/wordings/nl4027_store_enum`,
+  `nl4029_store_item_enum`, `nl4032_store_enum`).
+- **A ranged integer only goes out.** An `integer<lo, hi>` is a number the page
+  reads, as a signal's value, an item's field or a method's result. A signal of
+  one needs `--allow-panics`, because making it and its `set` check the range
+  (`tests/link/store_class/panics.ts`, whose `pick` needs the flag for its index
+  too). As a method's parameter it is NL4036
+  (`tests/wordings/nl4036_store_ranged_parameter`), because the page could pass
+  a number outside the range: take an `i32` and check it in the method.
+- **The constructor takes stores and nothing else.** After the `Rt` come
+  `Store<X>` parameters, where `X` is a type the bridge can write. Any other
+  is `` Parameter `start` of the store class `Counter` is `i32`: the page creates a store without arguments, … ``
+  (NL4024, `tests/wordings/nl4024_store_argument`), and a `Store<X>` the
+  bridge cannot spell is NL4025 (`tests/wordings/nl4025_store_context`). A
+  `Store<Signal<Mode>>` of an enum is one: put the signal in a field of a class,
+  and take a `Store` of that class. A
+  `private` or `protected` constructor is NL4035
+  (`tests/wordings/nl4035_store_private_constructor`), because the page could
+  create no store.
+- **No regions and no threads.** The bridge uses root storage, which a program
+  that loads `nish:region` or `nish/threads` cannot have, so a store class in
+  one is NL4034 (`tests/wordings/nl4034_store_region`,
+  `nl4034_store_threads`).
+- **A root keeps every field, private ones too.** The runtime moves what a
+  store reaches between calls, so a field that reaches a `Map`, a `Set`, an
+  interface a class implements, a `Secret`, a `CPtr` or a handle
+  is `` `seen` of the store class `Counter` cannot be kept between two calls from the page: … ``
+  (NL4026, `tests/wordings/nl4026_store_map`).
+- **A public member crosses or is refused.** A public field of any other type
+  is NL4027 (`tests/wordings/nl4027_store_member`), and so is a `ListSignal` of
+  a record (`tests/wordings/nl4027_store_record_item`). A public generic method
+  is NL4031 (`tests/wordings/nl4031_store_generic`), and a public method with
+  a parameter or a result that does not cross is NL4032
+  (`tests/wordings/nl4032_store_method`).
+- **A public signal is `readonly`**, or the page would watch one the class no
+  longer holds (NL4028, `tests/wordings/nl4028_store_signal_writable`).
+- **An item is replaced, never written.** The page tells a changed item by its
+  stamp, so each public field of an item is `readonly` (NL4030,
+  `tests/wordings/nl4030_store_item_writable`) and of a type that crosses
+  (NL4029, `tests/wordings/nl4029_store_item_field`); a change is
+  `set(i, new Item(…))`.
+- **Its name is its own in the loader.** A store class named like a member the
+  loader has (`memory`, `layout`, `views`, and `threads` with `--threads`), or
+  like a function another module exports, is NL4033
+  (`tests/wordings/nl4033_store_loader_name`).
+- **An arena reset disposes every store.** `nish_reset_arena` and
+  `nish_free_arena` empty the root the instances are in, so each call on a store
+  made before one throws, as it does after `dispose`. What does not throw is a
+  second `dispose()` and the function `watch` answered: both do nothing.
+- **A module holds at most 65,536 stores at once**, of all its classes
+  together. The next `create` throws.
+- **Only that class, in that build.** On another target, with
+  `--no-strict-exports`, `--emit-header`, `--emit-napi` or `--emit-ts`, or in a
+  module that is not the entry, nothing is generated, and the export is refused
+  as one of any other class or function that reaches an `Rt` is, because a host
+  could then hold its function references (NL2733).
+
 ### Type aliases
 
 ```ts
@@ -11994,8 +12093,9 @@ and `io_nish_import_global` and comparing the two bodies.
 `readBytesSync`, `writeFileSync`, `appendFileSync`, `renameSync`,
 `unlinkSync`, `createFileSync`, `mkdirSync`,
 `mkdirSyncMode`, `isDirectorySync`, `readdirSync`, `realpathSync`,
-`statMtimeSync`, `fileOpen`, `fileReadAt`, `fileSize`, `fileClose`,
-`fileCreate` and its type `FileWriter`. An import of a [removed `…Result` name](#the-removed-result-names) is refused.
+`statMtimeSync`, `fileOpen`, `fileOpenNoLinks`, `fileReadAt`, `fileSize`,
+`fileMtime`, `fileClose`, `fileCreate` and its type `FileWriter`. An import of a
+[removed `…Result` name](#the-removed-result-names) is refused.
 
 **[`nish:process`](reference/nish-process.md)** exports `exit` (the global
 `process.exit`), `getenv`, `spawnSync`, `spawnSyncTo`, `spawnPiped`,
@@ -13926,8 +14026,10 @@ Reference: [`nish:fs`](reference/nish-fs.md).
 | `createFileSync` | `string, string, i32` | `Result<void, i32>` | write |
 | `mkdirSyncMode` | `string, i32` | `Result<void, i32>` | write |
 | `fileOpen` | `string` | `Result<i32, i32>` | write |
+| `fileOpenNoLinks` | `string` | `Result<i32, i32>` | write |
 | `fileReadAt` | `i32, u8[], i32, i32, i64` | `Result<i32, i32>` | write |
 | `fileSize` | `i32` | `Result<i64, i32>` | write |
+| `fileMtime` | `i32` | `Result<f64, i32>` | write |
 | `fileClose` | `i32` | `Result<void, i32>` | write |
 | `fileCreate` | `string` | `Result<FileWriter, i32>` | write |
 
@@ -14209,6 +14311,46 @@ included. Under `--emit-ts` the Node host answers the same numbers.
 
 - *Tests:* `io_fd_results`; `file_fd_results` (natively and under `--profile wasi`); `reject_file_read_at_window`; `reject_fd_results_wasm`; `reject_stat_wasi`.
 
+**`fileOpenNoLinks(path: string): Result<i32, i32>`** is `fileOpen` for a path
+with **no symbolic link in any part of it**. One call to the kernel,
+`openat2(2)` with `RESOLVE_NO_SYMLINKS` and `RESOLVE_NO_MAGICLINKS`, opens the
+file or refuses, so no link can be swapped in between a check and the open. A
+link anywhere in the path, the last name or a directory on the way, is
+`Err(40)` ELOOP. As with `fileOpen`, only a regular file is opened, with
+`O_CLOEXEC` and `O_NONBLOCK`, a directory is `Err(21)`, a FIFO or device is
+`Err(22)`, and an empty path or one holding a NUL is `Err(2)`.
+
+Any other failure is the kernel's own errno: an errno that `fileOpen` does not
+list is 5 there and itself here, so `EPERM` is 1. The call says nothing about `..` or about a mount, which the program must refuse
+itself when they matter.
+
+**Nish makes this check on Linux 5.6 and later only.** macOS, Windows, Android,
+an older Linux and Node answer `Err(38)` ENOSYS for every path, and a container
+whose system-call filter does not know the call may answer `Err(1)` EPERM.
+Neither says that the path has no link: treat both as "not checked", and check
+the path with `realpathSync` before `fileOpen`, as `std/net/static.ts` does.
+
+A filter must answer one of the two for that to work. One that **kills** the
+process for a call it does not list, as an old allow-list of a hardened service
+may, ends the program at the first `fileOpenNoLinks`, and nothing can be caught:
+add `openat2` to such a list. Android's filter for apps may do so, which is why
+a program built for Android never makes the call.
+
+**`fileMtime(fd: i32): Result<f64, i32>`** answers `Ok` of the open file's
+modification time, the number [`statMtimeSync`](#the-host-the-wall-clock-entropy-file-times-and-signals)
+answers for its path, or `Err` of the errno (`Err(9)` for a closed or negative
+descriptor). It is the time of the file the bytes come from, whatever its name
+leads to by now.
+
+`fileOpenNoLinks` is **`fs.read`**, as `fileOpen` is, and `fileMtime` is
+**`clock`**, as `statMtimeSync` is. Both are `write` effects, a dropped result
+is refused, and **both are refused on every `wasm32` build**, `--profile wasi`
+included, whose host resolves paths itself.
+
+- *Tests:* `io_open_no_links`, `caps_file_open_no_links`;
+  `reject_open_no_links_wasm`, `reject_open_no_links_denied`,
+  `reject_file_mtime_dropped`, `reject_file_mtime_denied`.
+
 **`fileCreate(path: string): Result<FileWriter, i32>`** creates the file at
 mode `0644`, or empties the one there, and keeps it open so that a program can
 write it a part at a time. It is imported from `nish:fs`; there is no global.
@@ -14228,7 +14370,7 @@ refused, and answers `Err` of the same errno.
   `reject_file_create_literal`), as they are for a `Builder`: either would own,
   and close, a descriptor it never opened.
 - **It does not cross an export to C.** `--emit-header` refuses an exported
-  function that takes or answers one (NL4024,
+  function that takes or answers one (NL4037,
   `tests/link/file_create_reject_header`), because no object defines its close.
 - **The name.** A program that imports `nish:string` or `fileCreate` and
   exports a class of its own named `FileWriter` is refused (NL3009), as it is
@@ -17981,12 +18123,12 @@ policy](#the-capability-policy); without one, the set is a report.
 
 | Capability | Builtins |
 | --- | --- |
-| `clock` | `Date.now`, `monotonicNanos`, `wallClockNanos`, `statMtimeSync` (`tests/cases/caps_clock`) |
+| `clock` | `Date.now`, `monotonicNanos`, `wallClockNanos`, `statMtimeSync` (`tests/cases/caps_clock`), `fileMtime` (`caps_file_open_no_links`) |
 | `entropy` | `crypto.getRandomValues`, `Math.random` (`caps_entropy`) |
 | `env` | `getenv`, `geteuid` (`caps_env`) |
 | `exit` | `process.exit`, and `exit` from `nish:process` (`caps_exit`) |
 | `ffi` | any call to a `declare function` (`caps_ffi`) |
-| `fs.read` | `readFileSync`, `readBytesSync`, `readdirSync`, `realpathSync`, `isDirectorySync`, `lstatOwnerModeSync`, `isExecutableSync`, `fileOpen`, `fileReadAt`, `fileSize`, `fileClose` (`caps_fs_read`, `caps_file_read`) |
+| `fs.read` | `readFileSync`, `readBytesSync`, `readdirSync`, `realpathSync`, `isDirectorySync`, `lstatOwnerModeSync`, `isExecutableSync`, `fileOpen`, `fileReadAt`, `fileSize`, `fileClose` (`caps_fs_read`, `caps_file_read`), `fileOpenNoLinks` (`caps_file_open_no_links`) |
 | `fs.write` | `writeFileSync`, `appendFileSync`, `mkdirSync` (`caps_fs_write`), `renameSync`, `unlinkSync` (`caps_fs_replace`), `createFileSync`, `mkdirSyncMode` (`caps_fs_mode`), `fileCreate` and its `FileWriter`'s writes and close (`file_create`) |
 | `net` | every `nish:net` function (`caps_net`); its `NET_*` constants are integers and need none |
 | `process.spawn` | `spawnSync`, `spawnSyncTo` (`caps_process_spawn`), `spawnPiped` (`caps_process_spawn_piped`), `spawnPipedWithin` (`caps_process_spawn_piped_within`), `spawn`, `kill`, `waitPid` (`caps_process_wait`), `spawnWithFds` (`caps_process_spawn_fds`), `setNice`, `setIdlePriority`, `setCpuAffinity` (`caps_process_nice`) |

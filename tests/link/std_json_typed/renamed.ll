@@ -32,7 +32,7 @@ declare void @nish.JsonWriter.endObject(%struct.JsonWriter* noundef nonnull alig
 declare void @nish.JsonWriter.beginArray(%struct.JsonWriter* noundef nonnull align 8 dereferenceable(48) nocapture) #1
 declare void @nish.JsonWriter.endArray(%struct.JsonWriter* noundef nonnull align 8 dereferenceable(48) nocapture) #1
 declare void @nish.JsonWriter.key(%struct.JsonWriter* noundef nonnull align 8 dereferenceable(48) nocapture, i8* noundef nonnull noalias readonly align 8) #1
-declare void @nish.JsonWriter.keyQuoted(%struct.JsonWriter* noundef nonnull align 8 dereferenceable(48) nocapture, i8* noundef nonnull noalias readonly align 8, i8* noundef nonnull noalias readonly align 8) #1
+declare void @nish.JsonWriter.keyQuoted(%struct.JsonWriter* noundef nonnull align 8 dereferenceable(48) nocapture, i8* noundef nonnull noalias readonly align 8) #1
 declare void @nish.JsonWriter.string(%struct.JsonWriter* noundef nonnull align 8 dereferenceable(48) nocapture, i8* noundef nonnull noalias readonly align 8) #1
 declare void @nish.JsonWriter.keyBytes(%struct.JsonWriter* noundef nonnull align 8 dereferenceable(48) nocapture, %struct.nish_array* noundef nonnull align 8 dereferenceable(24) readonly nocapture, i32 noundef, i32 noundef) #1
 declare void @nish.JsonWriter.stringBytes(%struct.JsonWriter* noundef nonnull align 8 dereferenceable(48) nocapture, %struct.nish_array* noundef nonnull align 8 dereferenceable(24) readonly nocapture, i32 noundef, i32 noundef) #1
@@ -315,15 +315,15 @@ json.stop:
 
 json.write:
   call void @nish.JsonWriter.beginObject(%struct.JsonWriter* %r)
-  call void @nish.JsonWriter.keyQuoted(%struct.JsonWriter* %r, i8* bitcast ({ i64, [7 x i8] }* @.str.0 to i8*), i8* bitcast ({ i64, [10 x i8] }* @.str.3 to i8*))
+  call void @nish.JsonWriter.keyQuoted(%struct.JsonWriter* %r, i8* bitcast ({ i64, [10 x i8] }* @.str.3 to i8*))
   %3 = getelementptr inbounds %struct.Renamed, %struct.Renamed* %v, i32 0, i32 0
   %4 = load %struct.JsonNumber*, %struct.JsonNumber** %3, align 8, !tbaa !7
   call void @.json.encode.JsonNumber(%struct.JsonWriter* %r, %struct.JsonNumber* %4)
-  call void @nish.JsonWriter.keyQuoted(%struct.JsonWriter* %r, i8* bitcast ({ i64, [8 x i8] }* @.str.1 to i8*), i8* bitcast ({ i64, [11 x i8] }* @.str.4 to i8*))
+  call void @nish.JsonWriter.keyQuoted(%struct.JsonWriter* %r, i8* bitcast ({ i64, [11 x i8] }* @.str.4 to i8*))
   %5 = getelementptr inbounds %struct.Renamed, %struct.Renamed* %v, i32 0, i32 1
   %6 = load i32, i32* %5, align 4, !tbaa !5
   call void @nish.JsonWriter.i32(%struct.JsonWriter* %r, i32 %6)
-  call void @nish.JsonWriter.keyQuoted(%struct.JsonWriter* %r, i8* bitcast ({ i64, [6 x i8] }* @.str.2 to i8*), i8* bitcast ({ i64, [9 x i8] }* @.str.5 to i8*))
+  call void @nish.JsonWriter.keyQuoted(%struct.JsonWriter* %r, i8* bitcast ({ i64, [9 x i8] }* @.str.5 to i8*))
   %7 = getelementptr inbounds %struct.Renamed, %struct.Renamed* %v, i32 0, i32 2
   %8 = load i32, i32* %7, align 4, !tbaa !6
   call void @nish.JsonWriter.i32(%struct.JsonWriter* %r, i32 %8)

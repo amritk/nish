@@ -1,3 +1,33 @@
+PASS  dry fire: the samples of before
+PASS  magazine out: the samples of before
+PASS  magazine in: the samples of before
+PASS  bolt: the samples of before
+PASS  slide: the samples of before
+PASS  pump: the samples of before
+PASS  draw: the samples of before
+PASS  casing: the samples of before
+PASS  shell: the samples of before
+PASS  grenade: the samples of before
+PASS  flash: the samples of before
+PASS  ringing: the samples of before
+PASS  smoke: the samples of before
+PASS  beep: the samples of before
+PASS  plant: the samples of before
+PASS  defuse: the samples of before
+PASS  bomb: the samples of before
+PASS  crack: the samples of before
+PASS  whiz: the samples of before
+PASS  ricochet: the samples of before
+PASS  dry fire at 8000: the samples of before
+PASS  ricochet at 8000: the samples of before
+PASS  shotgun: the samples of before
+PASS  sniper: the samples of before
+PASS  machine gun: the samples of before
+PASS  rifle: the samples of before
+PASS  smg: the samples of before
+PASS  pistol: the samples of before
+PASS  a sniper's shot past the ear: the samples of before
+PASS  a rifle's shot past the ear: the samples of before
 PASS  shotgun: clean samples, quiet at both ends
 PASS  shotgun: peaks within a millisecond
 PASS  shotgun: takes match in loudness within 1 dB
@@ -312,4 +342,165 @@ PASS  the crack and the whiz are two more
 PASS  no two of the four takes are one sound
 PASS  the fifth shot is the first take
 PASS  a world with no room
-sound_guns: 314 passed, 0 failed, 0 skipped
+PASS  dry fire: a tuning of ones changes nothing
+PASS  dry fire: loudness multiplies the peak, up to 0.95
+PASS  dry fire: pitch moves its pitches and not its length
+PASS  dry fire: length multiplies the samples and when they come
+PASS  dry fire: a number out of range is the nearest in it
+PASS  dry fire: one that is not a number is 1
+PASS  magazine out: a tuning of ones changes nothing
+PASS  magazine out: loudness multiplies the peak, up to 0.95
+PASS  magazine out: pitch moves its pitches and not its length
+PASS  magazine out: length multiplies the samples and when they come
+PASS  magazine out: a number out of range is the nearest in it
+PASS  magazine out: one that is not a number is 1
+PASS  magazine in: a tuning of ones changes nothing
+PASS  magazine in: loudness multiplies the peak, up to 0.95
+PASS  magazine in: pitch moves its pitches and not its length
+PASS  magazine in: length multiplies the samples and when they come
+PASS  magazine in: a number out of range is the nearest in it
+PASS  magazine in: one that is not a number is 1
+PASS  bolt: a tuning of ones changes nothing
+PASS  bolt: loudness multiplies the peak, up to 0.95
+PASS  bolt: pitch moves its pitches and not its length
+PASS  bolt: length multiplies the samples and when they come
+PASS  bolt: a number out of range is the nearest in it
+PASS  bolt: one that is not a number is 1
+PASS  slide: a tuning of ones changes nothing
+PASS  slide: loudness multiplies the peak, up to 0.95
+PASS  slide: pitch moves its pitches and not its length
+PASS  slide: length multiplies the samples and when they come
+PASS  slide: a number out of range is the nearest in it
+PASS  slide: one that is not a number is 1
+PASS  pump: a tuning of ones changes nothing
+PASS  pump: loudness multiplies the peak, up to 0.95
+PASS  pump: pitch moves its pitches and not its length
+PASS  pump: length multiplies the samples and when they come
+PASS  pump: a number out of range is the nearest in it
+PASS  pump: one that is not a number is 1
+PASS  draw: a tuning of ones changes nothing
+PASS  draw: loudness multiplies the peak, up to 0.95
+PASS  draw: pitch moves its pitches and not its length
+PASS  draw: length multiplies the samples and when they come
+PASS  draw: a number out of range is the nearest in it
+PASS  draw: one that is not a number is 1
+PASS  casing: a tuning of ones changes nothing
+PASS  casing: loudness multiplies the peak, up to 0.95
+PASS  casing: pitch moves its pitches and not its length
+PASS  casing: length multiplies the samples and when they come
+PASS  casing: a number out of range is the nearest in it
+PASS  casing: one that is not a number is 1
+PASS  shell: a tuning of ones changes nothing
+PASS  shell: loudness multiplies the peak, up to 0.95
+PASS  shell: pitch moves its pitches and not its length
+PASS  shell: length multiplies the samples and when they come
+PASS  shell: a number out of range is the nearest in it
+PASS  shell: one that is not a number is 1
+PASS  grenade: a tuning of ones changes nothing
+PASS  grenade: loudness multiplies the peak, up to 0.95
+PASS  grenade: pitch moves its pitches and not its length
+PASS  grenade: length multiplies the samples and when they come
+PASS  grenade: a number out of range is the nearest in it
+PASS  grenade: one that is not a number is 1
+PASS  flash: a tuning of ones changes nothing
+PASS  flash: loudness multiplies the peak, up to 0.95
+PASS  flash: pitch moves its pitches and not its length
+PASS  flash: length multiplies the samples and when they come
+PASS  flash: a number out of range is the nearest in it
+PASS  flash: one that is not a number is 1
+PASS  ringing: a tuning of ones changes nothing
+PASS  ringing: loudness multiplies the peak, up to 0.95
+PASS  ringing: pitch moves its pitches and not its length
+PASS  ringing: length multiplies the samples and when they come
+PASS  ringing: a number out of range is the nearest in it
+PASS  ringing: one that is not a number is 1
+PASS  smoke: a tuning of ones changes nothing
+PASS  smoke: loudness multiplies the peak, up to 0.95
+PASS  smoke: pitch moves its pitches and not its length
+PASS  smoke: length multiplies the samples and when they come
+PASS  smoke: a number out of range is the nearest in it
+PASS  smoke: one that is not a number is 1
+PASS  beep: a tuning of ones changes nothing
+PASS  beep: loudness multiplies the peak, up to 0.95
+PASS  beep: pitch moves its pitches and not its length
+PASS  beep: length multiplies the samples and when they come
+PASS  beep: a number out of range is the nearest in it
+PASS  beep: one that is not a number is 1
+PASS  plant: a tuning of ones changes nothing
+PASS  plant: loudness multiplies the peak, up to 0.95
+PASS  plant: pitch moves its pitches and not its length
+PASS  plant: length multiplies the samples and when they come
+PASS  plant: a number out of range is the nearest in it
+PASS  plant: one that is not a number is 1
+PASS  defuse: a tuning of ones changes nothing
+PASS  defuse: loudness multiplies the peak, up to 0.95
+PASS  defuse: pitch moves its pitches and not its length
+PASS  defuse: length multiplies the samples and when they come
+PASS  defuse: a number out of range is the nearest in it
+PASS  defuse: one that is not a number is 1
+PASS  bomb: a tuning of ones changes nothing
+PASS  bomb: loudness multiplies the peak, up to 0.95
+PASS  bomb: pitch moves its pitches and not its length
+PASS  bomb: length multiplies the samples and when they come
+PASS  bomb: a number out of range is the nearest in it
+PASS  bomb: one that is not a number is 1
+PASS  crack: a tuning of ones changes nothing
+PASS  crack: loudness multiplies the peak, up to 0.95
+PASS  crack: pitch moves its pitches and not its length
+PASS  crack: length multiplies the samples and when they come
+PASS  crack: a number out of range is the nearest in it
+PASS  crack: one that is not a number is 1
+PASS  whiz: a tuning of ones changes nothing
+PASS  whiz: loudness multiplies the peak, up to 0.95
+PASS  whiz: pitch moves its pitches and not its length
+PASS  whiz: length multiplies the samples and when they come
+PASS  whiz: a number out of range is the nearest in it
+PASS  whiz: one that is not a number is 1
+PASS  ricochet: a tuning of ones changes nothing
+PASS  ricochet: loudness multiplies the peak, up to 0.95
+PASS  ricochet: pitch moves its pitches and not its length
+PASS  ricochet: length multiplies the samples and when they come
+PASS  ricochet: a number out of range is the nearest in it
+PASS  ricochet: one that is not a number is 1
+PASS  grenade: length leaves the push alone
+PASS  grenade: pitch is how short the push is
+PASS  flash: length leaves the push alone
+PASS  flash: pitch is how short the push is
+PASS  bomb: length leaves the push alone
+PASS  bomb: pitch is how short the push is
+PASS  crack: length leaves the push alone
+PASS  crack: pitch is how short the push is
+PASS  a tuned sound is finished at every rate
+PASS  dry fire up: pitch and length together are another rate
+PASS  magazine out up: pitch and length together are another rate
+PASS  magazine in up: pitch and length together are another rate
+PASS  bolt up: pitch and length together are another rate
+PASS  slide up: pitch and length together are another rate
+PASS  pump up: pitch and length together are another rate
+PASS  draw up: pitch and length together are another rate
+PASS  casing up: pitch and length together are another rate
+PASS  shell up: pitch and length together are another rate
+PASS  grenade up: pitch and length together are another rate
+PASS  plant up: pitch and length together are another rate
+PASS  defuse up: pitch and length together are another rate
+PASS  bomb up: pitch and length together are another rate
+PASS  crack up: pitch and length together are another rate
+PASS  whiz up: pitch and length together are another rate
+PASS  ricochet up: pitch and length together are another rate
+PASS  dry fire down: pitch and length together are another rate
+PASS  magazine out down: pitch and length together are another rate
+PASS  magazine in down: pitch and length together are another rate
+PASS  bolt down: pitch and length together are another rate
+PASS  slide down: pitch and length together are another rate
+PASS  pump down: pitch and length together are another rate
+PASS  draw down: pitch and length together are another rate
+PASS  casing down: pitch and length together are another rate
+PASS  shell down: pitch and length together are another rate
+PASS  grenade down: pitch and length together are another rate
+PASS  plant down: pitch and length together are another rate
+PASS  defuse down: pitch and length together are another rate
+PASS  bomb down: pitch and length together are another rate
+PASS  crack down: pitch and length together are another rate
+PASS  whiz down: pitch and length together are another rate
+PASS  ricochet down: pitch and length together are another rate
+sound_guns: 505 passed, 0 failed, 0 skipped

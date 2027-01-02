@@ -266,6 +266,32 @@ const size = (path: string): Result<i64, i32> => {
 }
 ```
 
+When someone else can write where your program reads, open with
+`fileOpenNoLinks(path)`. It answers `Err(40)` if any part of the path is a
+symbolic link, and the check and the open are one call to the kernel, so
+nobody can swap a link in between. Nish makes this check on Linux 5.6 and later
+only. macOS, Windows, Android, older Linux and Node answer `Err(38)` for every
+file, and some containers answer `Err(1)`. Both mean "not checked", not "no
+links": check the path with `realpathSync` yourself and call `fileOpen`.
+
+The `nish/net/static` file server does both for you. If you run a server under
+your own system-call filter, the filter must allow `openat2` or refuse it with
+ENOSYS or EPERM. A filter that kills the process for a call it does not know
+stops the server at its first file.
+
+`fileMtime(fd)` answers when the open file last changed, as `statMtimeSync`
+does for a path, and needs `clock`. Neither builds for `wasm32`.
+
+<!-- nish:ok -->
+```ts
+const changed = (path: string): Result<f64, i32> => {
+  const fd = fileOpenNoLinks(path).orReturn()
+  const time = fileMtime(fd)
+  fileClose(fd).orReturn()
+  return time
+}
+```
+
 Their old `…Result` names (`fileOpenResult`, `statMtimeSyncResult`, …) are
 gone, and a call to one is refused with the plain name to call instead.
 
@@ -325,6 +351,7 @@ shown).
 | [`nish/input`](#nishinput) | `StepInput`: what one fixed step reads from its player, the events since the last step and the keys held down, with no terminal, I/O or clock; `isDown` reads a key |
 | [`nish/raster`](#nishraster) | Drawing into a frame of `0xRRGGBB` pixels: colours, gradients, rectangles, anti-aliased discs, glows, 5×7 pixel text, trails and particles, for a terminal's framebuffer and a page's alike |
 | [`nish/gfx/drawing`](gfx-drawing.md) | `GfxDrawing`: a picture with transparency painted from shapes, curves, lines and gradients, the same bytes natively and on a page, for an image of `nish/gfx/image` |
+| [`nish/gfx/lettering`](gfx-drawing.md) | `GfxLettering`: text in a TrueType font for a picture of `nish/gfx/drawing`, measured, placed and made small enough for its room |
 | [`nish/synth`](#nishsynth) | Short sounds made from nothing: square, triangle and noise voices with a pitch slide and a decay, as `f64` samples |
 | [`nish/sound/ambience`](game-sound.md#a-place-that-is-never-silent) | Wind, rain, a stream, a fire, thunder, a machine, ventilation and a distant battle, made as they play, at a strength the game changes |
 | [`nish/sound/effects`](game-sound.md#effects) | The short sounds a game answers with, lifelike and arcade: a knife, a door, a hit, a headshot, a laser, a pickup, a menu. Each is a set of numbers you can change |

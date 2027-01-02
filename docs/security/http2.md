@@ -357,6 +357,21 @@ sends none. `Http2TlsServer` points every slot at its one `HttpDate`, refreshed
 at `connection(slot)` and `next(slot)`, so a date is at most one turn of the
 program's loop stale.
 
+`HttpServer` reads the connections without `connection(slot)`, which would
+read the clock at every call, so it refreshes the date itself. A final head
+starts in three places. Two are inside one `h2Serve` call, which holds one
+reading over all its events, whether it serves several socket reads or none:
+the answers `h2Direct` writes, and the 431 of `Http2Connection.tooLarge`,
+written inside `next`.
+
+The third is `startHead`, which writes every answer of the program's, late and
+streamed ones included, and takes a reading of its own.
+`link/net_http_server_carriers` checks each over TLS and h2c: "an answer the
+server gives by itself names its second", "and so does the 431 for a header
+list past the limit", "and names the second it was answered in", "so does one
+answered before the next turn", and "with one clock read for the turn and one
+per answer".
+
 Five responses with the pinned clock a second on before each format it five
 times and move `Arena.used()` exactly as five on a still clock do (3,640 bytes,
 the new streams' own); two slots answered in one second share one format.

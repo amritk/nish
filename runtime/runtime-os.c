@@ -589,6 +589,23 @@ int64_t nish_file_size(int32_t fd) {
   return GetFileSizeEx(h, &s) ? (int64_t)s.QuadPart : nish_win_fs_err(nish_win_errno(GetLastError()));
 }
 
+/* `fileOpenNoLinks`: no call here refuses a reparse point in every component
+   of a path, so the caller takes its other way (-38, `ENOSYS`). */
+int32_t nish_file_open_no_links(const nish_str *path) { (void)path; return -38; }
+
+/* `fileMtime(fd)`: the open file's last write time, as `nish_stat_mtime_into`
+   answers a path's. */
+int32_t nish_file_mtime(int32_t fd, double *out) {
+  if (fd < 0) return 9;
+  HANDLE h = (HANDLE)_get_osfhandle(fd);
+  FILETIME w;
+  if (h == INVALID_HANDLE_VALUE) return 9;
+  if (!GetFileTime(h, 0, 0, &w)) return -nish_win_fs_err(nish_win_errno(GetLastError()));
+  int64_t t = (int64_t)(((uint64_t)w.dwHighDateTime << 32) | w.dwLowDateTime);
+  *out = (double)(t - 116444736000000000LL) / 1e4;
+  return 0;
+}
+
 int32_t nish_file_close(int32_t fd) {
   if (fd < 0) return -9;
   return _close(fd) == 0 ? 0 : -9;

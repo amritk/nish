@@ -14,6 +14,27 @@ PASS  the program saw the request, then its end
 PASS  a path it does not know: 404, HEADERS alone with the FIN
 PASS  both finished both ways: no request open
 PASS  and the connection is open
+PASS  request 0: its path and its answer are its own
+PASS  request 1: its path and its answer are its own
+PASS  request 2: its path and its answer are its own
+PASS  request 3: its path and its answer are its own
+PASS  request 4: its path and its answer are its own
+PASS  request 5: its path and its answer are its own
+PASS  request 6: its path and its answer are its own
+PASS  request 7: its path and its answer are its own
+PASS  request 8: its path and its answer are its own
+PASS  request 9: its path and its answer are its own
+PASS  request 10: its path and its answer are its own
+PASS  request 11: its path and its answer are its own
+PASS  request 12: its path and its answer are its own
+PASS  request 13: its path and its answer are its own
+PASS  request 14: its path and its answer are its own
+PASS  request 15: its path and its answer are its own
+PASS  request 16: its path and its answer are its own
+PASS  request 17: its path and its answer are its own
+PASS  request 18: its path and its answer are its own
+PASS  19 requests over the same arrays: every field is the bytes its own request sent, and no byte more
+PASS  and the connection is open
 PASS  the response: 200
 PASS  the 200,000 bytes come back whole and in order, then the FIN
 PASS  the program read every byte of the request
@@ -145,4 +166,4 @@ PASS  each served its ten requests
 PASS  resetting the slot for the next, QUIC and HTTP/3, keeps no arena memory
 PASS  after its handshake a connection keeps none: its streams, SETTINGS, ten requests, a close
 PASS  and from the second on, a handshake keeps nothing either: its state is the slot's (QUIC-3)
-http3: 147 passed, 0 failed, 0 skipped
+http3: 168 passed, 0 failed, 0 skipped

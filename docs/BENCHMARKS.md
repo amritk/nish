@@ -740,6 +740,46 @@ callgrind_annotate --inclusive=yes citm-10.out    # and --tree=caller for call c
 ```
 <!-- json-encode-keys:end -->
 
+<!-- json-literal-keys:begin -->
+### A literal key given to `JsonWriter.key`, and a string copied eight bytes at a time
+
+`writer.key("name")` now takes the path a key of `jsonEncode` takes: the compiler quotes and escapes the literal once, and the writer copies that one constant. A key that is not a string literal is still scanned when it is written. The same change makes the writer test and copy the plain part of any string eight bytes at a time after its first four, where it went four at a time. The output is byte-identical.
+
+`bench/json-writer/documents.ts` writes one document at a time into a reused buffer. "Before" is the compiler and library of `30b9ea6ba`; "after", and the bench program both compile, are this change's own. The times are medians of twelve interleaved rounds on one CPU with [min to max], "faster" is the ratio of the two medians, and the last column is how far the base binary's median is from its own copy's.
+
+| Document | Ir per document, before | After | ns, before | After | Faster | Base against its copy |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| `page`: 50 products, ten keys each | 145,475 | 124,330 | 9,598 [9,349 to 10,288] | 8,300 [8,068 to 8,664] | x1.16 | 0.4% |
+| `keys`: five keys a row, all `null` | 56,522 | 45,472 | 3,780 [3,676 to 4,067] | 3,151 [3,055 to 4,597] | x1.20 | 0.7% |
+| `strings`: short strings, no keys | 18,458 | 16,833 | 1,196 [1,156 to 1,247] | 1,151 [1,126 to 1,247] | x1.04 | 0.5% |
+| `notes`: 60-word texts, two keys each | 153,026 | 99,213 | 9,577 [9,302 to 9,766] | 6,965 [6,838 to 9,474] | x1.37 | 0.9% |
+| `ints`: integers, no keys | 32,386 | 32,386 | 2,342 [2,277 to 2,590] | 2,394 [2,275 to 3,014] | x0.98 | 2.2% |
+| `floats`: decimals, no keys | 39,040 | 39,040 | 3,967 [3,842 to 5,456] | 3,900 [3,806 to 4,870] | x1.02 | 1.2% |
+| `nested`: arrays in objects | 29,061 | 25,861 | 1,900 [1,861 to 2,207] | 1,696 [1,661 to 1,825] | x1.12 | 0.9% |
+| `small`: one object, two keys | 766 | 703 | 49.5 [48.8 to 51.1] | 45.7 [44.1 to 51.8] | x1.08 | 0.4% |
+| `latin`: `page` with non-ASCII text | 150,448 | 129,285 | 9,907 [9,582 to 10,804] | 8,593 [8,323 to 8,836] | x1.15 | 1.0% |
+| `latinnotes`: `notes` with non-ASCII text | 232,489 | 146,162 | 14,224 [13,830 to 17,040] | 10,681 [10,399 to 11,825] | x1.33 | 0.5% |
+| `escaped`: `page` with text that needs escapes | 193,754 | 173,320 | 12,398 [11,936 to 12,884] | 11,376 [11,047 to 11,954] | x1.09 | 1.1% |
+| `escapednotes`: `notes` with text that needs escapes | 618,419 | 612,389 | 51,500 [49,909 to 54,698] | 51,826 [49,627 to 57,363] | x0.99 | 0.3% |
+| `pretty`: `page`, indented | 217,537 | 199,031 | 15,099 [14,694 to 16,082] | 14,955 [14,073 to 15,905] | x1.01 | 0.0% |
+
+`ints` and `floats` write no keys and no strings, and their instruction counts do not move: what their times show is two different binaries doing the same work.
+
+```bash
+taskset -c 2 node bench/json-writer/run.mjs --documents --rounds 12 --base <30b9ea6ba's build/nish>
+cd build/bench/json-writer    # app is this build, app-base the base
+valgrind --tool=callgrind --callgrind-out-file=page-N.out ./app page N    # N = 20, 120; Ir per document is the difference over 100
+```
+
+**Long text moves with the address of the loop**, so one binary is not enough to judge it. These readings are one-offs: the padded programs are not in the tree. Linked in eight random layouts, `notes` is 1.448x faster and `escapednotes` 1.018x: the table's 0.6% slower `escapednotes`, past its 0.3%, runs 6,030 fewer instructions and is this same placement. With the literal keys alone, `notes` read 0.94x to 0.96x in two programs of three while running fewer instructions, which is why the eight-byte copy is part of the same change.
+
+`jsonEncode` writes its strings through the same loop. Over `bench/json-api`'s page (`node bench/json-api/run.mjs --base <nish>`, 21 rounds) it is 6.9% faster at the minimum and 0.7% at the median, with the base 0.9% and 0.0% from its own copy.
+
+`JsonWriter.stringBytes` is not changed, and callgrind counts the same instructions for it in both builds. In `bench/json-writer` its 8 to 16 byte strings still read up to 5.5% slower at the median, and its 64-byte ones up to 3.8%. Moving only the address of that function, at four offsets, its ratio read 0.911x to 1.115x at 8 and 15 bytes and 0.973x to 1.001x at 16 (a one-off too): placement again, not work.
+
+Toolchain: Intel Xeon @ 2.60GHz (4 cores, a shared container), clang/LLVM 18, valgrind 3.22.0, `--profile speed`.
+<!-- json-literal-keys:end -->
+
 <!-- json-feed-writer:begin -->
 
 ### A JSON feed written from pre-encoded pieces
@@ -11158,6 +11198,146 @@ load on the same 4 cores, five interleaved rounds of 3 seconds, gave
 The change lies between two runs of one binary. At that size nearly all the CPU
 is in the kernel and in the server's own per-event work, so the gain is for
 servers that receive larger messages.
+
+## HTTP/3: reading and writing field lines
+
+Two things a server does for every HTTP/3 request got cheaper. Writing a
+response's fields looks each name up in QPACK's static table, and now looks only
+at the entries whose names have that length, where it walked all 99. Handing a
+handler a request's names and values now copies each one in bulk, where it
+pushed it a byte at a time. Every byte sent and every field read is the same.
+
+Measured on 2027-01-01 on an `Intel(R) Xeon(R) Processor @ 2.10GHz` with 4
+logical cores, Linux, no `taskset`, the base being `main` at `a78a6770` and the
+change the squash commit that adds this section. The band is a byte-identical
+copy of the base in the same rounds. Ratios are the median of each round's own
+ratio, with its lowest and highest.
+
+Each change alone, with `node bench/http3-fields/run.mjs --rounds 45 --base
+<nish>`, in nanoseconds:
+
+| row | base | build | build against base | band |
+| --- | ---: | ---: | ---: | ---: |
+| `encode`: the ten fields of a JSON answer | 1030 [807-1542] | 493 [388-884] | −51.3%, lower in 45 of 45 | +0.7% |
+| `receive`: a request with a 1.2 KB cookie | 10263 [7976-15246] | 9185 [7143-13038] | −10.2%, lower in 35 of 45 | −0.2% |
+
+`encode` reaches only the lookup and `receive` only the copies.
+
+A whole server, HttpArena's entry under `h2load` 1.69.0 with 64 connections of
+64 streams on the same four cores: microseconds of server CPU a request, nine
+interleaved rounds of 4 seconds. "Browser" is the small-answer test with the
+headers a desktop browser sends, a 1.2 KB cookie among them. This table, the
+JSON table and the instruction counts below came from rigs that are not in the
+tree, so they cannot be rerun from `main`; the browser command after them can.
+
+| requests | build | CPU a request | against the base | rounds lower |
+| --- | --- | ---: | ---: | ---: |
+| browser | base | 15.79 [14.74-17.11] | | |
+| browser | base, again | 15.68 [14.61-17.24] | −0.6% [−4.1, +6.2] | 5 of 9 |
+| browser | lookup only | 15.88 [14.46-16.82] | +0.3% [−5.4, +6.1] | 4 of 9 |
+| browser | both | 14.94 [13.35-16.54] | **−8.8%** [−13.8, +0.6] | 8 of 9 |
+| small (`baseline-h3`) | base | 4.11 [3.72-4.58] | | |
+| small (`baseline-h3`) | base, again | 4.16 [3.75-4.78] | −0.2% [−7.1, +19.8] | 5 of 9 |
+| small (`baseline-h3`) | lookup only | 3.77 [3.55-4.48] | **−7.9%** [−12.5, +13.7] | 8 of 9 |
+| small (`baseline-h3`) | both | 3.76 [3.46-4.55] | −8.8% [−17.0, +15.5] | 8 of 9 |
+
+A second nine rounds without the lookup-only build gave −8.6% for the browser's
+requests and −5.0% for the small ones, lower in all nine of each, with the base's
+copy at −2.4% and −1.7%. So the copies pay where headers are long and the lookup
+where they are short. The browser figure holds for a saturated server that
+`h2load` sends a desktop browser's headers: the load overran the server's UDP
+buffer, and every request still succeeded.
+
+The browser figure can be measured again from `main`, on the interop test server
+instead of HttpArena's entry:
+
+```sh
+node bench/h3-latency.mjs --headers browser --scenario c96m10 --no-nginx \
+  --runs 15 --baseline 1ac302ab7f6619356448a5d04ea07671ccfc1cb6
+```
+
+On 2027-01-02, on an `Intel(R) Xeon(R) Processor @ 2.30GHz` with 4 logical cores,
+with the server alone on one core and `h2load` on the other three, 15 interleaved
+rounds of 5 seconds gave the figures below. These are another machine and another
+server, so compare them only with each other. Here the copy is of the changed
+build.
+
+| build | CPU a request, µs | against the base | rounds lower |
+| --- | ---: | ---: | ---: |
+| base, `1ac302ab7` | 11.79 [11.66-12.83] | | |
+| this change | 10.74 [10.45-11.28] | **−9.7%** [−17.7, −4.0] | 15 of 15 |
+| this change, again | 10.78 [10.51-12.18] | −9.8% [−15.1, −2.2] | 15 of 15 |
+
+**What did not get faster.** Files (`static-h3`) read −0.1% in nine rounds: the
+body is nearly all of that request. A server answering about 15,900 small JSON
+requests a second with fourteen response headers, over 21 rounds, stayed inside
+the noise:
+
+| JSON answers | CPU a request, µs | p50, µs | p99, µs |
+| --- | ---: | ---: | ---: |
+| base | 31.79 [29.03-39.16] | 1018 [751-1147] | 2905 [2004-6094] |
+| base, again | 32.88 [28.91-37.41] | 992 [730-1216] | 2817 [2060-3960] |
+| lookup only | 31.69 [25.51-35.82] | 1038 [742-1216] | 3223 [2262-4468] |
+| both | 31.24 [25.51-35.79] | 977 [758-1167] | 3340 [2253-5367] |
+
+Those rounds were too few to settle the p99: with the change it read +12.1%, lower
+in 6 of 21 rounds, and the base's own copy +15.0%, lower in 9 of 21. So the same
+requests ran again at half the rate, about 8,000 a second with the server using
+15% of a core, for 60 rounds of 8 seconds on the 2.30 GHz machine. Brackets here
+are a 95% bootstrap interval of the median ratio:
+
+| 60 rounds | against the base | rounds lower | base's copy | rounds lower |
+| --- | ---: | ---: | ---: | ---: |
+| p99 | −2.2% [−8.9, +3.2] | 34 of 60 | −1.0% [−5.5, +2.7] | 31 of 60 |
+| p50 | −1.7% [−9.5, +4.8] | 32 of 60 | +0.9% [−5.0, +5.2] | 30 of 60 |
+| CPU a request | −5.8% [−8.3, −3.4] | 49 of 60 | +1.3% [−0.5, +3.2] | 23 of 60 |
+
+Latency does not move. CPU does here, and did not clear the noise in the 21
+rounds, which read −3.6%, lower in 12 of 21, with the copy at +2.2%. This rig is
+not in the tree either.
+
+**What costs slightly more.** A request of 220 fields with empty names and empty
+values takes 1,673,619 instructions against 1,672,993 (+0.04%): one comparison a
+copy, so two a field. The command was `valgrind --tool=cachegrind
+--cache-sim=no` on a program holding a client and the server, ten requests a
+connection: one run of five connections less one run of one, over the 40 requests
+between them. So each figure holds the client's own work and a tenth of a
+handshake.
+
+Counted another way, with callgrind totals that hold two
+handshakes and the client, 220 empty fields read +0.12% and 200 values
+alternating between 3 and 2 bytes +0.14%. So the cost is up to about 0.15% in the
+shapes tried, which is not a bound. Copying such short fields in bulk as well
+cost up to 0.6%, so fields under three bytes keep the byte loop.
+
+### Measured and not kept: a larger burst for the pacer
+
+RFC 9002 §7.7 lets a sender burst up to its initial window, 12,000 bytes here,
+and Nish's pacer stops there. Letting a proven connection burst further sends
+the same bytes in fewer timer wake-ups and fewer, larger `sendmsg` calls. It was
+built as a pacer whose cap rose once the handshake was confirmed and the
+congestion window had grown past the cap, and fell back after an idle round trip.
+That build was never merged, so nothing here can be rerun from `main`.
+
+- **The gain.** With a cap of 24,000 bytes, HttpArena's static HTTP/3 test went
+  from 52.38 to 47.1 µs of server CPU a request (−10.1%; a second copy of the
+  base read −0.9%) over seven interleaved rounds of 4 seconds. Its small-answer
+  test did not move. Of five realistic shapes, large downloads read −6.7% (the
+  base's copy +3.4%) and mid-sized answers −4.3% (−1.2%); paced files, a delayed
+  and lossy link and a small API stayed inside the noise.
+- **The cost.** On a simulated 1 Gbit/s link with a 1 ms round trip and a 125 KB
+  queue, twenty connections fetching 200 KB each lost more packets, even at the
+  gentler cap of 18,000 bytes. With a 250 µs timer, drops rose from 1.264 to
+  2.35 in a thousand, in all 21 seeds. With a 1 ms timer they rose from 3.241 to
+  3.486, and the slowest 1% finished in 42.74 ms instead of 40.56, each in 16 of
+  21 seeds. With a 1 MB queue nothing was dropped either way.
+- **The reason.** Loopback has no small queue to overflow, so the benchmark sees
+  the saving and never the loss. A shared link with a shallow queue sees both.
+
+One more was designed and not built: lending a file's bytes to the stream, rather
+than copying what does not fit its buffer. The copy was 0.96 µs of a 50.53 µs
+request in a single profiling round, under 2%, which does not pay for a lifetime
+rule across three modules.
 
 ## WP56 S3: a file generator that writes as it builds
 

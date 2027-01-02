@@ -2541,7 +2541,9 @@ argument, `mode`, a `string` only),
 `readdirSync(path)`, `realpathSync(path)`, `statMtimeSync(path)`,
 `lstatOwnerModeSync(path)`; a window at a time, `fileOpen(path)`,
 `fileSize(fd)`, `fileReadAt(fd, buf, off, len, pos)` (short reads: loop to
-`Ok(0)`), `fileClose(fd)` (once only). To write a part at a time, import `fileCreate`
+`Ok(0)`), `fileClose(fd)` (once only); `fileOpenNoLinks(path)` (`Err(40)` for a
+symlink anywhere in the path; Linux 5.6 or later, `Err(38)` or `Err(1)` means
+not checked), `fileMtime(fd)`. To write a part at a time, import `fileCreate`
 from `nish:fs`: `using file = fileCreate(path).orReturn()`, then
 `file.write(sb).orReturn(); sb.clear()` with a `Builder`, or
 `file.writeBytes(bytes, start, end)`; the end of the block closes it (under Node it can

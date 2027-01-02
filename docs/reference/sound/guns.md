@@ -144,6 +144,9 @@ A shot is layers: the blast at the muzzle, the body of the gun under it, the
 rush of gas, the metal of the action, and the tail that the place sends back.
 `GunSound` holds a number for each.
 
+To change one of the other sounds, hand its function a `Tuning` of
+`nish/sound/parts`, which makes it louder, higher or longer.
+
 Two bangs reach someone a fast bullet passes. The bullet drags a cone of
 shock behind it, and the crack of that arrives first, from a point on the
 path. The blast follows from the muzzle. `shotInWorld` works out both.
@@ -171,7 +174,12 @@ Pure: no capability, no I/O and no clock.
 One sound of a bomb.
 
 ```ts
-const bomb: (rate: i32, what: Bomb, seed: i32) => f32[]
+const bomb: (
+  rate: i32,
+  what: Bomb,
+  seed: i32,
+  tuning: Tuning | null = null,
+) => f32[]
 ```
 
 <scalar-field name="rate" type="i32" required>
@@ -189,6 +197,12 @@ which of them
 <scalar-field name="seed" type="i32" required>
 
 which take; every value works
+
+</scalar-field>
+
+<scalar-field name="tuning" type="Tuning | null">
+
+how to change it; none leaves it as it is
 
 </scalar-field>
 
@@ -227,7 +241,8 @@ the seconds to wait, 0.1 to 1
 
 ### bombSeconds
 
-How long each sound of a bomb is.
+How long each sound of a bomb is. One made with a `Tuning` lasts that times
+its `length`.
 
 ```ts
 const bombSeconds: (what: Bomb) => f64
@@ -249,10 +264,15 @@ its length in seconds, the same for every seed
 
 The crack of a bullet that is faster than sound: the N-shaped wave of its
 shock, a quarter of a millisecond long, and the short hiss after it. It lasts
-0.15 s.
+0.15 s. A tuning's `pitch` makes the wave shorter and its `length` does not,
+because how long the wave is is how high it sounds.
 
 ```ts
-const bulletCrack: (rate: i32, seed: i32) => f32[]
+const bulletCrack: (
+  rate: i32,
+  seed: i32,
+  tuning: Tuning | null = null,
+) => f32[]
 ```
 
 <scalar-field name="rate" type="i32" required>
@@ -264,6 +284,12 @@ samples a second; outside 1,000 to 1,000,000 is 48,000
 <scalar-field name="seed" type="i32" required>
 
 which take; every value works
+
+</scalar-field>
+
+<scalar-field name="tuning" type="Tuning | null">
+
+how to change it; none leaves it as it is
 
 </scalar-field>
 
@@ -276,10 +302,15 @@ the samples
 ### bulletWhiz
 
 A bullet passing close by: a rush of air whose pitch drops as it goes. It
-lasts 0.3 s, and is loudest 0.08 s in, when the bullet is nearest.
+lasts 0.3 s, and is loudest 0.08 s in, when the bullet is nearest. A tuning's
+`length` multiplies both.
 
 ```ts
-const bulletWhiz: (rate: i32, seed: i32) => f32[]
+const bulletWhiz: (
+  rate: i32,
+  seed: i32,
+  tuning: Tuning | null = null,
+) => f32[]
 ```
 
 <scalar-field name="rate" type="i32" required>
@@ -291,6 +322,12 @@ samples a second; outside 1,000 to 1,000,000 is 48,000
 <scalar-field name="seed" type="i32" required>
 
 which take; every value works
+
+</scalar-field>
+
+<scalar-field name="tuning" type="Tuning | null">
+
+how to change it; none leaves it as it is
 
 </scalar-field>
 
@@ -309,6 +346,7 @@ const grenade: (
   rate: i32,
   what: Grenade,
   seed: i32,
+  tuning: Tuning | null = null,
 ) => f32[]
 ```
 
@@ -330,6 +368,12 @@ which take; every value works
 
 </scalar-field>
 
+<scalar-field name="tuning" type="Tuning | null">
+
+how to change it; none leaves it as it is
+
+</scalar-field>
+
 <scalar-field name="returns" type="f32[]">
 
 the samples
@@ -338,7 +382,8 @@ the samples
 
 ### grenadeSeconds
 
-How long each sound of a grenade is.
+How long each sound of a grenade is. One made with a `Tuning` lasts that times
+its `length`.
 
 ```ts
 const grenadeSeconds: (what: Grenade) => f64
@@ -359,13 +404,14 @@ its length in seconds, the same for every seed
 ### gunHandling
 
 One sound of a gun being handled, or of a case falling out of it. It lasts
-as long as `handlingSeconds` says.
+as long as `handlingSeconds` says, times the `length` of a `tuning`.
 
 ```ts
 const gunHandling: (
   rate: i32,
   what: Handling,
   seed: i32,
+  tuning: Tuning | null = null,
 ) => f32[]
 ```
 
@@ -384,6 +430,12 @@ which of them
 <scalar-field name="seed" type="i32" required>
 
 which take; every value works
+
+</scalar-field>
+
+<scalar-field name="tuning" type="Tuning | null">
+
+how to change it; none leaves it as it is
 
 </scalar-field>
 
@@ -436,7 +488,8 @@ the samples
 
 ### handlingSeconds
 
-How long each sound of a gun being handled is.
+How long each sound of a gun being handled is. One made with a `Tuning` lasts that times
+its `length`.
 
 ```ts
 const handlingSeconds: (what: Handling) => f64
@@ -460,7 +513,11 @@ A bullet glancing off something hard: a knock, and the whine of it tumbling
 away. It lasts 0.8 s.
 
 ```ts
-const ricochet: (rate: i32, seed: i32) => f32[]
+const ricochet: (
+  rate: i32,
+  seed: i32,
+  tuning: Tuning | null = null,
+) => f32[]
 ```
 
 <scalar-field name="rate" type="i32" required>
@@ -472,6 +529,12 @@ samples a second; outside 1,000 to 1,000,000 is 48,000
 <scalar-field name="seed" type="i32" required>
 
 which take; every value works
+
+</scalar-field>
+
+<scalar-field name="tuning" type="Tuning | null">
+
+how to change it; none leaves it as it is
 
 </scalar-field>
 

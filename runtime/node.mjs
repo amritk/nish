@@ -225,6 +225,16 @@ function fileSize(fd) {
   }
 }
 
+/** `fileMtime(fd)`: the time in milliseconds, or a negative errno as a bigint (a time may be negative). */
+function fileMtime(fd) {
+  if (fd < 0) return BigInt(EBADF);
+  try {
+    return fs.fstatSync(fd).mtimeMs;
+  } catch (e) {
+    return BigInt(fileErr(e));
+  }
+}
+
 /** `fileClose(fd)` (WP44): 0, or a negative errno. */
 function fileClose(fd) {
   if (fd < 0) return EBADF;
@@ -620,6 +630,7 @@ const CALLS = {
   fileOpen,
   fileReadAt,
   fileSize,
+  fileMtime,
   fileClose,
   fileCreate,
   fileWrite,

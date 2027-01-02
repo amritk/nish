@@ -40,8 +40,9 @@ and `io_nish_import_global` and comparing the two bodies.
 `readBytesSync`, `writeFileSync`, `appendFileSync`, `renameSync`,
 `unlinkSync`, `createFileSync`, `mkdirSync`,
 `mkdirSyncMode`, `isDirectorySync`, `readdirSync`, `realpathSync`,
-`statMtimeSync`, `fileOpen`, `fileReadAt`, `fileSize`, `fileClose`,
-`fileCreate` and its type `FileWriter`. An import of a [removed `…Result` name](#the-removed-result-names) is refused.
+`statMtimeSync`, `fileOpen`, `fileOpenNoLinks`, `fileReadAt`, `fileSize`,
+`fileMtime`, `fileClose`, `fileCreate` and its type `FileWriter`. An import of a
+[removed `…Result` name](#the-removed-result-names) is refused.
 
 **[`nish:process`](../nish-process.md)** exports `exit` (the global
 `process.exit`), `getenv`, `spawnSync`, `spawnSyncTo`, `spawnPiped`,
@@ -2038,8 +2039,10 @@ Reference: [`nish:fs`](../nish-fs.md).
 | `createFileSync` | `string, string, i32` | `Result<void, i32>` | write |
 | `mkdirSyncMode` | `string, i32` | `Result<void, i32>` | write |
 | `fileOpen` | `string` | `Result<i32, i32>` | write |
+| `fileOpenNoLinks` | `string` | `Result<i32, i32>` | write |
 | `fileReadAt` | `i32, u8[], i32, i32, i64` | `Result<i32, i32>` | write |
 | `fileSize` | `i32` | `Result<i64, i32>` | write |
+| `fileMtime` | `i32` | `Result<f64, i32>` | write |
 | `fileClose` | `i32` | `Result<void, i32>` | write |
 | `fileCreate` | `string` | `Result<FileWriter, i32>` | write |
 
@@ -2321,6 +2324,46 @@ included. Under `--emit-ts` the Node host answers the same numbers.
 
 - *Tests:* `io_fd_results`; `file_fd_results` (natively and under `--profile wasi`); `reject_file_read_at_window`; `reject_fd_results_wasm`; `reject_stat_wasi`.
 
+**`fileOpenNoLinks(path: string): Result<i32, i32>`** is `fileOpen` for a path
+with **no symbolic link in any part of it**. One call to the kernel,
+`openat2(2)` with `RESOLVE_NO_SYMLINKS` and `RESOLVE_NO_MAGICLINKS`, opens the
+file or refuses, so no link can be swapped in between a check and the open. A
+link anywhere in the path, the last name or a directory on the way, is
+`Err(40)` ELOOP. As with `fileOpen`, only a regular file is opened, with
+`O_CLOEXEC` and `O_NONBLOCK`, a directory is `Err(21)`, a FIFO or device is
+`Err(22)`, and an empty path or one holding a NUL is `Err(2)`.
+
+Any other failure is the kernel's own errno: an errno that `fileOpen` does not
+list is 5 there and itself here, so `EPERM` is 1. The call says nothing about `..` or about a mount, which the program must refuse
+itself when they matter.
+
+**Nish makes this check on Linux 5.6 and later only.** macOS, Windows, Android,
+an older Linux and Node answer `Err(38)` ENOSYS for every path, and a container
+whose system-call filter does not know the call may answer `Err(1)` EPERM.
+Neither says that the path has no link: treat both as "not checked", and check
+the path with `realpathSync` before `fileOpen`, as `std/net/static.ts` does.
+
+A filter must answer one of the two for that to work. One that **kills** the
+process for a call it does not list, as an old allow-list of a hardened service
+may, ends the program at the first `fileOpenNoLinks`, and nothing can be caught:
+add `openat2` to such a list. Android's filter for apps may do so, which is why
+a program built for Android never makes the call.
+
+**`fileMtime(fd: i32): Result<f64, i32>`** answers `Ok` of the open file's
+modification time, the number [`statMtimeSync`](#the-host-the-wall-clock-entropy-file-times-and-signals)
+answers for its path, or `Err` of the errno (`Err(9)` for a closed or negative
+descriptor). It is the time of the file the bytes come from, whatever its name
+leads to by now.
+
+`fileOpenNoLinks` is **`fs.read`**, as `fileOpen` is, and `fileMtime` is
+**`clock`**, as `statMtimeSync` is. Both are `write` effects, a dropped result
+is refused, and **both are refused on every `wasm32` build**, `--profile wasi`
+included, whose host resolves paths itself.
+
+- *Tests:* `io_open_no_links`, `caps_file_open_no_links`;
+  `reject_open_no_links_wasm`, `reject_open_no_links_denied`,
+  `reject_file_mtime_dropped`, `reject_file_mtime_denied`.
+
 **`fileCreate(path: string): Result<FileWriter, i32>`** creates the file at
 mode `0644`, or empties the one there, and keeps it open so that a program can
 write it a part at a time. It is imported from `nish:fs`; there is no global.
@@ -2340,7 +2383,7 @@ refused, and answers `Err` of the same errno.
   `reject_file_create_literal`), as they are for a `Builder`: either would own,
   and close, a descriptor it never opened.
 - **It does not cross an export to C.** `--emit-header` refuses an exported
-  function that takes or answers one (NL4024,
+  function that takes or answers one (NL4037,
   `tests/link/file_create_reject_header`), because no object defines its close.
 - **The name.** A program that imports `nish:string` or `fileCreate` and
   exports a class of its own named `FileWriter` is refused (NL3009), as it is
@@ -6177,12 +6220,12 @@ policy](#the-capability-policy); without one, the set is a report.
 
 | Capability | Builtins |
 | --- | --- |
-| `clock` | `Date.now`, `monotonicNanos`, `wallClockNanos`, `statMtimeSync` (`tests/cases/caps_clock`) |
+| `clock` | `Date.now`, `monotonicNanos`, `wallClockNanos`, `statMtimeSync` (`tests/cases/caps_clock`), `fileMtime` (`caps_file_open_no_links`) |
 | `entropy` | `crypto.getRandomValues`, `Math.random` (`caps_entropy`) |
 | `env` | `getenv`, `geteuid` (`caps_env`) |
 | `exit` | `process.exit`, and `exit` from `nish:process` (`caps_exit`) |
 | `ffi` | any call to a `declare function` (`caps_ffi`) |
-| `fs.read` | `readFileSync`, `readBytesSync`, `readdirSync`, `realpathSync`, `isDirectorySync`, `lstatOwnerModeSync`, `isExecutableSync`, `fileOpen`, `fileReadAt`, `fileSize`, `fileClose` (`caps_fs_read`, `caps_file_read`) |
+| `fs.read` | `readFileSync`, `readBytesSync`, `readdirSync`, `realpathSync`, `isDirectorySync`, `lstatOwnerModeSync`, `isExecutableSync`, `fileOpen`, `fileReadAt`, `fileSize`, `fileClose` (`caps_fs_read`, `caps_file_read`), `fileOpenNoLinks` (`caps_file_open_no_links`) |
 | `fs.write` | `writeFileSync`, `appendFileSync`, `mkdirSync` (`caps_fs_write`), `renameSync`, `unlinkSync` (`caps_fs_replace`), `createFileSync`, `mkdirSyncMode` (`caps_fs_mode`), `fileCreate` and its `FileWriter`'s writes and close (`file_create`) |
 | `net` | every `nish:net` function (`caps_net`); its `NET_*` constants are integers and need none |
 | `process.spawn` | `spawnSync`, `spawnSyncTo` (`caps_process_spawn`), `spawnPiped` (`caps_process_spawn_piped`), `spawnPipedWithin` (`caps_process_spawn_piped_within`), `spawn`, `kill`, `waitPid` (`caps_process_wait`), `spawnWithFds` (`caps_process_spawn_fds`), `setNice`, `setIdlePriority`, `setCpuAffinity` (`caps_process_nice`) |

@@ -980,6 +980,20 @@ export class RuntimeTable {
     )
     this.add(mayNotReturn("nish_file_size", "declare noundef i64 @nish_file_size(i32 noundef)", EFFECT_WRITE))
     this.add(
+      mayNotReturn(
+        "nish_file_open_no_links",
+        `declare noundef i32 @nish_file_open_no_links(${STR_NOCAP})`,
+        EFFECT_WRITE
+      )
+    )
+    this.add(
+      mayNotReturn(
+        "nish_file_mtime",
+        "declare noundef i32 @nish_file_mtime(i32 noundef, double* noundef nonnull nocapture writeonly)",
+        EFFECT_WRITE
+      )
+    )
+    this.add(
       mayNotReturn("nish_file_close", "declare noundef i32 @nish_file_close(i32 noundef)", EFFECT_WRITE)
     )
     // WP34 N3, runtime/runtime-host.c. The wall clock is `nish_monotonic_nanos`'s

@@ -171,6 +171,11 @@ export function fileOpen(path) {
   return r < 0 ? Err(-r) : Ok(r);
 }
 
+/** `fileOpenNoLinks(path)`: `Err(38)`, for Node has no open that refuses a link in every part of a path. */
+export function fileOpenNoLinks(path) {
+  return Err(38);
+}
+
 /** `fileReadAt(fd, buf, off, len, pos)`: `Ok` with the count, or `Err(errno)`; the window checked as `readWindow` checks it. */
 export function fileReadAt(fd, buf, off, len, pos) {
   const r = readWindow(fd, buf, off, len, pos);
@@ -181,6 +186,12 @@ export function fileReadAt(fd, buf, off, len, pos) {
 export function fileSize(fd) {
   const r = host.call("fileSize", [fd]);
   return r < 0n ? Err(Number(-r)) : Ok(r);
+}
+
+/** `fileMtime(fd)`: `Ok` with the time in milliseconds, or `Err(errno)`. */
+export function fileMtime(fd) {
+  const r = host.call("fileMtime", [fd]);
+  return typeof r === "bigint" ? Err(Number(-r)) : Ok(r);
 }
 
 /** `fileClose(fd)`: `Ok`, or `Err(errno)`. */

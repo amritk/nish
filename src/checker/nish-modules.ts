@@ -381,7 +381,7 @@ export const isBuiltinSpecifier = (specifier: string): boolean =>
 /** The names one module exports, in table order, for the diagnostic that lists them. */
 export const nishModuleExports = (specifier: string): string => {
   if (specifier === `${BUILTIN_SCHEME}fs`) {
-    return "readFileSync, writeFileSync, appendFileSync, mkdirSync, isDirectorySync, readdirSync, realpathSync, statMtimeSync, renameSync, unlinkSync, readBytesSync, createFileSync, mkdirSyncMode, fileOpen, fileReadAt, fileSize, fileClose, fileCreate, FileWriter"
+    return "readFileSync, writeFileSync, appendFileSync, mkdirSync, isDirectorySync, readdirSync, realpathSync, statMtimeSync, renameSync, unlinkSync, readBytesSync, createFileSync, mkdirSyncMode, fileOpen, fileOpenNoLinks, fileReadAt, fileSize, fileMtime, fileClose, fileCreate, FileWriter"
   }
   if (specifier === `${BUILTIN_SCHEME}process`) {
     return "exit, getenv, spawnSync, spawnSyncTo, spawn, spawnPiped, spawnPipedWithin, spawnWithFds, kill, waitPid, availableParallelism, totalMemory, setNice, setIdlePriority, setCpuAffinity, monotonicNanos, wallClockNanos, signalFd, readSignal, argv, platform, arch"
@@ -689,12 +689,17 @@ export const isTermExport = (name: string): boolean =>
   name === "setTerminalRestore"
 
 /**
- * WP44: the four builtins that read a regular file a window at a time
- * (docs/LANGUAGE.md, "File I/O"). `nish:fs` exports them, and they are `fs.read`,
- * not `net`, so they stay out of `isNetExport`.
+ * WP44: the builtins that read a regular file a window at a time
+ * (docs/LANGUAGE.md, "File I/O"). `nish:fs` exports them, and none of them is
+ * `net`, so they stay out of `isNetExport`.
  */
 const isFileStreamExport = (name: string): boolean =>
-  name === "fileOpen" || name === "fileReadAt" || name === "fileSize" || name === "fileClose"
+  name === "fileOpen" ||
+  name === "fileOpenNoLinks" ||
+  name === "fileReadAt" ||
+  name === "fileSize" ||
+  name === "fileMtime" ||
+  name === "fileClose"
 
 /** The builtin `specifier` exports under `name`, or null when it exports no such name. */
 export const nishExport = (specifier: string, name: string): BuiltinExport | null => {

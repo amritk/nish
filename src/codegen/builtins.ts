@@ -1473,19 +1473,19 @@ const emitPathBuiltin = (emitter: Emitter, name: string, expr: Node): string => 
 
 /**
  * A descriptor or stat builtin (#2889): its runtime call, the answer made a
- * `Result`. `fileOpen` and `fileReadAt` answer a count or a negative
- * errno, as the batch calls do; `fileSize`'s is the same in `i64` and
- * `fileClose`'s is 0 or the negative errno. The two stat calls answer the
- * positive errno, their value through a slot as `readBytesSync`'s bytes.
+ * `Result`. `fileOpen`, `fileOpenNoLinks` and `fileReadAt` answer a count or a
+ * negative errno, as the batch calls do; `fileSize`'s is the same in `i64` and
+ * `fileClose`'s is 0 or the negative errno. The two stat calls and `fileMtime`
+ * answer the positive errno, their value through a slot as `readBytesSync`'s bytes.
  */
 const emitFdBuiltin = (emitter: Emitter, name: string, expr: Node): string => {
   const type = emitter.typeOf(expr)
   if (name === "fileReadAt") {
     return emitNetCall(emitter, expr, name)
   }
-  if (name === "fileOpen") {
+  if (name === "fileOpen" || name === "fileOpenNoLinks") {
     const fd = emitter.fn.emitValue(
-      `call i32 ${emitter.useRuntime("nish_file_open")}(${stringArgs(emitter, expr)})`
+      `call i32 ${emitter.useRuntime(fdBuiltinRuntime(name))}(${stringArgs(emitter, expr)})`
     )
     return emitCountResult(emitter, type, fd, expr)
   }
@@ -1508,6 +1508,14 @@ const emitFdBuiltin = (emitter: Emitter, name: string, expr: Node): string => {
     const status = emitter.fn.emitValue(`select i1 ${failed}, i32 ${errno}, i32 0`)
     return emitStatusResult(emitter, type, size, status, expr)
   }
+  if (name === "fileMtime") {
+    const slot = emitter.fn.emitAlloca("stat.out", "double", 8)
+    const status = emitter.fn.emitValue(
+      `call i32 ${emitter.useRuntime("nish_file_mtime")}(i32 ${fd}, double* ${slot})`
+    )
+    const read = emitter.fn.emitValue(`load double, double* ${slot}, align 8`)
+    return emitStatusResult(emitter, type, read, status, expr)
+  }
   const put = emitter.fn.emitValue(`call i32 ${emitter.useRuntime("nish_file_close")}(i32 ${fd})`)
   return emitStatusResult(emitter, type, "", errnoStatus(emitter, put), expr)
 }
@@ -1517,11 +1525,17 @@ const fdBuiltinRuntime = (name: string): string => {
   if (name === "fileOpen") {
     return "nish_file_open"
   }
+  if (name === "fileOpenNoLinks") {
+    return "nish_file_open_no_links"
+  }
   if (name === "fileReadAt") {
     return "nish_file_read_at"
   }
   if (name === "fileSize") {
     return "nish_file_size"
+  }
+  if (name === "fileMtime") {
+    return "nish_file_mtime"
   }
   if (name === "fileClose") {
     return "nish_file_close"
@@ -1702,6 +1716,10 @@ export const identifierBuiltinCalleesNamed = (
     out.push("nish_file_open")
     return out
   }
+  if (name === "fileOpenNoLinks") {
+    out.push("nish_file_open_no_links")
+    return out
+  }
   if (name === "fileReadAt") {
     out.push("nish_file_read_at")
     out.push("nish_panic_slice")
@@ -1709,6 +1727,10 @@ export const identifierBuiltinCalleesNamed = (
   }
   if (name === "fileSize") {
     out.push("nish_file_size")
+    return out
+  }
+  if (name === "fileMtime") {
+    out.push("nish_file_mtime")
     return out
   }
   if (name === "fileClose") {

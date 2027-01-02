@@ -10,15 +10,16 @@ for the budgets are in
 node bench/realtime/run.mjs                    # every row that has code to run
 node bench/realtime/run.mjs --only server      # one group
 node bench/realtime/run.mjs --only loop-thread # one row
+node bench/realtime/run.mjs --only big         # the scene the size of a real game's
 node bench/realtime/run.mjs --gpu              # the GPU rows, on a real GPU
 ```
 
 | Flag | What it does |
 | --- | --- |
-| `--only <group or row>` | Runs one group (`frame`, `latency`, `start`, `gpu`, `server`) or one row by its id |
+| `--only <group or row>` | Runs one group (`frame`, `latency`, `start`, `gpu`, `server`, `big`) or one row by its id |
 | `--rounds N` | Rounds to run; 5 unless given. Fewer than 5 is no evidence |
 | `--gpu` | Runs only the rows that need GPU timestamps ([below](#the---gpu-reading)) |
-| `--quick` | One round, with rows free to shorten themselves. It shows that every row still answers, and its figures are no reading. The server rows link with the `debug` profile, which takes less time |
+| `--quick` | One round, with rows free to shorten themselves. It shows that every row still answers, and its figures are no reading. It leaves the `big` group out and lists its rows under "Not measured"; `--quick --only big` runs them, and CI runs the two as separate checks. The server rows link with the `debug` profile, which takes less time |
 | `--rows <folder>` | Reads another folder laid out like this one; `tests/run.js` reads `fixtures/` with it |
 
 A row over its budget is marked `OVER` and listed again under the table, and the
@@ -50,12 +51,25 @@ Until then the harness lists it under "No code to run yet".
 | Datagram in to answer out (`answer-time`) | `server` | At the server with 128 clients, from reading an input to sending its answer, less the wait until the tick is due, p50 and p99 | p50 900 µs, p99 2700 µs, S14's baseline; S16 has to lower it | S14 |
 | Datagram out to answer in (`round-trip`) | `server` | At the client, from sending an input to its answer, less the same wait. It also sees what a relay adds | recorded, no budget | S14 |
 | Clients a core holds (`clients-a-core`) | `server` | At 64 Hz before p99 lateness passes 1 ms or the p99 round trip passes a tick, traffic included | 48, S14's baseline; S16 has to raise it | S14 |
+| Big scene: loop-thread time a frame (`big-loop-thread`) | `big` | As `loop-thread`, over 1,000 frames of the big scene and not 2,000 | p50 1.5 ms, p99 4 ms | WP114 S6 |
+| Big scene: garbage a frame (`big-garbage`) | `big` | As `garbage`, on the big scene | 64 B, the small scene's | WP114 S6 |
+| Big scene: start to first frame (`big-start`) | `big` | The page's call of the program's `start` to the GPU finishing the first frame, sending 480 meshes (about 22 MB) included, and with them the compiles of the shaders, the fetch of `page-gfx-mesh.mjs` and what is left of the wait for a device. The download and the compile of the module are `first-frame`'s | 1.5 s | WP114 S6 |
+| Big scene: the module's memory (`big-memory`) | `big` | The size of the module's two memories once the first frame is drawn, each left free to grow | recorded, no budget: it shows the meshes are on the GPU | WP114 S6 |
 | Memory (`memory`) | `server` | Peak resident set with 16 clients, then for each further 16 | 12 MB, then 4 MB | S14 |
 
 The page rows run on one scene, `scene.ts`: about 450 boxes and 700 moving
 parts in about 20 draws, with a shadow map and a depth pre-pass. S3 writes it,
-and S4 and S5 extend it. The server rows run on S14's echo server. **Neither may
-be shrunk to meet a budget.** A missed budget is recorded with its cause, never
+and S4 and S5 extend it. The server rows run on S14's echo server.
+
+The `big` rows run on `big.ts`, a scene with the counts of a real game's: 480
+meshes, one of 22,500 vertices, 750,564 vertices and 1,000,494 indices in all,
+200 draws a frame over a shadow pass and a colour pass, 18 characters of 17
+joints posed every frame, and a ribbon of 600 vertices written every frame. The
+scene counts what each frame drew, posed and wrote, and how many frames held
+less than all of it, and a row that reads its counts fails on one. `tests/gfx/checks/big.js` draws the same scene natively and in
+Chromium against one grid.
+
+**None of the three may be shrunk to meet a budget.** A missed budget is recorded with its cause, never
 averaged away or reworded.
 
 ## Reading a result
@@ -619,6 +633,121 @@ GPU a state reset at each use, so it ships only if the encoding row falls and a
 `--gpu` run on a real GPU shows no rise. No machine of this stage has a GPU, and
 SwiftShader's passes run on the CPU, so the second reading cannot be had. It was
 therefore not built, and there is no figure for it here.
+
+### WP114 S6: a scene the size of a real game's
+
+`node bench/realtime/run.mjs --only <row>` at `455e87365`, 5 rounds of A and A′
+a row, one row after another, on an Intel(R) Xeon(R) Processor @ 2.10GHz,
+4 cores, Linux x64, Node v22.24.0. Nothing but the scene, its rows and its
+checks had changed when they were taken. No round was dropped. The small scene's
+`garbage` and `encoding` were read between them, because both are over budget on
+this machine too:
+
+| Row | Metric | Median | A | A′ | Band | Budget | |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Big scene: start to first frame | first frame | 1318 ms | 1319 (1275 to 1341) | 1286 (1249 to 1322) | 33.51 | 1500 ms |  |
+| Big scene: the module's memory | program | 4.875 MiB | 4.875 (4.875 to 4.875) | 4.875 (4.875 to 4.875) | 0 | a reading: it shows whether the meshes are on the GPU or in the module |  |
+| Big scene: the module's memory | page | 4.563 MiB | 4.563 (4.563 to 4.563) | 4.563 (4.563 to 4.563) | 0 | a reading: it shows whether the meshes are on the GPU or in the module |  |
+| Big scene: garbage a frame | frame | 579.8 B | 579.8 (579.8 to 579.8) | 579.8 (579.8 to 579.8) | 0 | 64 B | OVER |
+| Garbage a frame | frame | 571.2 B | 571.2 (571.2 to 571.2) | 571.2 (571.2 to 571.2) | 0 | 64 B | OVER |
+| Encoding a frame | frame | 427.5 µs | 430 (400 to 460) | 420 (405 to 435) | 10 | 305 µs | OVER |
+| Big scene: loop-thread time a frame | p50 | 2.885 ms | 3.13 (2.565 to 3.16) | 2.78 (2.72 to 3.005) | 0.35 | 1.5 ms | OVER |
+| Big scene: loop-thread time a frame | p99 | 9.055 ms | 9.09 (8.52 to 10.44) | 9.02 (8.535 to 9.74) | 0.07 | 4 ms | OVER |
+
+`big-garbage` and `big-loop-thread` printed what the scene counted in a frame:
+`draws 79 and 121 joints 306 written 600 meshes 480 largest 22500 vertices
+750564 indices 1000494`. The 480 meshes are about 22 MB of vertices and indices,
+and the module's two memories hold 9.4 MiB after they are sent, so the meshes are
+on the GPU and not in the module.
+
+The start and the memory need nothing. The two other rows miss, and each is a
+follow-up. Most of what they cost is outside the files this stage may change. One
+part is not, the crossing that writes the ribbon, and [it was left as it
+is](#the-ribbons-crossing). No file of `nish/gfx`, the runtime or the page was
+changed.
+
+#### Why `big-loop-thread` is over
+
+A page has two memories, and every call between page and module, either way,
+copies the module's storage from one to the other and back. A frame of this scene
+makes three: the page's calls of `draw` and `post`, and the module's call of the
+host in `gfxMeshWrite`. Four arrays of `std/gfx/pass.ts` have a hull, and of two of
+them, `COMMANDS` and `UNIFORMS`, only what was written moves; `SHADER_BYTES` and
+`WRITES` are touched whole, and a frame of this scene touches neither.
+
+The storage without a hull is 2.81 MB, and every copy moves all of it: six copies a
+frame, 16.89 MB. `COMMANDS` and `UNIFORMS` add 0.07 MB when they are first touched
+and 0.07 MB when they are copied back, so a frame moves 17.04 MB. Of the 2.81 MB,
+2.36 MB is the storage of sprites (`GFX_INSTANCES`, `GFX_STAGE`, `GFX_RUNS` and
+`GFX_STAGE_TEXTURES`), which this scene never draws.
+
+To see what that costs, the same scene was built against a scratch copy of the
+runtime that leaves those four arrays out of the copy. Three runs of 150 frames
+each, in turn with the scene as it is built, at `3190af911`, on the same kind of
+machine:
+
+| Canvas | Copied | p50, each run | p99, each run |
+| --- | --- | --- | --- |
+| 1920x1080 | all | 2.89, 3.39, 3.32 ms | 9.05, 11.31, 10.26 ms |
+| 1920x1080 | without the sprites' storage | 0.87, 0.82, 0.92 ms | 4.80, 6.73, 5.71 ms |
+| 192x108 | all | 2.42, 2.36, 2.35 ms | 5.11, 4.38, 4.17 ms |
+| 192x108 | without the sprites' storage | 0.78, 0.77, 0.77 ms | 2.03, 3.05, 2.64 ms |
+
+- **p50** is over because of the copies: without the sprites' storage it is
+  inside 1.5 ms.
+- **p99** is over because of the copies and of this machine. Without the sprites'
+  storage it is still over 4 ms at 1920x1080 and inside it at 192x108, where the
+  scene does the same work on the loop thread. What differs is the drawing:
+  SwiftShader rasterises on the same four cores. No machine of this stage has a
+  GPU, so what p99 is beside one is not known.
+
+The follow-up is in `src/features/module-storage/mirror.ts`, which says which
+arrays have a hull. It leaves the sprites' out on purpose: each function that
+uses a hulled array widens its hull, and a full batch of sprites was slower so
+([`docs/wp59-wasm-arena-memory.md`](../../docs/wp59-wasm-arena-memory.md), §4.1).
+So it needs a hull that is widened once a batch, or a copy that is skipped for an
+array no write has reached, and a race of `draw-data` against it.
+
+#### The ribbon's crossing
+
+`gfxMeshWrite` calls the host at once, which is the third crossing. The same scene
+with the ribbon written once and then only drawn, at `bcc0c439`, three runs of 150
+frames each in turn with the scene as it is built:
+
+| Canvas | Ribbon | p50 |
+| --- | --- | --- |
+| 1920x1080 | written every frame | 2.98 ms |
+| 1920x1080 | written once | 2.10 ms |
+| 192x108 | written every frame | 2.58 ms |
+| 192x108 | written once | 2.06 ms |
+
+So the crossing is 20 to 30 percent of the frame, and p50 is over 1.5 ms without
+it. The write could wait in the frame's records and go with them, in files this
+stage may change. That was not done: the row would still miss, and sprite storage
+that is no longer copied takes most of the same cost away from every call, this one
+included.
+
+#### Why `big-garbage` is over
+
+The big scene makes 8.6 B a frame more than the small one, so the miss is that of
+`garbage`, and is made by the page's own loop. Parts of the loop were taken out
+one after another in a scratch copy of `runtime/page-gfx.mjs`, and each step
+includes the ones above it:
+
+| Taken out | Left |
+| --- | --- |
+| nothing | 579.8 B |
+| the closure `present` makes each frame | 377.1 B |
+| its clock reading | 360.0 B |
+| the fraction passed to `draw` and `post`, now a constant | 328.0 B |
+| the object of the frame's size, now kept | 288.0 B |
+| the input poll and the clock | 216.0 B |
+
+Of what is left, 194 B go with the two calls of the module, `draw` and `post`. The loader
+that `src/interop/wasm.ts` generates wraps each in a closure of its own, and that
+alone is over the 64 B. So no change to the page's loop brings the row in, and
+none was made. The follow-up is a loader that calls an export without making
+anything, and then the steps above in `runtime/page-gfx.mjs`.
 
 ## Rows S6 fills in place of S5
 

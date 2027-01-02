@@ -91,8 +91,8 @@ function builtinCapability(name: string): i32 -> @builtinCapability [exported]
   callee +0:7 netOption -> @netOption
   callee +5:7 isSimdExport -> @isSimdExport
   callee +11:7 isUnsafeExport -> @isUnsafeExport
-  callee +70:7 isNetExport -> @isNetExport
-  callee +100:7 isTermExport -> @isTermExport
+  callee +71:7 isNetExport -> @isNetExport
+  callee +103:7 isTermExport -> @isTermExport
 function targetRefusesBuiltins(target: string): boolean -> @targetRefusesBuiltins [exported]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: nish_str_eq

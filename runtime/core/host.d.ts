@@ -47,10 +47,14 @@ export declare function readFileSync(path: string): Result<string, i32>;
 export declare function readBytesSync(path: string): Result<u8[], i32>;
 /** `fileOpen(path)`: `Ok` with the descriptor, or `Err(errno)`. */
 export declare function fileOpen(path: string): Result<i32, i32>;
+/** `fileOpenNoLinks(path)`: `Err(38)`, for Node has no such open. */
+export declare function fileOpenNoLinks(path: string): Result<i32, i32>;
 /** `fileReadAt(fd, buf, off, len, pos)`: `Ok` with the count, or `Err(errno)`. */
 export declare function fileReadAt(fd: i32, buf: u8[], off: i32, len: i32, pos: i64): Result<i32, i32>;
 /** `fileSize(fd)`: `Ok` with the size in bytes, or `Err(errno)`. */
 export declare function fileSize(fd: i32): Result<i64, i32>;
+/** `fileMtime(fd)`: `Ok` with the time in milliseconds, or `Err(errno)`. */
+export declare function fileMtime(fd: i32): Result<f64, i32>;
 /** `fileClose(fd)`: `Ok`, or `Err(errno)`. */
 export declare function fileClose(fd: i32): Result<void, i32>;
 /** `writeFileSync(path, data)`: `Ok`, or `Err(errno)`. */

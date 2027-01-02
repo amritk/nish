@@ -63,12 +63,12 @@ labelled apart.
 
 | label | builtins |
 | --- | --- |
-| `fs.read` | `readFileSync`, `readBytesSync`, `readdirSync`, `realpathSync`, `isDirectorySync`, `lstatOwnerModeSync`, `isExecutableSync`, `fileOpen`, `fileReadAt`, `fileSize`, `fileClose` |
+| `fs.read` | `readFileSync`, `readBytesSync`, `readdirSync`, `realpathSync`, `isDirectorySync`, `lstatOwnerModeSync`, `isExecutableSync`, `fileOpen`, `fileOpenNoLinks`, `fileReadAt`, `fileSize`, `fileClose` |
 | `fs.write` | `writeFileSync` and `appendFileSync` (a string's or a `Builder`'s text), `renameSync`, `unlinkSync`, `mkdirSync`, `createFileSync`, `mkdirSyncMode`, `fileCreate` (and its `FileWriter`'s `write`, `writeBytes` and close, which reaches no `ffi`) |
 | `process.spawn` | `spawnSync`, `spawnSyncTo`, `spawnPiped`, `spawn`, `kill`, `waitPid` |
 | `net` | every `nish:net` export: `netAddress`, `netLocalPort`, `tcpListen`, `tcpListenFlags`, `tcpAccept`, `netRead`, `netWrite`, `netShutdown`, `netClose`, `tcpConnect`, `connectResult`, `udpBind`, `udpSendTo`, `udpRecvFrom`, `pollCreate`, `pollAdd`, `pollModify`, `pollRemove`, `pollWait`, `unixListen`, `unixListenMode`, `unixConnect`, `unixAccept`, `unixSocketPair` |
 | `env` | `getenv`, `geteuid` |
-| `clock` | `Date.now`, `monotonicNanos`, `statMtimeSync` |
+| `clock` | `Date.now`, `monotonicNanos`, `statMtimeSync`, `fileMtime` |
 | `entropy` | `crypto.getRandomValues`, `Math.random` |
 | `signal` | `signalFd`, `readSignal` |
 | `exit` | `process.exit` (and `exit` from `nish:process`) |
@@ -82,7 +82,8 @@ Four rows deserve their reason:
   runtime.c's `nish_random` seeds it from `time(0)` and `getpid()` on first
   use, so two runs answer differently.
 - **`statMtimeSync` is `clock`**, not `fs.read`. It reads the file system, but
-  what it answers is a time, and a builtin carries one label.
+  what it answers is a time, and a builtin carries one label. `fileMtime` is
+  the same, and needs a descriptor that an `fs.read` call opened.
 - **`spawnSyncTo` is `process.spawn`**, not also `fs.write`, for the same
   reason: the child it starts can write anything anyway, so `process.spawn`
   already says more than `fs.write` would.
