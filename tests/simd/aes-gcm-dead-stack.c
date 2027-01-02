@@ -3,11 +3,15 @@
  *
  * H, its powers and the three scalings the kernels and the module use (the power itself, divided
  * by x and times x) are computed here, from the key, with a bitwise GHASH multiply. Each message is
- * then sealed, opened and opened with a wrong tag over a painted stack, and the painted area is
- * searched for either half of any of them, in either byte order, at any offset
+ * then sealed, sealed in place, opened and opened with a wrong tag over a painted stack, under a
+ * 12-byte IV and under two of other lengths, whose J0 is a GHASH too. The painted area is searched for either half of any of them, in either byte order, at any offset
  * (docs/security/crypto-aead.md, AEAD-9). Every count in the line this prints has to be 0, except
  * `planted`: that run leaves one half of H below the caller on purpose, and a search that misses it
  * reports nothing about the others.
+ *
+ * It reads the path the kernels take. Without them it says so and stops, unless it is given an
+ * argument: then `NISH_AES=soft` counts what the portable GHASH leaves, which is not 0
+ * (AEAD-10). That still needs a CPU with the instructions, since the patterns are made with them.
  *
  * tests/suite/simd.js links this with the module's own LLVM IR, runtime/runtime.c,
  * runtime/runtime-aes.c and runtime/runtime-chacha20.c (which holds `nish_dit_enter`), with
@@ -24,6 +28,8 @@
 extern void *nish_ts_key(nish_array *key) __asm__("nish.aesKey");
 extern nish_array *nish_ts_seal(void *key, nish_array *iv, nish_array *aad, nish_array *text) __asm__(
     "nish.aesGcmSeal");
+extern _Bool nish_ts_seal_in_place(void *key, nish_array *iv, nish_array *aad, nish_array *text) __asm__(
+    "nish.aesGcmSealInPlace");
 extern nish_array *nish_ts_open(void *key, nish_array *iv, nish_array *aad, nish_array *sealed) __asm__(
     "nish.aesGcmOpen");
 
@@ -37,16 +43,23 @@ enum { DEPTH = 32768, TEXT = 4096, POWERS = 8, PATTERNS = POWERS * 3 * 2 * 2 };
 
 /* No text, a part of a block, one block, and both sides of 4 and 8 blocks. */
 static const int32_t LENGTHS[] = {0, 5, 16, 64, 112, 127, 128, 129, 256, 1400, 2100, 4096};
-enum { LENGTH_COUNT = sizeof LENGTHS / sizeof LENGTHS[0] };
+/* J0 is the IV itself at 12 bytes; at any other length it is a GHASH, here of a part of a block
+   and of more than three. */
+static const int32_t IV_LENGTHS[] = {12, 8, 60};
+enum {
+  LENGTH_COUNT = sizeof LENGTHS / sizeof LENGTHS[0],
+  IV_COUNT = sizeof IV_LENGTHS / sizeof IV_LENGTHS[0]
+};
 
-static uint8_t key[32], counter[12], aad[20], text[TEXT], zero[16], block[16], dead[DEPTH];
+static uint8_t key[32], counter[60], aad[20], text[TEXT], held[TEXT + 16], zero[16], block[16], dead[DEPTH];
 static uint64_t round_keys[120], patterns[PATTERNS];
 static int pattern_count;
-static nish_array KEY, ROUND_KEYS, IV, AAD, TEXT_IN, ZERO, BLOCK;
+static nish_array KEY, ROUND_KEYS, IV, AAD, TEXT_IN, HELD, ZERO, BLOCK;
 /* Volatile, so that no run is folded into another and none of these is held in a register. */
 static void *volatile schedule;
 static nish_array *volatile sealed;
 static nish_array *volatile opened;
+static volatile _Bool replaced;
 
 OUTER static void paint(void) {
   volatile uint8_t area[DEPTH];
@@ -59,6 +72,7 @@ OUTER static void grab(void) {
 }
 
 OUTER static void run_seal(void) { sealed = nish_ts_seal(schedule, &IV, &AAD, &TEXT_IN); }
+OUTER static void run_seal_in_place(void) { replaced = nish_ts_seal_in_place(schedule, &IV, &AAD, &HELD); }
 OUTER static void run_open(void) { opened = nish_ts_open(schedule, &IV, &AAD, sealed); }
 OUTER static void run_plant(void) {
   volatile uint8_t area[256];
@@ -147,33 +161,44 @@ OUTER static int found(void) {
   return count;
 }
 
-int main(void) {
+int main(int argc, char **argv) {
   static const int32_t ROUNDS[] = {10, 14};
-  int seal = 0, open = 0, refused = 0, planted = 0;
+  int seal = 0, in_place = 0, open = 0, refused = 0, planted = 0;
   for (int i = 0; i < TEXT; i++) text[i] = (uint8_t)(i * 7);
-  IV = view(counter, 12);
   ZERO = view(zero, 16);
   BLOCK = view(block, 16);
-  if (!nish_aes_hw()) {
+  (void)argv;
+  if (!nish_aes_hw() && argc < 2) {
     puts("aes-gcm-dead-stack: no AES instructions");
     return 0;
   }
   for (int r = 0; r < 2; r++) {
     prepare(ROUNDS[r]);
-    for (int i = 0; i < LENGTH_COUNT; i++) {
+    for (int run = 0; run < LENGTH_COUNT * IV_COUNT; run++) {
+      const int i = run % LENGTH_COUNT;
+      const size_t length = (size_t)LENGTHS[i];
+      IV = view(counter, IV_LENGTHS[run / LENGTH_COUNT]);
       TEXT_IN = view(text, LENGTHS[i]);
       AAD = view(aad, i % 2 == 0 ? 5 : 20);
       paint();
       run_seal();
       grab();
       seal += found();
-      if (sealed == NULL || sealed->len != (uint64_t)LENGTHS[i] + 16) return 1;
+      if (sealed == NULL || sealed->len != length + 16) return 1;
+
+      memcpy(held, text, length);
+      HELD = view(held, LENGTHS[i] + 16);
+      paint();
+      run_seal_in_place();
+      grab();
+      in_place += found();
+      if (!replaced || memcmp(held, sealed->data, length + 16) != 0) return 4;
 
       paint();
       run_open();
       grab();
       open += found();
-      if (opened == NULL || opened->len != (uint64_t)LENGTHS[i] || memcmp(opened->data, text, (size_t)LENGTHS[i]) != 0) return 2;
+      if (opened == NULL || opened->len != length || memcmp(opened->data, text, length) != 0) return 2;
 
       ((uint8_t *)sealed->data)[sealed->len - 1] ^= 1;
       paint();
@@ -187,6 +212,6 @@ int main(void) {
     grab();
     planted += found();
   }
-  printf("aes-gcm-dead-stack: seal %d open %d refused %d planted %d\n", seal, open, refused, planted);
+  printf("aes-gcm-dead-stack: seal %d in-place %d open %d refused %d planted %d\n", seal, in_place, open, refused, planted);
   return 0;
 }

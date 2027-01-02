@@ -303,12 +303,21 @@ export const simdSections = () => {
         const cpuHas = (...names) => names.every((name) => features.has(name))
         const v3 = process.arch === "x64" && cpuHas("avx2", "bmi1", "bmi2", "fma", "f16c", "movbe", "abm")
         const v4 = v3 && cpuHas("avx512f", "avx512bw", "avx512cd", "avx512dq", "avx512vl")
-        const marches = [
-          "",
-          ...(v3 ? ["x86-64-v3", "haswell"] : []),
-          ...(v3 && cpuHas("vaes", "vpclmulqdq", "sha_ni") ? ["znver3"] : []),
-          ...(v4 ? ["x86-64-v4"] : []),
-        ]
+        const variants =
+          process.arch === "x64"
+            ? [
+                { march: "x86-64-v3", runs: v3 },
+                { march: "haswell", runs: v3 },
+                { march: "znver3", runs: v3 && cpuHas("vaes", "vpclmulqdq", "sha_ni") },
+                { march: "x86-64-v4", runs: v4 },
+              ]
+            : []
+        const marches = ["", ...variants.filter((v) => v.runs).map((v) => v.march)]
+        for (const { march } of variants.filter((v) => !v.runs)) {
+          skip(
+            `simd: aes-gcm: this CPU cannot run a ${march} build, so what one leaves on the stack is not read (/proc/cpuinfo)`
+          )
+        }
         const deadStack = (kernels, level, march, name) => {
           const exe = path.join(simdDir, `aes-dead-stack-${name}`)
           const flags = [level, "-flto", "-fuse-ld=lld", "-I", runtimeDir, kernels]
@@ -344,7 +353,8 @@ export const simdSections = () => {
         // The kernels can be clean and the key still be left behind: a caller that keeps H in
         // a register across a call has the callee push it, and nothing wipes that push.
         // tests/simd/aes-gcm-dead-stack.c paints the stack below its own frame, runs
-        // std/crypto/aes.ts's seal, a good open and a refused open, and looks there for
+        // std/crypto/aes.ts's seal, its seal in place, a good open and a refused open, each
+        // under IVs of 12, 8 and 60 bytes, and looks there for
         // H to H^8, plain and multiplied or divided by x, in either byte order. `planted 2`
         // is its control: the two words of H it put there itself, found by the same scan.
         const gcm = compileLinkModules("crypto_aes_short", path.join(simdDir, "aes-gcm-modules"), [])
@@ -378,8 +388,8 @@ export const simdSections = () => {
             )
             const said = cc.status === 0 ? String(native(exe).stdout ?? "").trim() : String(cc.stderr)
             check(
-              `simd: aesGcmSeal and aesGcmOpen leave no power of H on the stack (linked ${level} -flto, ${on})`,
-              said === "aes-gcm-dead-stack: seal 0 open 0 refused 0 planted 2",
+              `simd: aesGcmSeal, aesGcmSealInPlace and aesGcmOpen leave no power of H on the stack (linked ${level} -flto, ${on})`,
+              said === "aes-gcm-dead-stack: seal 0 in-place 0 open 0 refused 0 planted 2",
               said
             )
           }

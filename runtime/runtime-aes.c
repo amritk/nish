@@ -410,7 +410,8 @@ NISH_AES_TARGET void nish_aes_block(const nish_array *rk, int32_t rounds, const 
 /* The alignment is for the loop over the rounds, not for the entry. An `-Oz`
    link otherwise puts the function wherever the bytes before it end, and of
    the eight places in a 64-byte line that leaves the loop, one (62 bytes in)
-   made a 16 KB seal 15% slower than the other seven. Fixing the entry fixes the
+   made a 16 KB seal 15% slower than the other seven. That was measured on
+   x86-64 only; the arm64 build takes the attribute too, unmeasured. Fixing the entry fixes the
    loop only while the code before it keeps its size, so a change above the
    loop checks where the loop lands. */
 __attribute__((aligned(64))) NISH_AES_TARGET void nish_aes_ctr(const nish_array *rk, int32_t rounds,
