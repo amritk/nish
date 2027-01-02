@@ -24432,11 +24432,12 @@ function Http1TlsServer.finish(this: Http1TlsServer, slot: i32): boolean -> @nis
   local +10:11 sent: boolean (const)
   callee +10:28 Http1Connection.wantsWrite -> @nish.Http1Connection.wantsWrite
   callee +10:50 TlsTcpServer.interest -> @nish.TlsTcpServer.interest
-  callee +11:17 http1ServerPast -> @nish.http1ServerPast
-  callee +15:11 TlsTcpServer.shutdown -> @nish.TlsTcpServer.shutdown
-  callee +15:58 TlsTcpServer.drained -> @nish.TlsTcpServer.drained
-  callee +19:5 Http1Connection.finish -> @nish.Http1Connection.finish
-  callee +20:12 Http1Connection.isFinishing -> @nish.Http1Connection.isFinishing
+  local +11:11 quiet: boolean (const)
+  callee +11:28 http1ServerPast -> @nish.http1ServerPast
+  callee +16:11 TlsTcpServer.shutdown -> @nish.TlsTcpServer.shutdown
+  callee +16:58 TlsTcpServer.drained -> @nish.TlsTcpServer.drained
+  callee +20:5 Http1Connection.finish -> @nish.Http1Connection.finish
+  callee +21:12 Http1Connection.isFinishing -> @nish.Http1Connection.isFinishing
 function Http1TlsServer.send(this: Http1TlsServer, slot: i32, conn: Http1Connection): void -> @nish.Http1TlsServer.send [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
@@ -52294,8 +52295,8 @@ function HttpServer.h1Serve(this: HttpServer, slot: i32, events: i32, key: Secre
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.Http1TlsServer.readable
   escaping: slot
-  calls: nish.Http1Server.readable nish.Http1Server.writable nish.Http1TlsServer.holds nish.Http1TlsServer.readable nish.Http1TlsServer.signP256 nish.Http1TlsServer.writable nish.HttpServer.drive nish.HttpServer.h1Ended nish.HttpServer.h1Holds nish.HttpServer.h1Slot nish.HttpServer.h1Sniff nish.HttpServer.socketOf
-  pointer this: size=672 writesThrough=true captured=false passedTo=nish.HttpServer.h1Slot#0 nish.HttpServer.h1Holds#0 nish.HttpServer.h1Sniff#0 nish.HttpServer.h1Ended#0 nish.HttpServer.drive#0 nish.HttpServer.socketOf#0
+  calls: nish.Http1Server.readable nish.Http1Server.writable nish.Http1TlsServer.holds nish.Http1TlsServer.readable nish.Http1TlsServer.signP256 nish.Http1TlsServer.writable nish.HttpServer.drive nish.HttpServer.h1Holds nish.HttpServer.h1Slot nish.HttpServer.h1Sniff nish.HttpServer.socketOf
+  pointer this: size=672 writesThrough=true captured=false passedTo=nish.HttpServer.h1Slot#0 nish.HttpServer.h1Holds#0 nish.HttpServer.h1Sniff#0 nish.HttpServer.drive#0 nish.HttpServer.socketOf#0
   pointer key: size=8 writesThrough=false captured=false passedTo=nish.Http1TlsServer.signP256#2
   stackSites=0 stackLocals=0
   local +0:11 s: HttpServerH1Slot | null (const)
@@ -52313,9 +52314,8 @@ function HttpServer.h1Serve(this: HttpServer, slot: i32, events: i32, key: Secre
   callee +18:38 HttpServer.h1Sniff -> @nish.HttpServer.h1Sniff
   callee +23:11 Http1Server.readable -> @nish.Http1Server.readable
   callee +25:11 Http1Server.writable -> @nish.Http1Server.writable
-  callee +28:11 HttpServer.h1Ended -> @nish.HttpServer.h1Ended
-  callee +35:5 HttpServer.drive -> @nish.HttpServer.drive
-  callee +35:19 HttpServer.socketOf -> @nish.HttpServer.socketOf
+  callee +32:5 HttpServer.drive -> @nish.HttpServer.drive
+  callee +32:19 HttpServer.socketOf -> @nish.HttpServer.socketOf
 function HttpServer.h1Sniff(this: HttpServer, s: HttpServerH1Slot, h1: Http1Server): boolean -> @nish.HttpServer.h1Sniff [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:22

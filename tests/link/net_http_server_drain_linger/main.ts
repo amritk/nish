@@ -7,7 +7,9 @@
 //   1. the client's next request comes before the drain, after it, while the
 //      answer is still to be given, and in pieces throughout. Every byte of
 //      the answer arrives, then the end of the stream; the late request is
-//      neither handed over nor answered.
+//      neither handed over nor answered. The same holds for a client that was
+//      quiet for longer than `lingerTimeout` first, when it sent a request, or
+//      half of one, before the drain.
 //   2. the wait for the client is bounded: one that trickles for ever goes at
 //      `lingerTimeout`, one that floods goes at `lingerBytes`, and one quiet
 //      for `lingerTimeout` before the drain goes at once. A program whose own
@@ -16,10 +18,15 @@
 //   4. a WebSocket and an HTTP/2 connection in the same drain go on as
 //      before: the WebSocket echoes, and the HTTP/2 stream is answered after
 //      its GOAWAY.
+//   5. a connection that owes nothing is not waited for: one the sniffer
+//      still holds, and one whose client left while the program held every
+//      request it may.
+//   6. `Http1Connection` and `Http1Server` on their own: what starts a stop,
+//      what ends it, and a slot at rest that lingers.
 import { netLocalPort, netRead, tcpListen } from "nish:net"
 import { monotonicNanos } from "nish:process"
 import { HttpServer, HttpServerLimits, HttpServerRequest } from "nish/net/http-server"
-import { Http1Config } from "nish/net/http1-server"
+import { Http1Config, Http1Connection, Http1Server } from "nish/net/http1-server"
 import { Http2Config } from "nish/net/http2"
 import { H2_FLAG_END_HEADERS, H2_FLAG_END_STREAM } from "nish/net/http2-frame"
 import { Router, RouterLimits } from "nish/net/router"
@@ -60,14 +67,17 @@ class Rig {
   text: u8[]
   body: u8[]
 
-  constructor(linger: i32) {
+  /** `requests` is how many the program may hold; `sniff` has the HTTP/1.1 listener take h2c as well. */
+  constructor(linger: i32, requests: i32 = 1024, sniff: boolean = false) {
     const router = new Router(new RouterLimits())
     router.add("GET", "/")
-    this.h = new HttpServer(new HttpServerLimits(), router)
+    const limits = new HttpServerLimits()
+    limits.requests = requests
+    this.h = new HttpServer(limits, router)
     const config = new Http1Config()
     config.lingerTimeout = linger
     const plain: i32 = tcpListen("127.0.0.1", 0, 16)
-    this.h.listenHttp1(plain, config, 8)
+    this.h.listenHttp1(plain, config, 8, sniff ? new Http2Config() : null)
     this.port = netLocalPort(plain)
     const clear: i32 = tcpListen("127.0.0.1", 0, 16)
     this.h.listenH2c(clear, new Http2Config(), 8)
@@ -228,6 +238,33 @@ const late = (t: Suite): void => {
   }
   d.finish(pieces, "x")
   whole(t, pieces, d, "sent in pieces throughout")
+}
+
+/**
+ * 1b: the client has been quiet for longer than `lingerTimeout` behind an
+ * answer it has not read, and has just sent `said`, which the server has not
+ * read (or, `seen`, has read) when the drain comes; then it says `more`.
+ */
+const quietLate = (t: Suite, said: string, seen: boolean, more: string, what: string): void => {
+  const rig = new Rig(SHORT)
+  const c = new Client(rig.port)
+  t.ok("a request", c.say(GET) && rig.hold(1))
+  rig.answer(BODY)
+  if (seen) {
+    rig.turns(20)
+    c.say(said)
+  }
+  const until: i64 = millis() + toI64(3 * SHORT)
+  while (millis() < until) {
+    rig.step(20)
+  }
+  if (!seen) {
+    c.say(said)
+  }
+  rig.h.drain()
+  c.say(more)
+  c.finish(rig, "")
+  whole(t, rig, c, what)
 }
 
 /** How long, in milliseconds, `c` holds its connection of `rig` open while it says `text` at most every `gap`; `GIVE_UP` when it never ends. */
@@ -393,12 +430,117 @@ const others = (t: Suite): void => {
   t.eqI32("and every connection ends", rig.h.connections(), 0)
 }
 
+/** Turns the loop until no connection is open or `STOPPED` passes; how many are. */
+const left = (rig: Rig): i32 => {
+  const from: i64 = millis()
+  while (rig.h.connections() > 0 && millis() - from < STOPPED) {
+    rig.step(5)
+  }
+  return rig.h.connections()
+}
+
+/** 5: connections a stop has nothing to wait for. */
+const owesNothing = (t: Suite): void => {
+  for (const said of ["", "PRI * HT"]) {
+    const rig = new Rig(LONG, 1024, true)
+    const c = new Client(rig.port)
+    c.say(said)
+    rig.turns(5)
+    t.eqI32(`a client that has sent "${said}" to a listener for both versions`, rig.h.connections(), 1)
+    rig.h.drain()
+    t.eqI32("is not waited for", left(rig), 0)
+    c.conn.close()
+  }
+
+  for (const hangs of [true, false]) {
+    owesStarved(t, hangs)
+  }
+}
+
+/** 5: a stop while one client's request waits for the room another's holds; its client hangs up, or sends without end. */
+const owesStarved = (t: Suite, hangs: boolean): void => {
+  const rig = new Rig(LONG, 1)
+  const a = new Client(rig.port)
+  t.ok("the one request the program may hold", a.say(GET) && rig.hold(1))
+  const b = new Client(rig.port)
+  b.say(GET)
+  rig.turns(10)
+  t.ok("another client's waits its turn", rig.h.connections() === 2 && rig.held.length === 1)
+  rig.h.drain()
+  if (hangs) {
+    b.conn.close()
+  }
+  let more: string = GET
+  while (more.length < 1000) {
+    more = more + GET
+  }
+  const from: i64 = millis()
+  while (rig.h.connections() > 1 && millis() - from < STOPPED) {
+    if (!hangs) {
+      b.say(more)
+    }
+    rig.step(5)
+  }
+  t.eqI32(`its connection goes ${hangs ? "when it hangs up" : "at lingerBytes"}, not at lingerTimeout`, rig.h.connections(), 1)
+  if (!hangs) {
+    b.conn.close()
+  }
+  rig.answer(5)
+  a.finish(rig, "")
+  t.ok("and the first client has its answer", a.answers === 1 && a.end === 0)
+  a.conn.close()
+}
+
+/** 6: the two classes below `HttpServer`, driven by hand. */
+const direct = (t: Suite): void => {
+  const config = new Http1Config()
+  config.lingerTimeout = LONG
+  const listener: i32 = tcpListen("127.0.0.1", 0, 16)
+  const server = new Http1Server(config, listener, 4)
+  const c = new Client(netLocalPort(listener))
+  let slot: i32 = -1
+  for (let k: i32 = 0; k < 1000 && slot < 0; k++) {
+    slot = server.accept()
+  }
+  t.ok("a connection that has sent nothing is at rest", slot >= 0 && server.resting(slot))
+  t.ok("a stop is taken", server.finish(slot))
+  server.flush(slot)
+  t.ok("and leaves it at rest", server.resting(slot))
+  t.eqI32("a slot that lingers is not released", server.release(slot), -1)
+  for (let k: i32 = 0; k < 10; k++) {
+    c.say("0123456789")
+  }
+  let conn: Http1Connection = server.connection(slot)
+  for (let k: i32 = 0; k < 1000 && conn.drained() < 100; k++) {
+    server.readable(slot)
+    conn = server.connection(slot)
+  }
+  t.ok("what its client then sends finds it lingering", conn.lingering())
+  t.eqI32("and is counted", conn.drained(), 100)
+
+  conn.finish()
+  t.ok("finish begins a stop", conn.isFinishing())
+  conn.abort()
+  t.ok("which abort ends", !conn.isFinishing())
+  conn.restart()
+  conn.finish()
+  t.ok("a connection used again can be stopped again", conn.isFinishing())
+  conn.restart()
+  t.ok("and a restart ends that", !conn.isFinishing())
+  server.close(slot)
+  c.conn.close()
+}
+
 export const main = (): i32 => {
   const t = new Suite("http-server drain: the lingering close")
   late(t)
+  quietLate(t, GET, false, GET, "quiet past lingerTimeout, then one request before the drain and one after")
+  quietLate(t, "GET / HTTP/1.1\r\nHo", true, "st: localhost\r\n\r\n", "quiet past lingerTimeout inside a head, and its rest after the drain")
   bounded(t)
   hardStop(t)
   cut(t)
   others(t)
+  owesNothing(t)
+  direct(t)
   return t.done()
 }

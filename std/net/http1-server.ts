@@ -4362,7 +4362,9 @@ export class Http1TlsServer {
    * `close_notify` are sent, and then the slot lingers. A slot whose
    * handshake is not finished, or chose another protocol, is the program's
    * to close, and so is one that is quiet with nothing of the client's waiting
-   * to be read, which is sent `close_notify` here.
+   * to be read and no part of a head read, which is sent `close_notify` here.
+   * A client that has sent half a head will send the other half, and a closed
+   * socket would answer that with a reset.
    *
    * @param slot the slot `accept` answered, with no request open on it
    * @returns true when the slot is being finished, for `flush` to carry on with; false when the program should close it as it is
@@ -4380,7 +4382,8 @@ export class Http1TlsServer {
       return false
     }
     const sent: boolean = !conn.wantsWrite() && (this.tls.interest(slot) & TLS_RECORD_WANT_WRITE) === 0
-    if (sent && http1ServerPast(monotonicNanos(), conn.lastActive, this.config.lingerTimeout)) {
+    const quiet: boolean = http1ServerPast(monotonicNanos(), conn.lastActive, this.config.lingerTimeout)
+    if (sent && quiet && !conn.headTimed) {
       // `shutdown` has read what the client sent meanwhile: nothing, or a
       // linger already over, closes now. Anything else says that the client is
       // still there, and a close here would answer its next byte with a reset.

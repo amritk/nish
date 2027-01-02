@@ -709,13 +709,17 @@ The wait ends at `lingerBytes` (64 KiB by default) or
 `lingerTimeout` (2 s by default) of the listener's `Http1Config`, which the
 server checks once a second, so it lasts at most `lingerTimeout` plus one
 second. A connection that is between requests and has been quiet for longer
-than `lingerTimeout` closes without the wait, and `lingerBytes: 0` turns the
-wait off. A client that stays connected past the wait, or sends more than
+than `lingerTimeout`, with nothing of its own waiting to be read, closes without
+the wait, and `lingerBytes: 0` turns the wait off. A client closed that way that
+has not read its answer, and sends another request before it does, can lose the
+end of it. A client that stays connected past the wait, or sends more than
 `lingerBytes`, can lose what it has not read.
 
-HTTP/2 over TLS waits for its client in the same way. HTTP/2 over cleartext
-(`listenH2c`) does not: a client that is still sending frames as it reads,
-which most are, can be reset and lose the end of its last answer.
+HTTP/2 over TLS waits for its client to close too, but `lingerTimeout` does
+not limit that wait: the `idleTimeout` of `HttpServerLimits` does, 60 seconds
+by default. HTTP/2 over cleartext (`listenH2c`) does not wait: a client that is
+still sending frames as it reads, which most are, can be reset and lose the end
+of its last answer.
 
 A request the client sends after the drain began is not answered and not
 handed over: after the last answer the client reads the end of the stream
@@ -730,6 +734,8 @@ Without a deadline, some connections outlast `lingerTimeout`:
 - A client that does not read its answer is waited for until `idleTimeout`.
 - So is a TLS connection that was already closing, after a
   `Connection: close` answer, when the drain began.
+- So is an HTTP/2 connection over TLS whose client stays connected, even one
+  with nothing left to read.
 - A request you hold is waited for until you answer it.
 
 A WebSocket stays open through a drain until you close it, so close each one

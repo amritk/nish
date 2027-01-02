@@ -55,6 +55,39 @@ PASS  every body byte still arrives
 PASS  then close_notify
 PASS  and no late request is taken
 PASS  the slot closes once the client hangs up
+PASS  lingerTimeout 300: a 300,000-byte answer left unread, half a request, a longer quiet, then the rest of it after the drain
+PASS  every body byte still arrives
+PASS  then close_notify
+PASS  and the half request is not taken
+PASS  the slot closes once the client hangs up
+PASS  lingerTimeout 300: a 300,000-byte answer left unread, half a request, a longer quiet, then nothing more
+PASS  every body byte still arrives
+PASS  then close_notify
+PASS  and the half request is not taken
+PASS  the server closes at lingerTimeout and the sweep after it
+PASS  the slot closes once the client hangs up
+PASS  lingerBytes 0: a request asking Connection: close
+PASS  what the client sends after the answer does not end it
+PASS  200 hello
+PASS  then close_notify
+PASS  the slot closes once the client hangs up
+PASS  idleTimeout 1000: a 300,000-byte answer left unread
+PASS  a client that sends and does not read is closed at idleTimeout
+PASS  lingerTimeout 60000, chunkSize 16384: a request answered
+PASS  200 hello
+PASS  three records unread at the drain are read, and the client waited for
+PASS  none of them is taken
+PASS  the slot closes once the client hangs up
+PASS  lingerTimeout 60000, chunkSize 16: a request answered
+PASS  200 hello
+PASS  three records unread at the drain are read, and the client waited for
+PASS  none of them is taken
+PASS  the slot closes once the client hangs up
+PASS  chunkSize 16: an 8 MiB answer left unread, and 32,000 bytes after the drain
+PASS  every body byte still arrives
+PASS  the client is waited for
+PASS  nothing of it is taken
+PASS  the slot closes once the client hangs up
 PASS  lingerTimeout 300: a request answered
 PASS  200 hello
 PASS  a client that trickles after the drain is given lingerTimeout
@@ -78,4 +111,4 @@ PASS  then shut down with close_notify
 PASS  a cleartext GET, on the records after the TLS ones: 200 hello
 PASS  3 taken, the 2 over TLS secure
 PASS  drain closes the idle TLS connection left
-net_http_server_h1_tls: 80 passed, 0 failed, 0 skipped
+net_http_server_h1_tls: 113 passed, 0 failed, 0 skipped

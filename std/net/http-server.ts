@@ -2223,7 +2223,10 @@ export class HttpServer {
    * one-second sweep after it to reach 0. It can take `idleTimeout` when a
    * client does not read its answer, or when a TLS connection was already
    * closing after a `Connection: close` answer. A program that must stop
-   * sooner leaves its loop at a deadline of its own. An HTTP/2 connection
+   * sooner leaves its loop at a deadline of its own.
+   *
+   * An HTTP/2 connection over TLS is waited for until its client closes, or
+   * for `HttpServerLimits.idleTimeout`: no `lingerTimeout` applies to it. One
    * over cleartext has no such wait: a client still sending can be reset.
    */
   drain(): void {
@@ -2460,9 +2463,6 @@ export class HttpServer {
           h1.writable(s.carrier)
         }
       }
-      if (this.h1Ended(s)) {
-        return
-      }
     }
     // A WebSocket message is most often answered and let go within the turn,
     // so its slot waits for the turn's flush: settled now, it would stop
@@ -2638,10 +2638,9 @@ export class HttpServer {
   }
 
   /**
-   * Ends `s` on a draining server when it rests, or carries its lingering
-   * close on, without lending it a connection: one per idle client, all at
-   * once, would be memory the stop has no use for. False, with nothing done,
-   * for a slot that does not rest.
+   * Ends `s` on a draining server when it rests, without lending it a
+   * connection: one per idle client, all at once, would be memory the stop has
+   * no use for. False, with nothing done, for a slot that does not rest.
    */
   private h1Ended(s: HttpServerH1Slot): boolean {
     if (!this.draining || !this.h1Resting(s)) {

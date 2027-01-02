@@ -2597,11 +2597,12 @@ function Http1TlsServer.finish(this: Http1TlsServer, slot: i32): boolean -> @nis
   local +10:11 sent: boolean (const)
   callee +10:28 Http1Connection.wantsWrite -> @nish.Http1Connection.wantsWrite
   callee +10:50 TlsTcpServer.interest -> @nish.TlsTcpServer.interest
-  callee +11:17 http1ServerPast -> @nish.http1ServerPast
-  callee +15:11 TlsTcpServer.shutdown -> @nish.TlsTcpServer.shutdown
-  callee +15:58 TlsTcpServer.drained -> @nish.TlsTcpServer.drained
-  callee +19:5 Http1Connection.finish -> @nish.Http1Connection.finish
-  callee +20:12 Http1Connection.isFinishing -> @nish.Http1Connection.isFinishing
+  local +11:11 quiet: boolean (const)
+  callee +11:28 http1ServerPast -> @nish.http1ServerPast
+  callee +16:11 TlsTcpServer.shutdown -> @nish.TlsTcpServer.shutdown
+  callee +16:58 TlsTcpServer.drained -> @nish.TlsTcpServer.drained
+  callee +20:5 Http1Connection.finish -> @nish.Http1Connection.finish
+  callee +21:12 Http1Connection.isFinishing -> @nish.Http1Connection.isFinishing
 function Http1TlsServer.send(this: Http1TlsServer, slot: i32, conn: Http1Connection): void -> @nish.Http1TlsServer.send [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7

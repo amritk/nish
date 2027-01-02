@@ -1366,8 +1366,6 @@ class ServeConns {
     if (this.acceptRestUntil === 0) {
       pollRemove(this.loop, this.listener)
     }
-    // One reading stamps every linger begun here; no handler runs in the loop.
-    this.server.tick(monotonicNanos())
     const open: boolean[] = this.open
     const ex: ServeExchange[] = this.ex
     for (let s: i32 = 0; s < toI32(open.length) && s < toI32(ex.length); s++) {
@@ -1381,7 +1379,6 @@ class ServeConns {
         }
       }
     }
-    this.server.tick(0)
   }
 
   /** Accepts every waiting connection; out of descriptors or memory, rests the listener rather than spin. */
@@ -1474,11 +1471,6 @@ class ServeConns {
   driveOn(s: i32, e: ServeExchange): void {
     // A slot's connection is lent to it while it is busy and given back when
     // it rests, so the exchange takes the one it holds now.
-    if (this.draining && this.server.resting(s)) {
-      // It lingers, and needs no connection lent to throw its input away.
-      this.settle(s, e.conn)
-      return
-    }
     const conn: Http1Connection = this.server.connection(s)
     e.conn = conn
     let event: i32 = this.server.next(s)
@@ -1558,8 +1550,7 @@ class ServeConns {
 
   /** Sends slot `s`'s output and rearms it; a parked exchange is queued once there is room. */
   settle(s: i32, conn: Http1Connection): void {
-    // While draining, a resting slot may come with a connection that is another's by now.
-    if (conn.wantsWrite() && !(this.draining && this.server.resting(s))) {
+    if (conn.wantsWrite()) {
       this.sent = serveLater(this.sent, toI64(1))
     }
     const ex: ServeExchange[] = this.ex

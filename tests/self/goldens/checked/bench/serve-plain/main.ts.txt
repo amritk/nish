@@ -716,17 +716,15 @@ function ServeConns.pinDate(this: ServeConns): void -> @nish.ServeConns.pinDate 
 function ServeConns.drain(this: ServeConns): void -> @nish.ServeConns.drain [method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
-  calls: nish.Http1Server.holds nish.Http1Server.tick nish.ServeConns.settle nish_monotonic_nanos nish_poll_remove
+  calls: nish.Http1Server.holds nish.ServeConns.settle nish_poll_remove
   pointer this: size=264 writesThrough=true captured=false passedTo=nish.ServeConns.settle#0
   stackSites=0 stackLocals=0
-  callee +5:5 Http1Server.tick -> @nish.Http1Server.tick
-  local +6:11 open: boolean[] (const)
-  local +7:11 ex: ServeExchange[] (const)
-  local +8:14 s: i32 (let)
-  local +9:13 e: ServeExchange (const)
-  callee +10:22 Http1Server.holds -> @nish.Http1Server.holds
-  callee +13:11 ServeConns.settle -> @nish.ServeConns.settle
-  callee +19:5 Http1Server.tick -> @nish.Http1Server.tick
+  local +4:11 open: boolean[] (const)
+  local +5:11 ex: ServeExchange[] (const)
+  local +6:14 s: i32 (let)
+  local +7:13 e: ServeExchange (const)
+  callee +8:22 Http1Server.holds -> @nish.Http1Server.holds
+  callee +11:11 ServeConns.settle -> @nish.ServeConns.settle
 function ServeConns.acceptAll(this: ServeConns): void -> @nish.ServeConns.acceptAll [method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:11
@@ -782,12 +780,10 @@ function ServeConns.driveOn(this: ServeConns, s: i32, e: ServeExchange): void ->
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   escaping: s
-  calls: nish.Http1Connection.wantsWrite nish.Http1Server.connection nish.Http1Server.next nish.Http1Server.resting nish.ServeConns.begin nish.ServeConns.closeSlot nish.ServeConns.enqueue nish.ServeConns.finish nish.ServeConns.flushFull nish.ServeConns.pinDate nish.ServeConns.release nish.ServeConns.roomy nish.ServeConns.settle nish.copyBytes nish.growBytes nish.growDoubled
-  pointer this: size=264 writesThrough=true captured=false passedTo=nish.ServeConns.settle#0 nish.ServeConns.begin#0 nish.ServeConns.closeSlot#0 nish.ServeConns.roomy#0 nish.ServeConns.enqueue#0 nish.ServeConns.finish#0 nish.ServeConns.release#0 nish.ServeConns.roomy#0 nish.ServeConns.flushFull#0 nish.ServeConns.flushFull#0 nish.ServeConns.settle#0 nish.ServeConns.pinDate#0
+  calls: nish.Http1Connection.wantsWrite nish.Http1Server.connection nish.Http1Server.next nish.ServeConns.begin nish.ServeConns.closeSlot nish.ServeConns.enqueue nish.ServeConns.finish nish.ServeConns.flushFull nish.ServeConns.pinDate nish.ServeConns.release nish.ServeConns.roomy nish.ServeConns.settle nish.copyBytes nish.growBytes nish.growDoubled
+  pointer this: size=264 writesThrough=true captured=false passedTo=nish.ServeConns.begin#0 nish.ServeConns.closeSlot#0 nish.ServeConns.roomy#0 nish.ServeConns.enqueue#0 nish.ServeConns.finish#0 nish.ServeConns.release#0 nish.ServeConns.roomy#0 nish.ServeConns.flushFull#0 nish.ServeConns.flushFull#0 nish.ServeConns.settle#0 nish.ServeConns.pinDate#0
   pointer e: size=48 writesThrough=true captured=false passedTo=nish.ServeConns.finish#1 nish.ServeConns.flushFull#1 nish.ServeConns.flushFull#1
   stackSites=0 stackLocals=0
-  callee -6:26 Http1Server.resting -> @nish.Http1Server.resting
-  callee -4:7 ServeConns.settle -> @nish.ServeConns.settle
   local -1:11 conn: Http1Connection (const)
   callee -1:35 Http1Server.connection -> @nish.Http1Server.connection
   local +1:9 event: i32 (let)
@@ -826,7 +822,6 @@ function ServeConns.settle(this: ServeConns, s: i32, conn: Http1Connection): voi
   pointer conn: size=320 writesThrough=false captured=false passedTo=nish.Http1Connection.wantsWrite#0 nish.Http1Connection.wantsWrite#0 nish.ServeConns.roomy#1
   stackSites=0 stackLocals=0
   callee -1:9 Http1Connection.wantsWrite -> @nish.Http1Connection.wantsWrite
-  callee -1:49 Http1Server.resting -> @nish.Http1Server.resting
   callee +0:19 serveLater -> @nish.serveLater
   local +2:11 ex: ServeExchange[] (const)
   local +6:11 e: ServeExchange (const)
@@ -9202,11 +9197,12 @@ function Http1TlsServer.finish(this: Http1TlsServer, slot: i32): boolean -> @nis
   local +10:11 sent: boolean (const)
   callee +10:28 Http1Connection.wantsWrite -> @nish.Http1Connection.wantsWrite
   callee +10:50 TlsTcpServer.interest -> @nish.TlsTcpServer.interest
-  callee +11:17 http1ServerPast -> @nish.http1ServerPast
-  callee +15:11 TlsTcpServer.shutdown -> @nish.TlsTcpServer.shutdown
-  callee +15:58 TlsTcpServer.drained -> @nish.TlsTcpServer.drained
-  callee +19:5 Http1Connection.finish -> @nish.Http1Connection.finish
-  callee +20:12 Http1Connection.isFinishing -> @nish.Http1Connection.isFinishing
+  local +11:11 quiet: boolean (const)
+  callee +11:28 http1ServerPast -> @nish.http1ServerPast
+  callee +16:11 TlsTcpServer.shutdown -> @nish.TlsTcpServer.shutdown
+  callee +16:58 TlsTcpServer.drained -> @nish.TlsTcpServer.drained
+  callee +20:5 Http1Connection.finish -> @nish.Http1Connection.finish
+  callee +21:12 Http1Connection.isFinishing -> @nish.Http1Connection.isFinishing
 function Http1TlsServer.send(this: Http1TlsServer, slot: i32, conn: Http1Connection): void -> @nish.Http1TlsServer.send [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7

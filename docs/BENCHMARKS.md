@@ -4855,14 +4855,14 @@ Under cachegrind (100,000 requests less 0 over 10,000 connections) an idle reque
 <!-- http-conn-hot-block:end -->
 
 <!-- http-not-kept:begin -->
-## HTTP/1.1 and WebSocket server: changes tried and not kept
+## HTTP/1.1 and WebSocket server: three changes tried and not kept
 
-Not measured by `bench/run.mjs`, which carries this section over unchanged. Changes to the plain HTTP/1.1 and WebSocket server, each measured against the build it changes and an identical copy of that build (the noise band). None is in the tree: they are recorded so that they are not tried again without a new reason.
+Not measured by `bench/run.mjs`, which carries this section over unchanged. Three changes to the plain HTTP/1.1 and WebSocket server, each measured against `main` and an identical copy of `main` (the noise band). None is in the tree: they are recorded so that they are not tried again without a new reason.
 
 | | |
 | --- | --- |
 | Date | 2027-01-01 |
-| nish | `main` at 37f7efa07 for the empty pass and the compressor, and at 5e6c3e1c3 for the later candidates unless they say otherwise, `--profile speed` |
+| nish | `main` at 37f7efa07 for the empty pass and the compressor, `--profile speed` |
 | CPU | Intel(R) Xeon(R) Processor @ 2.30GHz, 4 cores on a shared cloud VM, client and server on the same machine, no hardware counters |
 
 **Passing by a finished connection at the end of a turn.** The server goes over each active connection once more at the end of a turn, and most have nothing left to send. A flag that skips them saves instructions: 3,232 to 2,737 for a WebSocket echo (15.3% fewer) and 11,809 to 11,150 for a request to an app (5.6% fewer), under callgrind, with the same system calls. CPU time does not follow. The table is server CPU for one message or request, over 9 interleaved rounds at a fixed 10,000 a second on 16 connections; each change is the median of the rounds' own changes, with its range.
@@ -4886,54 +4886,6 @@ Every row is inside the copy's range. The identical copy was the faster side in 
 - A program that compresses in a bounded loop keeps more on each pass. At 20,000 passes it peaked at 13,780 to 13,796 KiB, against 1,744 to 1,784 on `main`.
 
 The server's p99 for a first compressed message, and the worst case a hostile client can cause, were not measured for this one: the two results above had already ruled it out.
-
-### HTTP/1.1 requests: later candidates
-
-All of these are for plain keep-alive requests with one request outstanding on each of 128 connections, four workers, on the machine above. None of the drivers or changed builds is in the tree, so these figures cannot be rerun from `main`. Figures are user CPU in the server for one request, in µs. A change is the median of the rounds' own differences. Negative is faster.
-
-**Skipping the settling pass when a request has nothing to settle.** After a read, `HttpServer` walks the connection again although the request is waiting for the program, and once more between an answer's body and its end. This change skipped both when nothing was pending. It was built on the head of #4635 before that merged (4746e29fe; on `main` it is 2597ace61), so its base is not itself a commit of `main`. Two copies of each build, 35 pairs of runs:
-
-| load | `#4635` | changed | change (95% interval) | copies | copy of `#4635` against it |
-| --- | ---: | ---: | ---: | ---: | ---: |
-| 20,000 a second | 3.289 | 2.841 | -0.479 (-0.545 to -0.201) | -0.306 (-0.511 to -0.231) | -0.042 (-0.167 to 0.167) |
-| as fast as possible | 1.586 | 1.463 | -0.104 (-0.155 to -0.074) | -0.161 (-0.218 to -0.135) | 0.045 (-0.011 to 0.102) |
-
-That is a gain on a route that answers two bytes. It was not kept, for two reasons:
-
-- **It is small in a program that does some work.** Over four routes of a web-framework test program, weighted by use, instructions for a request fell from 26,132 to 25,281 (3.3%), and with browser headers from 32,424 to 31,913 (1.6%). The bar set beforehand was 10%. Five routes of a small notes program went from 9,195 to 9,207, and from 17,421 to 16,159 (7.2%) with browser headers. The counts are medians of one to ten traced requests a route, and single routes moved both ways, so they show the size and not the last digit. Timing that program at 8,000 a second could not resolve a change.
-- **Throughput did not rise, and may have fallen.** As fast as possible, the changed build served 10,393 fewer requests a second than `#4635` (95% interval 686 to 23,719 fewer, of 232,024). Its copy against the copy of `#4635` was 1,679 fewer (8,979 fewer to 3,752 more), and the two identical copies of `#4635` differed by 5,137. So the loss is not proved, and neither is a gain.
-
-**Two further cuts to the same path, as prototypes.** Each was added to a prototype of the change above, and was never a finished version. The first read the clock fewer times for a request. The second looked first for the slot a connection already holds before doing the full lookup, on top of the change above and without the first.
-
-| load | rounds | fewer clock reads | rounds | cheaper lookup | copy |
-| --- | ---: | ---: | ---: | ---: | ---: |
-| as fast as possible | 9 | -0.102 (-0.304 to 0.173) | 11 | -0.049 (-0.328 to 0.055) | -0.036 (-0.183 to 0.204) |
-| 20,000 a second | 9 | -0.082 (-0.936 to 0.175) | 11 | -0.066 (-0.334 to 0.590) | -0.172 (-0.527 to 0.188) |
-
-Ranges are lowest to highest; the copy ran in the rounds of the last change. Both are inside the noise. The first would also have made deadlines depend on an older clock reading.
-
-**Scanning header names a word at a time.** Reading and lower-casing a header name eight bytes at a time, over 11 rounds. CPU microseconds a request, as median (lowest to highest); a change is the median of the differences within each round. The `main` side is `5e6c3e1c3`:
-
-| load | `main` | changed | change | copy of `main` against it |
-| --- | ---: | ---: | ---: | ---: |
-| short headers, 60,000 a second | 4.208 (3.854 to 4.825) | 4.121 (3.957 to 4.511) | -0.036 (-0.600 to 0.134) | -0.012 (-0.382 to 0.320) |
-| browser headers, 60,000 a second | 5.183 (4.754 to 5.468) | 4.944 (4.773 to 5.110) | -0.152 (-0.479 to 0.019) | -0.071 (-0.318 to 0.077) |
-| browser headers in six pieces, 40,000 a second | 2.845 (2.367 to 4.021) | 2.976 (2.343 to 3.756) | -0.023 (-0.688 to 0.604) | 0.031 (-0.275 to 0.583) |
-
-Every change is inside the spread of `main`'s own copy. Sampled by function, head parsing alone fell by 0.123 µs (0.174 to 0.040) with browser headers, where the copy moved by -0.021 (-0.111 to 0.066): about 2% of the request. That does not pay for a second way to read attacker-controlled bytes.
-
-**A direct path through `HttpHandler` for a request answered in one `send`.** Not built. It would look a request up once and pass its connection on, where each part now attaches again. From per-function counts it would save about 780 of 26,132 instructions a request on a web-framework route mix, or 3%: an estimate, not a measurement. Everything `HttpHandler` adds to the bare server there is at most about 8%, a ceiling carried over from a small `GET`, and the bar was 10%.
-
-**Build settings.** The server built for x86-64-v3, with functions ordered by use, and with both, over 11 rounds. Each cell is the change, with the middle half of the rounds in brackets:
-
-| load | unchanged build | its copy | v3 | ordered | both |
-| --- | ---: | ---: | ---: | ---: | ---: |
-| short headers, 20,000 a second | 5.495 | -0.030 (-0.336 to 0.284) | -0.091 (-0.171 to 0.575) | -0.225 (-0.678 to 0.211) | -0.151 (-0.370 to 0.185) |
-| browser headers, 20,000 a second | 6.514 | 0.056 (-0.439 to 0.728) | -0.237 (-0.581 to -0.026) | -0.380 (-0.545 to 0.066) | -0.213 (-0.605 to 0.164) |
-| short headers, as fast as possible | 2.573 | -0.047 (-0.130 to 0.584) | -0.063 (-0.148 to 0.047) | 0.009 (-0.181 to 0.249) | 0.079 (-0.142 to 0.302) |
-| browser headers, as fast as possible | 3.585 | -0.259 (-0.565 to 0.075) | -0.151 (-0.287 to 0.243) | -0.131 (-0.157 to 0.336) | -0.078 (-0.393 to 0.381) |
-
-No setting is distinguishable from the copy. A change under about 0.3 to 0.5 µs could not have been seen here, so this rules out a large gain and not a small one. The v3 figure for browser headers at 20,000 a second is not a result: one cell of twelve leaning one way is what noise looks like.
 <!-- http-not-kept:end -->
 
 <!-- http-pgo-narrow:begin -->
