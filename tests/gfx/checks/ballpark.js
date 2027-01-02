@@ -92,6 +92,9 @@ const USES = {
   "nish/gfx/lettering": ["GfxLettering"],
 }
 
+/** The module that holds the demo's font, from the repository's root. */
+const FONT = "tests/fonts/roboto-subset-base64.ts"
+
 /** The lines a run printed, one empty line when it did not run. */
 const linesOf = (ran) => (ran?.stdout ?? "").split("\n")
 
@@ -564,7 +567,11 @@ export default (helpers) => {
     )
     return
   }
-  const kit = demoKit(helpers, "ballpark.js")
+  // The font is imported by a path that climbs three directories, and the kit
+  // links a changed copy two below its own, so the font goes one below the build's.
+  fs.mkdirSync(path.join(helpers.buildDir, path.dirname(FONT)), { recursive: true })
+  fs.copyFileSync(path.join(helpers.root, FONT), path.join(helpers.buildDir, FONT))
+  const kit = demoKit({ ...helpers, buildDir: path.join(helpers.buildDir, "gfx-ballpark") }, "ballpark.js")
   demoChecks(helpers, kit, { NISH_GFX_PREFIX: prefix })
   kit.done()
 }
