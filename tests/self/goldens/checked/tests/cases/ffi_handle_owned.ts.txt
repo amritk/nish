@@ -61,8 +61,8 @@ function both(p: Pair): i32 -> @both
   callee +0:32 Pair.read -> @Pair.read
 function pair(): i32 -> @pair [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=true freshThis=false sharedWrite=true
-  sharedWrite: via openPair
-  calls: both nish_arena_mark nish_arena_release openPair
+  sharedWrite: via slot_close
+  calls: both nish_arena_mark nish_arena_release openPair slot_close
   stackSites=0 stackLocals=0
   local +0:9 p: Pair (const)
   callee +0:13 openPair -> @openPair

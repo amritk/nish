@@ -1,1 +1,1 @@
-`main` reaches `fs.write`, which the capability policy does not grant (`--deny fs.write`); the chain that reaches it: reject_file_create_denied_value.ts:11:33 calls touch, reject_file_create_denied_value.ts:7:17 calls $ref.0.fr1.str.res.$FileWriter.i32.0, reject_file_create_denied_value.ts:1:1 calls fileCreate
+`main` reaches `fs.write`, which the capability policy does not grant (`--deny fs.write`); the chain that reaches it: reject_file_create_denied_value.ts:11:33 calls touch, reject_file_create_denied_value.ts:7:17 calls fileCreate

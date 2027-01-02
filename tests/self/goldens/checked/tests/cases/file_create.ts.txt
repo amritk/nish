@@ -155,7 +155,7 @@ const PATH: string = "build/test/file_create.txt"
 function save(path: string, lines: i32): Result<i32, i32> -> @save
   facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false returnDeref=12
   escaping: lines path
-  calls: nish.Builder.append nish.Builder.clear nish.FileWriter.write nish.FileWriter.writeBytes nish.builder nish.fileCreate nish_alloc_struct
+  calls: nish.Builder.append nish.Builder.clear nish.FileWriter.write nish.FileWriter.writeBytes nish.builder nish.closeOut nish.fileCreate nish_alloc_struct
   stackSites=4 stackLocals=1
   local +0:9 file: FileWriter (const)
   callee +0:16 fileCreate -> @nish.fileCreate

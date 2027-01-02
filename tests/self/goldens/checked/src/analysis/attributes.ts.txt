@@ -4610,6 +4610,7 @@ import StringSet from "../support/map" -> struct StringSet
 import compareStrings from "../support/strings" -> function @compareStrings
 import FLAG_CONST from "../syntax/nodes" -> const FLAG_CONST
 import FLAG_OBJECT_SPREAD from "../syntax/nodes" -> const FLAG_OBJECT_SPREAD
+import FLAG_USING from "../syntax/nodes" -> const FLAG_USING
 import Node from "../syntax/nodes" -> struct Node
 import bindsHiddenReceiver from "../syntax/nodes" -> function @bindsHiddenReceiver
 import patternNamesEnd from "../syntax/nodes" -> function @patternNamesEnd
@@ -5110,6 +5111,7 @@ struct FactCollector (class) size=96 align=8
   method addComposedCallee -> @FactCollector.addComposedCallee
   method noteInitializers -> @FactCollector.noteInitializers
   method noteHandleClose -> @FactCollector.noteHandleClose
+  method noteUsingCloses -> @FactCollector.noteUsingCloses
   method noteForeignString -> @FactCollector.noteForeignString
   method addCallee -> @FactCollector.addCallee
   method noteBuiltin -> @FactCollector.noteBuiltin
@@ -7484,6 +7486,17 @@ function FactCollector.noteHandleClose(this: FactCollector, node: Node): void ->
   callee +9:11 FunctionFacts.offerCapability -> @FunctionFacts.offerCapability
   callee +10:21 CheckedProgram.isBuilderLibrary -> @CheckedProgram.isBuilderLibrary
   callee +11:11 FunctionFacts.offerCapability -> @FunctionFacts.offerCapability
+function FactCollector.noteUsingCloses(this: FactCollector, node: Node): void -> @FactCollector.noteUsingCloses [method]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via FactCollector.noteHandleClose
+  calls: FactCollector.noteHandleClose nish_panic_index unwrapParens
+  pointer this: size=96 writesThrough=false captured=false passedTo=FactCollector.noteHandleClose#0
+  pointer node: size=40 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  local +0:16 decl: Node (const)
+  local +1:13 init: Node (const)
+  callee +1:20 unwrapParens -> @unwrapParens
+  callee +3:9 FactCollector.noteHandleClose -> @FactCollector.noteHandleClose
 function FactCollector.noteForeignString(this: FactCollector, arg: Node): void -> @FactCollector.noteForeignString [method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via FactCollector.addCallees
@@ -7654,9 +7667,9 @@ function FactCollector.collectStringFacts(this: FactCollector, node: Node): void
 function FactCollector.collectClassFacts(this: FactCollector, node: Node): void -> @FactCollector.collectClassFacts [method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:9
-  calls: CheckedProgram.structByType FactCollector.addComposedCallee FactCollector.initialisesThis FactCollector.isStackOwned FactCollector.noteArguments FactCollector.noteCall FactCollector.noteHandleClose FactCollector.noteInitializers FactCollector.notePointerStore FactCollector.noteSite FactCollector.noteSlotWrite FunctionFacts.isStackSite ParentTable.parentOf StringSet.add TypeTable.isStruct TypeTable.isUnion TypeTable.stripNull constructorOf intrinsicType isAssignmentTarget isGuardedAccess nish_panic_index nish_str_eq panicTailCallees storedType taggedMember
-  pointer this: size=96 writesThrough=true captured=false passedTo=FactCollector.isStackOwned#0 FactCollector.noteSite#0 FactCollector.isStackOwned#0 FactCollector.initialisesThis#0 FactCollector.noteSlotWrite#0 FactCollector.notePointerStore#0 FactCollector.addComposedCallee#0 FactCollector.noteArguments#0 FactCollector.noteCall#0 FactCollector.noteInitializers#0 FactCollector.noteHandleClose#0
-  pointer node: size=40 writesThrough=true captured=true passedTo=ParentTable.parentOf#1 isAssignmentTarget#0 isAssignmentTarget#0 FactCollector.noteSlotWrite#1 storedType#1 taggedMember#2 isAssignmentTarget#1 FactCollector.noteSite#1 isAssignmentTarget#1 isGuardedAccess#2 storedType#2 intrinsicType#1 FunctionFacts.isStackSite#1 intrinsicType#1 FactCollector.addComposedCallee#2 FactCollector.noteArguments#1 FactCollector.noteCall#1 FactCollector.noteInitializers#2 FactCollector.noteHandleClose#1 FunctionFacts.isStackSite#1
+  calls: CheckedProgram.structByType FactCollector.addComposedCallee FactCollector.initialisesThis FactCollector.isStackOwned FactCollector.noteArguments FactCollector.noteCall FactCollector.noteHandleClose FactCollector.noteInitializers FactCollector.notePointerStore FactCollector.noteSite FactCollector.noteSlotWrite FactCollector.noteUsingCloses FunctionFacts.isStackSite ParentTable.parentOf StringSet.add TypeTable.isStruct TypeTable.isUnion TypeTable.stripNull constructorOf intrinsicType isAssignmentTarget isGuardedAccess nish_panic_index nish_str_eq panicTailCallees storedType taggedMember
+  pointer this: size=96 writesThrough=true captured=false passedTo=FactCollector.isStackOwned#0 FactCollector.noteSite#0 FactCollector.isStackOwned#0 FactCollector.initialisesThis#0 FactCollector.noteSlotWrite#0 FactCollector.notePointerStore#0 FactCollector.noteUsingCloses#0 FactCollector.addComposedCallee#0 FactCollector.noteArguments#0 FactCollector.noteCall#0 FactCollector.noteInitializers#0 FactCollector.noteHandleClose#0
+  pointer node: size=40 writesThrough=true captured=true passedTo=ParentTable.parentOf#1 isAssignmentTarget#0 isAssignmentTarget#0 FactCollector.noteSlotWrite#1 storedType#1 taggedMember#2 isAssignmentTarget#1 FactCollector.noteSite#1 isAssignmentTarget#1 isGuardedAccess#2 storedType#2 FactCollector.noteUsingCloses#1 intrinsicType#1 FunctionFacts.isStackSite#1 intrinsicType#1 FactCollector.addComposedCallee#2 FactCollector.noteArguments#1 FactCollector.noteCall#1 FactCollector.noteInitializers#2 FactCollector.noteHandleClose#1 FunctionFacts.isStackSite#1
   stackSites=1 stackLocals=1
   local -7:11 program: CheckedProgram (const)
   local -6:11 table: TypeTable (const)
@@ -7684,23 +7697,24 @@ function FactCollector.collectClassFacts(this: FactCollector, node: Node): void 
   callee +45:11 FactCollector.noteSlotWrite -> @FactCollector.noteSlotWrite
   callee +46:11 FactCollector.notePointerStore -> @FactCollector.notePointerStore
   callee +46:43 storedType -> @storedType
-  local +57:13 type: i32 (const)
-  callee +57:20 intrinsicType -> @intrinsicType
-  callee +58:24 TypeTable.isStruct -> @TypeTable.isStruct
-  callee +61:12 FunctionFacts.isStackSite -> @FunctionFacts.isStackSite
-  callee +63:9 StringSet.add -> @StringSet.add
-  local +65:13 ctor: FunctionSig | null (const)
-  callee +65:20 constructorOf -> @constructorOf
-  callee +65:50 intrinsicType -> @intrinsicType
-  callee +67:9 FactCollector.addComposedCallee -> @FactCollector.addComposedCallee
-  callee +68:9 FactCollector.noteArguments -> @FactCollector.noteArguments
-  callee +69:9 FactCollector.noteCall -> @FactCollector.noteCall
-  local +72:15 info: StructInfo | null (const)
-  callee +72:22 CheckedProgram.structByType -> @CheckedProgram.structByType
-  callee +74:11 FactCollector.noteInitializers -> @FactCollector.noteInitializers
-  callee +77:7 FactCollector.noteHandleClose -> @FactCollector.noteHandleClose
-  callee +80:43 FunctionFacts.isStackSite -> @FunctionFacts.isStackSite
-  callee +82:7 StringSet.add -> @StringSet.add
+  callee +57:7 FactCollector.noteUsingCloses -> @FactCollector.noteUsingCloses
+  local +61:13 type: i32 (const)
+  callee +61:20 intrinsicType -> @intrinsicType
+  callee +62:24 TypeTable.isStruct -> @TypeTable.isStruct
+  callee +65:12 FunctionFacts.isStackSite -> @FunctionFacts.isStackSite
+  callee +67:9 StringSet.add -> @StringSet.add
+  local +69:13 ctor: FunctionSig | null (const)
+  callee +69:20 constructorOf -> @constructorOf
+  callee +69:50 intrinsicType -> @intrinsicType
+  callee +71:9 FactCollector.addComposedCallee -> @FactCollector.addComposedCallee
+  callee +72:9 FactCollector.noteArguments -> @FactCollector.noteArguments
+  callee +73:9 FactCollector.noteCall -> @FactCollector.noteCall
+  local +76:15 info: StructInfo | null (const)
+  callee +76:22 CheckedProgram.structByType -> @CheckedProgram.structByType
+  callee +78:11 FactCollector.noteInitializers -> @FactCollector.noteInitializers
+  callee +81:7 FactCollector.noteHandleClose -> @FactCollector.noteHandleClose
+  callee +84:43 FunctionFacts.isStackSite -> @FunctionFacts.isStackSite
+  callee +86:7 StringSet.add -> @StringSet.add
 function FactCollector.collectResultFacts(this: FactCollector, node: Node): void -> @FactCollector.collectResultFacts [method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:11
