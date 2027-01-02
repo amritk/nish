@@ -62,7 +62,7 @@ a contract, like `--emit-panics`':
 
 ```
 {"functions":[
-{"name":"main","symbol":"nish_main","module":"tests/cases/arena_placement.ts","line":32,"sites":[{"kind":"new","line":34,"column":13,"placement":"stack"},…,{"kind":"string","line":52,"column":12,"placement":"function","accumulates":true}]}
+{"name":"main","symbol":"nish_main","module":"tests/cases/arena_placement.ts","line":43,"sites":[{"kind":"new","line":45,"column":13,"placement":"stack"},…,{"kind":"string","line":64,"column":12,"placement":"function","accumulates":true}]}
 ]}
 ```
 

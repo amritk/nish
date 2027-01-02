@@ -201,7 +201,7 @@ loop-push src/analysis/arena-report.ts 9
 loop-push src/analysis/attributes.ts 32
 loop-push src/analysis/bounds.ts 45
 loop-push src/analysis/compact-rule.ts 3
-loop-push src/analysis/escape.ts 11
+loop-push src/analysis/escape.ts 10
 loop-push src/analysis/inline-arrays.ts 3
 loop-push src/analysis/panics.ts 10
 loop-push src/analysis/ranges.ts 7

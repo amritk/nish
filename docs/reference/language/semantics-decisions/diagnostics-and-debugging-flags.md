@@ -158,23 +158,18 @@ object per iteration (`tests/cases/perf_alloc_quiet`).
 
 **an allocation dropped by an assignment** — `p = new Point(n)` where `p` was
 declared holding an allocation of its own. The value it held is unreachable from
-there and nothing frees it, and assigning a local is also what takes away the
-proof the automatic arena scope needs ([Memory model](../memory-model.md)), so the
-whole body's allocations live until the program exits.
+there and nothing frees it on its own, so both allocations stay until the scope
+that holds them is released ([Memory model](../memory-model.md)): at the function's
+return when it has a scope, and otherwise with its caller's memory.
 
 The hints are a `const` per value and, where the assignment is the point, a
 block around the body that opens with [`using a = arena()`](../builtins.md#using-a--arena)
 (`tests/cases/perf_arena_drop`). Not reported when the local was declared
 holding a literal and is then given its one value in a branch
 (``let what = "unbound"; if (...) what = `long ${s}`;``), which drops nothing
-and has no rewrite — that function still loses its arena scope and still retains
-its memory, silently, unless it earns the scope through its callees ([Memory
-model](../memory-model.md), item 2), which is a known gap rather than a guarantee
-([wp6-memory.md](https://github.com/amritk/nish/blob/main/docs/wp6-memory.md), "Left out") — a `let` holding a `Result` is no
-longer in it ([Memory model](../memory-model.md), item 1); when the assigned value is
-not an allocation; when the function returns a pointer, because then its caller
-owns the memory; when the value being dropped may already be reachable from
-somewhere else, which is a question of order — a capture anywhere in the
+and has no rewrite; when the assigned value is not an allocation; when the
+function returns a pointer, because then its caller owns the memory; when the
+value being dropped may already be reachable from somewhere else, which is a question of order — a capture anywhere in the
 enclosing loop, or one that finishes before the assignment starts, leaves the
 old value reachable and the `const` rewrite inapplicable (a capture is the value
 passed to a call or a constructor, either arm of a conditional included, a

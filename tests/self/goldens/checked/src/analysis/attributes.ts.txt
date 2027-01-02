@@ -5095,52 +5095,51 @@ struct FunctionFacts (class) size=560 align=8 exported
   field allocates: boolean index=54 offset=305
   field directArena: boolean index=55 offset=306
   field allocLeaks: boolean index=56 offset=307
-  field leaksItself: boolean index=57 offset=308
-  field allocEscapes: boolean index=58 offset=309
-  field returnsAllocation: boolean index=59 offset=310
-  field returnsFreshElements: boolean index=60 offset=311
-  field returnsFreshPayload: boolean index=61 offset=312
-  field fillsParam: i32 index=62 offset=316
-  field readsArenaState: boolean index=63 offset=320
-  field opensArena: boolean index=64 offset=321
-  field usesRegion: boolean index=65 offset=322
-  field makesBuilders: boolean index=66 offset=323
-  field builderScope: boolean index=67 offset=324
-  field feedsTasks: boolean index=68 offset=325
-  field handsArgv: boolean index=69 offset=326
-  field argvCallees: string[] index=70 offset=328
-  field argvIndices: i32[] index=71 offset=336
-  field argvFacts: FunctionFacts | null[] index=72 offset=344
-  field callSites: CallSite[] index=73 offset=352
-  field escapingNodes: Node[] index=74 offset=360
-  field carriedStores: Node[] index=75 offset=368
-  field carriers: Local[] index=76 offset=376
-  field arenaNodes: Node[] index=77 offset=384
-  field arenaFlows: i32[] index=78 offset=392
-  field loopScopes: LoopScope[] index=79 offset=400
-  field contained: boolean index=80 offset=408
-  field escapeSite: Node | null index=81 offset=416
-  field returnsScalar: boolean index=82 offset=424
-  field sourceName: string index=83 offset=432
-  field allocatesItself: boolean index=84 offset=440
-  field managesArena: boolean index=85 offset=441
-  field netAllocates: boolean index=86 offset=442
-  field hoistedHeaders: HoistedHeader[] index=87 offset=448
-  field hoistedScopeStarts: i32[] index=88 offset=456
-  field panicSites: PanicSite[] index=89 offset=464
-  field contractBreaks: ContractBreak[] index=90 offset=472
-  field cycleOrder: i32 index=91 offset=480
-  field cycleLow: i32 index=92 offset=484
-  field onCycleStack: boolean index=93 offset=488
-  field callerProven: boolean index=94 offset=489
-  field forwardGuard: string index=95 offset=496
-  field caps: i32 index=96 offset=504
-  field capVia: string[] index=97 offset=512
-  field capSite: Node | null[] index=98 offset=520
-  field capDist: i32[] index=99 offset=528
-  field capCallees: string[] index=100 offset=536
-  field capSites: Node[] index=101 offset=544
-  field ringListen: boolean index=102 offset=552
+  field allocEscapes: boolean index=57 offset=308
+  field returnsAllocation: boolean index=58 offset=309
+  field returnsFreshElements: boolean index=59 offset=310
+  field returnsFreshPayload: boolean index=60 offset=311
+  field fillsParam: i32 index=61 offset=312
+  field readsArenaState: boolean index=62 offset=316
+  field opensArena: boolean index=63 offset=317
+  field usesRegion: boolean index=64 offset=318
+  field makesBuilders: boolean index=65 offset=319
+  field builderScope: boolean index=66 offset=320
+  field feedsTasks: boolean index=67 offset=321
+  field handsArgv: boolean index=68 offset=322
+  field argvCallees: string[] index=69 offset=328
+  field argvIndices: i32[] index=70 offset=336
+  field argvFacts: FunctionFacts | null[] index=71 offset=344
+  field callSites: CallSite[] index=72 offset=352
+  field escapingNodes: Node[] index=73 offset=360
+  field carriedStores: Node[] index=74 offset=368
+  field carriers: Local[] index=75 offset=376
+  field arenaNodes: Node[] index=76 offset=384
+  field arenaFlows: i32[] index=77 offset=392
+  field loopScopes: LoopScope[] index=78 offset=400
+  field contained: boolean index=79 offset=408
+  field escapeSite: Node | null index=80 offset=416
+  field returnsScalar: boolean index=81 offset=424
+  field sourceName: string index=82 offset=432
+  field allocatesItself: boolean index=83 offset=440
+  field managesArena: boolean index=84 offset=441
+  field netAllocates: boolean index=85 offset=442
+  field hoistedHeaders: HoistedHeader[] index=86 offset=448
+  field hoistedScopeStarts: i32[] index=87 offset=456
+  field panicSites: PanicSite[] index=88 offset=464
+  field contractBreaks: ContractBreak[] index=89 offset=472
+  field cycleOrder: i32 index=90 offset=480
+  field cycleLow: i32 index=91 offset=484
+  field onCycleStack: boolean index=92 offset=488
+  field callerProven: boolean index=93 offset=489
+  field forwardGuard: string index=94 offset=496
+  field caps: i32 index=95 offset=504
+  field capVia: string[] index=96 offset=512
+  field capSite: Node | null[] index=97 offset=520
+  field capDist: i32[] index=98 offset=528
+  field capCallees: string[] index=99 offset=536
+  field capSites: Node[] index=100 offset=544
+  field ringListen: boolean index=101 offset=552
   constructor -> @FunctionFacts.constructor
   method offerCapability -> @FunctionFacts.offerCapability
   method confines -> @FunctionFacts.confines
@@ -8181,21 +8180,21 @@ function collectStatedFacts(unit: AnalysisUnit, table: TypeTable, opts: Options,
   pointer memory: size=120 writesThrough=false captured=false
   pointer known: size=24 writesThrough=true captured=true passedTo=FactCollector.constructor#6
   stackSites=3 stackLocals=3
-  local -202:9 program: CheckedProgram (const)
-  local -199:9 ownBody: boolean (const)
-  callee -199:20 isChannelSend -> @isChannelSend
-  callee -199:42 jsonRouteOf -> @jsonRouteOf
-  local -198:9 ownMemory: boolean (const)
-  local -193:9 facts: FunctionFacts (const)
-  callee -193:17 new FunctionFacts -> @FunctionFacts.constructor
-  callee -191:83 isThreadsModule -> @isThreadsModule
-  callee -190:5 isArraySliceInstance -> @isArraySliceInstance
-  callee -189:5 isAtomicArrayMethod -> @isAtomicArrayMethod
-  callee -188:5 isWindowGuard -> @isWindowGuard
-  callee -187:5 isFaultGuard -> @isFaultGuard
-  local -186:9 forwardGuard: FunctionSig | null (const)
-  callee -183:23 structSize -> @structSize
-  callee -182:23 pointerAlign -> @pointerAlign
+  local -201:9 program: CheckedProgram (const)
+  local -198:9 ownBody: boolean (const)
+  callee -198:20 isChannelSend -> @isChannelSend
+  callee -198:42 jsonRouteOf -> @jsonRouteOf
+  local -197:9 ownMemory: boolean (const)
+  local -192:9 facts: FunctionFacts (const)
+  callee -192:17 new FunctionFacts -> @FunctionFacts.constructor
+  callee -190:83 isThreadsModule -> @isThreadsModule
+  callee -189:5 isArraySliceInstance -> @isArraySliceInstance
+  callee -188:5 isAtomicArrayMethod -> @isAtomicArrayMethod
+  callee -187:5 isWindowGuard -> @isWindowGuard
+  callee -186:5 isFaultGuard -> @isFaultGuard
+  local -185:9 forwardGuard: FunctionSig | null (const)
+  callee -182:23 structSize -> @structSize
+  callee -181:23 pointerAlign -> @pointerAlign
   callee -155:52 rootsHoldNoPointer -> @rootsHoldNoPointer
   callee -148:54 isScalarArgument -> @isScalarArgument
   local -147:7 i: i32 (let)
@@ -8519,18 +8518,18 @@ function markJsonRoute(program: CheckedProgram, table: TypeTable, sig: FunctionS
   callee +15:48 statesNothing -> @statesNothing
   local +17:9 numbers: boolean (const)
   callee +17:65 decodesNumbers -> @decodesNumbers
-  callee +25:3 StringSet.add -> @StringSet.add
-  callee +26:3 handsParamsTo -> @handsParamsTo
-  local +36:16 callee: FunctionSig (const)
-  callee +36:26 jsonRouteCallees -> @jsonRouteCallees
-  callee +38:9 new ArgEdge -> @ArgEdge.constructor
-  callee +38:58 new MemPath -> @MemPath.constructor
-  callee +42:12 new BodilessStance -> @BodilessStance.constructor
-  callee +43:7 statesNothing -> @statesNothing
-  callee +44:7 new ParamStance -> @ParamStance.constructor
-  local +52:9 each: ParamStance (const)
-  callee +52:16 new ParamStance -> @ParamStance.constructor
-  callee +53:10 new BodilessStance -> @BodilessStance.constructor
+  callee +24:3 StringSet.add -> @StringSet.add
+  callee +25:3 handsParamsTo -> @handsParamsTo
+  local +35:16 callee: FunctionSig (const)
+  callee +35:26 jsonRouteCallees -> @jsonRouteCallees
+  callee +37:9 new ArgEdge -> @ArgEdge.constructor
+  callee +37:58 new MemPath -> @MemPath.constructor
+  callee +41:12 new BodilessStance -> @BodilessStance.constructor
+  callee +42:7 statesNothing -> @statesNothing
+  callee +43:7 new ParamStance -> @ParamStance.constructor
+  local +51:9 each: ParamStance (const)
+  callee +51:16 new ParamStance -> @ParamStance.constructor
+  callee +52:10 new BodilessStance -> @BodilessStance.constructor
 function analyzeInstanceEscapes(unit: AnalysisUnit, table: TypeTable, sig: FunctionSig, known: FactsTable, opts: Options): EscapeResult -> @analyzeInstanceEscapes
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=120
   sharedWrite: via CheckedProgram.enterInstance
@@ -9073,22 +9072,22 @@ function visitFacts(graph: FactGraph, fi: i32, f: FunctionFacts): boolean -> @vi
   callee +10:26 answersAnyOlder -> @answersAnyOlder
   local +15:14 site: CallSite (const)
   local +16:11 callee: FunctionFacts | null (const)
-  local +41:14 pp: PointerParamFacts (const)
-  local +42:11 handed: boolean[] | null (const)
-  callee +42:74 PointerParamFacts.handedOn -> @PointerParamFacts.handedOn
-  local +43:9 i: i32 (let)
-  local +49:13 g: FunctionFacts | null (const)
-  local +50:11 writes: boolean (let)
-  local +51:11 shared: boolean (let)
-  local +52:11 captures: boolean (let)
-  local +53:11 outlives: boolean (let)
-  local +54:11 kept: boolean (let)
-  local +55:11 reach: boolean (let)
-  local +56:11 deep: boolean (let)
-  local +57:11 stores: boolean (let)
-  local +59:15 target: PointerParamFacts | null (const)
-  callee +59:24 FunctionFacts.pointerParamAt -> @FunctionFacts.pointerParamAt
-  local +69:19 answer: i32 (const)
+  local +38:14 pp: PointerParamFacts (const)
+  local +39:11 handed: boolean[] | null (const)
+  callee +39:74 PointerParamFacts.handedOn -> @PointerParamFacts.handedOn
+  local +40:9 i: i32 (let)
+  local +46:13 g: FunctionFacts | null (const)
+  local +47:11 writes: boolean (let)
+  local +48:11 shared: boolean (let)
+  local +49:11 captures: boolean (let)
+  local +50:11 outlives: boolean (let)
+  local +51:11 kept: boolean (let)
+  local +52:11 reach: boolean (let)
+  local +53:11 deep: boolean (let)
+  local +54:11 stores: boolean (let)
+  local +56:15 target: PointerParamFacts | null (const)
+  callee +56:24 FunctionFacts.pointerParamAt -> @FunctionFacts.pointerParamAt
+  local +66:19 answer: i32 (const)
 function propagateCallee(f: FunctionFacts, calleeFacts: FunctionFacts | null, rt: RuntimeFunction | null, callee: string, whole: boolean): boolean -> @propagateCallee
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=true freshThis=false sharedWrite=true
   sharedWrite: +0:5

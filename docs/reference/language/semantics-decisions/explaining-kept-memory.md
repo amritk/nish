@@ -125,13 +125,12 @@ can hold that count, or the listed lines, against a golden, as
   that allocates, a loop with no scope that calls one is listed, since nothing
   proves its passes leave no memory behind. A function that allocates nothing
   the analysis can see is not examined.
-- **A callee's leak is its caller's.** A function whose kept allocation is a
-  call names that callee. One whose own allocation is held where the analysis
-  does not prove it dead names that first, whatever its callees do. One that
-  keeps memory only because a function down its calls holds an allocation the
-  analysis does not prove dead names that function, the one the doubt starts
-  in, even when that function's own scope gives its memory back: the doubt
-  passes up every call.
+- **What a listed function did, or what it called.** The reason names the line
+  of the first allocation the function stores into memory it was given, or else
+  the function it calls that stores one, or the parameter it fills with what it
+  allocated. A local assigned more than once, or an array that grows, is not
+  a reason by itself: when the function does none of those three things, what it
+  held goes back when the function returns.
 - **A function is judged by what it still holds when it returns.** One with
   no scope of its own keeps nothing when every allocation it leaves is inside
   a scoped pass or a `using a = arena()` block, so it is counted and not
