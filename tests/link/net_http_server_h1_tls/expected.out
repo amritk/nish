@@ -45,6 +45,16 @@ PASS  every body byte still arrives
 PASS  then close_notify
 PASS  and the late request is not taken
 PASS  the slot closes once the client hangs up
+PASS  lingerTimeout 300: a 300,000-byte answer left unread for longer, then another request before the drain
+PASS  every body byte still arrives
+PASS  then close_notify
+PASS  and no late request is taken
+PASS  the slot closes once the client hangs up
+PASS  lingerTimeout 300: a 300,000-byte answer left unread for longer, then two more requests, one before the drain and one after
+PASS  every body byte still arrives
+PASS  then close_notify
+PASS  and no late request is taken
+PASS  the slot closes once the client hangs up
 PASS  lingerTimeout 300: a request answered
 PASS  200 hello
 PASS  a client that trickles after the drain is given lingerTimeout
@@ -53,6 +63,14 @@ PASS  lingerTimeout 300: another request answered
 PASS  200 hello
 PASS  a client quiet that long is ended by the drain at once
 PASS  with close_notify
+PASS  lingerBytes 1024: a request answered
+PASS  200 hello
+PASS  4096 bytes sent after the drain end it
+PASS  the slot closes once the client hangs up
+PASS  lingerBytes 262144: a request answered
+PASS  200 hello
+PASS  131072 bytes sent after the drain do not end it
+PASS  the slot closes once the client hangs up
 PASS  TLS listened first: two TLS handshakes
 PASS  the second connection, on the TLS carrier's record 1, is answered
 PASS  the first, asking Connection: close, is answered
@@ -60,5 +78,4 @@ PASS  then shut down with close_notify
 PASS  a cleartext GET, on the records after the TLS ones: 200 hello
 PASS  3 taken, the 2 over TLS secure
 PASS  drain closes the idle TLS connection left
-net_http_server_h1_tls: 62 passed, 0 failed, 0 skipped
-
+net_http_server_h1_tls: 80 passed, 0 failed, 0 skipped

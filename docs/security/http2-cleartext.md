@@ -8,8 +8,9 @@ what it holds before and after the preface, and the test that pins each
 property. Written with the code, from RFC 9113 §3, at commit `7d7fdd8e`, and
 revised when its panic sites were cleared (functions are cited by name).
 
-**Result.** One finding, H2C-1 (Low), accepted by design: cleartext has no
-confidentiality and no integrity. A peer that does not send the preface is
+**Result.** Two findings. H2C-1 (Low) is accepted by design: cleartext has no
+confidentiality and no integrity. H2C-2 (Medium) is open: a graceful stop can
+cut short the last answer of a client that is still sending. A peer that does not send the preface is
 closed at the first byte that differs, having been sent nothing; one that
 sends part of it holds one slot and 24 bytes until `prefaceTimeout`, and no
 frame buffer. Past the preface the slot is `Http2Connection`'s, whose record
@@ -46,6 +47,7 @@ closes every client.
 | Id | Severity | Where | Description | Disposition |
 | --- | --- | --- | --- | --- |
 | H2C-1 | Low | `std/net/http2-cleartext.ts` | h2c is plain TCP: anyone on the path reads every request and response, cookies and `authorization` included, and may change, inject or drop frames. Nothing in the carrier can detect it. | **Accepted, by design.** The module's doc comment and the user guide say it first: serve h2c only behind a TLS-terminating proxy, on loopback or on a private network; `nish/net/http2-tls` is the carrier for an open network. |
+| H2C-2 | Medium | `std/net/http2-cleartext.ts` | A graceful stop must not cut short an answer the program finished. After the last DATA frame and GOAWAY the carrier closes its socket at once, with no half-close and no linger, so a frame the client sends from then on, or one not read yet, is answered with a TCP reset. A client that reads an answer sends such frames as it goes. A 300,000-byte answer across `HttpServer.drain`, in 10 tries of each: a client that returns a WINDOW_UPDATE for each DATA frame got 240,000 to 260,000 bytes and a reset every time; one that sent only its SETTINGS acknowledgement after the stop got about 80,000; one that sent nothing after the stop got all of it, GOAWAY and a clean end. The same clients over TLS lost nothing in 15 tries of each, because `TlsTcpServer` lingers after every close it starts (TLS-6 in [tls.md](tls.md)). | **Open.** (#4673) Until then, a program that must not lose an answer at a stop serves HTTP/2 over TLS, or has its proxy stop sending it requests and lets the last answers arrive before it calls `drain`. |
 
 ## Properties verified
 

@@ -4912,15 +4912,17 @@ That is a gain on a route that answers two bytes. It was not kept, for two reaso
 
 Ranges are lowest to highest; the copy ran in the rounds of the last change. Both are inside the noise. The first would also have made deadlines depend on an older clock reading.
 
-**Scanning header names a word at a time.** Reading and lower-casing a header name eight bytes at a time, over 11 rounds:
+**Scanning header names a word at a time.** Reading and lower-casing a header name eight bytes at a time, over 11 rounds. CPU microseconds a request, as median (lowest to highest); a change is the median of the differences within each round. The `main` side is `5e6c3e1c3`:
 
 | load | `main` | changed | change | copy of `main` against it |
 | --- | ---: | ---: | ---: | ---: |
-| short headers, 60,000 a second | 4.208 | 4.121 | -0.036 | -0.012 |
-| browser headers, 60,000 a second | 5.183 | 4.944 | -0.152 | -0.071 |
-| browser headers in six pieces, 40,000 a second | 2.845 | 2.976 | -0.023 | 0.031 |
+| short headers, 60,000 a second | 4.208 (3.854 to 4.825) | 4.121 (3.957 to 4.511) | -0.036 (-0.600 to 0.134) | -0.012 (-0.382 to 0.320) |
+| browser headers, 60,000 a second | 5.183 (4.754 to 5.468) | 4.944 (4.773 to 5.110) | -0.152 (-0.479 to 0.019) | -0.071 (-0.318 to 0.077) |
+| browser headers in six pieces, 40,000 a second | 2.845 (2.367 to 4.021) | 2.976 (2.343 to 3.756) | -0.023 (-0.688 to 0.604) | 0.031 (-0.275 to 0.583) |
 
-The time in head parsing alone fell by 0.123 µs with browser headers (its copy: 0.021), about 2% of the request. That does not pay for a second way to read attacker-controlled bytes.
+Every change is inside the spread of `main`'s own copy. Sampled by function, head parsing alone fell by 0.123 µs (0.174 to 0.040) with browser headers, where the copy moved by -0.021 (-0.111 to 0.066): about 2% of the request. That does not pay for a second way to read attacker-controlled bytes.
+
+**A direct path through `HttpHandler` for a request answered in one `send`.** Not built. It would look a request up once and pass its connection on, where each part now attaches again. From per-function counts it would save about 780 of 26,132 instructions a request on a web-framework route mix, or 3%: an estimate, not a measurement. Everything `HttpHandler` adds to the bare server there is at most about 8%, a ceiling carried over from a small `GET`, and the bar was 10%.
 
 **Build settings.** The server built for x86-64-v3, with functions ordered by use, and with both, over 11 rounds. Each cell is the change, with the middle half of the rounds in brackets:
 

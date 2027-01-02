@@ -297,7 +297,8 @@ answered that many: each connection is answered what it already sent, told
 `Connection: close`, and closed, every task still running is cancelled, and
 `serve` returns 0 when none is left. A client that was active in the last
 two seconds and does not close its end can hold that return for up to three
-seconds more.
+seconds more, and one that does not read its answer holds it until
+`idleTimeout`.
 
 ## Running it
 

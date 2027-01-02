@@ -2217,10 +2217,14 @@ export class HttpServer {
    * last answer, and what the client still sends is thrown away until the
    * client closes, for `lingerTimeout` and `lingerBytes` of its
    * `Http1Config` at most: closed at once, it would be reset, and the client
-   * would lose the part of that answer it has not read. One that has been
-   * quiet for `lingerTimeout` closes at once. So `connections()` can take
-   * `lingerTimeout` and the one-second sweep after it to reach 0, and a
-   * program that must stop sooner leaves its loop at a deadline of its own.
+   * would lose the part of that answer it has not read. One that is between
+   * requests, has been quiet for `lingerTimeout` and has sent nothing unread
+   * closes at once. So `connections()` can take `lingerTimeout` and the
+   * one-second sweep after it to reach 0. It can take `idleTimeout` when a
+   * client does not read its answer, or when a TLS connection was already
+   * closing after a `Connection: close` answer. A program that must stop
+   * sooner leaves its loop at a deadline of its own. An HTTP/2 connection
+   * over cleartext has no such wait: a client still sending can be reset.
    */
   drain(): void {
     if (this.draining) {

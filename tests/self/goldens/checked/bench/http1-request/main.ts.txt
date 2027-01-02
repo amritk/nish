@@ -3342,12 +3342,12 @@ function Http1TlsServer.constructor(this: Http1TlsServer, tlsConfig: TlsServerCo
   stackSites=0 stackLocals=0
   callee +0:19 http1ConfigCopy -> @nish.http1ConfigCopy
   callee +1:16 new TlsTcpServer -> @nish.TlsTcpServer.constructor
-  callee +3:20 new Http1OutputPool -> @nish.Http1OutputPool.constructor
-  callee +4:19 new Http1OutputPool -> @nish.Http1OutputPool.constructor
-  callee +5:18 new Http1OutputPool -> @nish.Http1OutputPool.constructor
-  callee +6:17 new HttpDate -> @nish.HttpDate.constructor
-  callee +7:18 http1ServerConfigFault -> @nish.http1ServerConfigFault
-  callee +9:20 http1ServerBytes -> @nish.http1ServerBytes
+  callee +6:20 new Http1OutputPool -> @nish.Http1OutputPool.constructor
+  callee +7:19 new Http1OutputPool -> @nish.Http1OutputPool.constructor
+  callee +8:18 new Http1OutputPool -> @nish.Http1OutputPool.constructor
+  callee +9:17 new HttpDate -> @nish.HttpDate.constructor
+  callee +10:18 http1ServerConfigFault -> @nish.http1ServerConfigFault
+  callee +12:20 http1ServerBytes -> @nish.http1ServerBytes
 function Http1TlsServer.whyRefused(this: Http1TlsServer): string -> @nish.Http1TlsServer.whyRefused [exported method]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   pointer this: size=96 writesThrough=false captured=false
@@ -3545,7 +3545,7 @@ function Http1TlsServer.finish(this: Http1TlsServer, slot: i32): boolean -> @nis
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.TlsTcpServer.connection
   escaping: slot
-  calls: nish.Http1Connection.finish nish.Http1Connection.isFinishing nish.Http1Connection.isWebSocket nish.Http1Connection.wantsWrite nish.Http1TlsServer.live nish.Http1TlsServer.refused nish.TlsTcpServer.connection nish.TlsTcpServer.interest nish.TlsTcpServer.shutdown nish.http1ServerPast nish_monotonic_nanos
+  calls: nish.Http1Connection.finish nish.Http1Connection.isFinishing nish.Http1Connection.isWebSocket nish.Http1Connection.wantsWrite nish.Http1TlsServer.live nish.Http1TlsServer.refused nish.TlsTcpServer.connection nish.TlsTcpServer.drained nish.TlsTcpServer.interest nish.TlsTcpServer.shutdown nish.http1ServerPast nish_monotonic_nanos
   pointer this: size=96 writesThrough=false captured=false passedTo=nish.Http1TlsServer.live#0 nish.Http1TlsServer.refused#0
   stackSites=0 stackLocals=0
   local +0:11 conn: Http1Connection | null (const)
@@ -3558,9 +3558,10 @@ function Http1TlsServer.finish(this: Http1TlsServer, slot: i32): boolean -> @nis
   callee +10:28 Http1Connection.wantsWrite -> @nish.Http1Connection.wantsWrite
   callee +10:50 TlsTcpServer.interest -> @nish.TlsTcpServer.interest
   callee +11:17 http1ServerPast -> @nish.http1ServerPast
-  callee +12:7 TlsTcpServer.shutdown -> @nish.TlsTcpServer.shutdown
-  callee +15:5 Http1Connection.finish -> @nish.Http1Connection.finish
-  callee +16:12 Http1Connection.isFinishing -> @nish.Http1Connection.isFinishing
+  callee +15:11 TlsTcpServer.shutdown -> @nish.TlsTcpServer.shutdown
+  callee +15:58 TlsTcpServer.drained -> @nish.TlsTcpServer.drained
+  callee +19:5 Http1Connection.finish -> @nish.Http1Connection.finish
+  callee +20:12 Http1Connection.isFinishing -> @nish.Http1Connection.isFinishing
 function Http1TlsServer.send(this: Http1TlsServer, slot: i32, conn: Http1Connection): void -> @nish.Http1TlsServer.send [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
@@ -28552,7 +28553,7 @@ const TLS_TCP_POLL_EVENTS: i32 = 3
 const TLS_TCP_TOKEN: i32 = 1
 const TLS_TCP_NANOS_PER_MS: i64 = 1000000
 const TLS_TCP_CLOCK_MAX: i64 = 4611686018427387903
-struct TlsTcpServer (class) size=112 align=8 exported
+struct TlsTcpServer (class) size=120 align=8 exported
   field config: TlsServerConfig index=0 offset=0
   field connections: TlsRecordServer[] index=1 offset=8
   field fds: i32[] index=2 offset=16
@@ -28569,6 +28570,7 @@ struct TlsTcpServer (class) size=112 align=8 exported
   field pools: TlsRecordPools index=13 offset=96
   field listener: i32 index=14 offset=104 initialized
   field idleTimeout: i32 index=15 offset=108 initialized
+  field lingerLimit: i32 index=16 offset=112
   constructor -> @nish.TlsTcpServer.constructor
   method build -> @nish.TlsTcpServer.build
   method make -> @nish.TlsTcpServer.make
@@ -28590,6 +28592,7 @@ struct TlsTcpServer (class) size=112 align=8 exported
   method linger -> @nish.TlsTcpServer.linger
   method drain -> @nish.TlsTcpServer.drain
   method lingering -> @nish.TlsTcpServer.lingering
+  method drained -> @nish.TlsTcpServer.drained
   method lingerInterest -> @nish.TlsTcpServer.lingerInterest
   method interest -> @nish.TlsTcpServer.interest
   method signatureInput -> @nish.TlsTcpServer.signatureInput
@@ -28639,7 +28642,7 @@ function TlsTcpServer.constructor(this: TlsTcpServer, config: TlsServerConfig, l
   sharedWrite: via nish.TlsKeySigner.constructor
   escaping: config listener size
   calls: nish.TlsKeySigner.constructor nish.TlsRecordPools.constructor nish_alloc_struct
-  pointer this: size=112 writesThrough=true captured=false
+  pointer this: size=120 writesThrough=true captured=false
   pointer config: size=40 writesThrough=true captured=true
   stackSites=0 stackLocals=0
   callee +0:18 new TlsRecordPools -> @nish.TlsRecordPools.constructor
@@ -28648,7 +28651,7 @@ function TlsTcpServer.build(this: TlsTcpServer): TlsRecordServer -> @nish.TlsTcp
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=200
   sharedWrite: +0:5
   calls: nish.TlsServer.enableTickets nish.TlsTcpServer.make nish_array_grow
-  pointer this: size=112 writesThrough=false captured=false passedTo=nish.TlsTcpServer.make#0
+  pointer this: size=120 writesThrough=false captured=false passedTo=nish.TlsTcpServer.make#0
   stackSites=0 stackLocals=0
   local -1:11 random: u8[] (const)
   local +1:11 conn: TlsRecordServer (const)
@@ -28658,7 +28661,7 @@ function TlsTcpServer.make(this: TlsTcpServer, random: u8[]): TlsRecordServer ->
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=200
   sharedWrite: via nish.TlsRecordServer.constructor
   calls: nish.TlsRecordServer.borrowFrom nish.TlsRecordServer.constructor nish.TlsServer.constructor nish_alloc_struct
-  pointer this: size=112 writesThrough=false captured=false
+  pointer this: size=120 writesThrough=false captured=false
   pointer random: size=0 writesThrough=true captured=true passedTo=nish.TlsServer.constructor#2
   stackSites=0 stackLocals=0
   local +0:11 zeros: u8[] (const)
@@ -28668,57 +28671,57 @@ function TlsTcpServer.make(this: TlsTcpServer, random: u8[]): TlsRecordServer ->
   callee +2:5 TlsRecordServer.borrowFrom -> @nish.TlsRecordServer.borrowFrom
 function TlsTcpServer.size(this: TlsTcpServer): i32 -> @nish.TlsTcpServer.size [exported method]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
-  pointer this: size=112 writesThrough=false captured=false
+  pointer this: size=120 writesThrough=false captured=false
   stackSites=0 stackLocals=0
 function TlsTcpServer.busy(this: TlsTcpServer): i32 -> @nish.TlsTcpServer.busy [exported method]
   facts: effect=read willReturn=true hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
-  pointer this: size=112 writesThrough=false captured=false
+  pointer this: size=120 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:9 n: u32 (let)
   local +1:16 fd: i32 (const)
 function TlsTcpServer.holds(this: TlsTcpServer, slot: i32): boolean -> @nish.TlsTcpServer.holds [exported method]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: slot
-  pointer this: size=112 writesThrough=false captured=false
+  pointer this: size=120 writesThrough=false captured=false
   stackSites=0 stackLocals=0
 function TlsTcpServer.fd(this: TlsTcpServer, slot: i32): i32 -> @nish.TlsTcpServer.fd [exported method]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: slot
-  pointer this: size=112 writesThrough=false captured=false
+  pointer this: size=120 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:11 fds: i32[] (const)
 function TlsTcpServer.live(this: TlsTcpServer, slot: i32): TlsRecordServer | null -> @nish.TlsTcpServer.live [exported method]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: slot
-  pointer this: size=112 writesThrough=false captured=false
+  pointer this: size=120 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:11 fds: i32[] (const)
   local +1:11 conns: TlsRecordServer[] (const)
 function TlsTcpServer.lingerOf(this: TlsTcpServer, slot: i32): i32 -> @nish.TlsTcpServer.lingerOf [exported method]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: slot
-  pointer this: size=112 writesThrough=false captured=false
+  pointer this: size=120 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:11 lingered: i32[] (const)
 function TlsTcpServer.setLinger(this: TlsTcpServer, slot: i32, linger: i32): void -> @nish.TlsTcpServer.setLinger [exported method]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
   escaping: linger slot
-  pointer this: size=112 writesThrough=false captured=false
+  pointer this: size=120 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local -2:11 lingered: i32[] (const)
 function TlsTcpServer.touch(this: TlsTcpServer, slot: i32, now: i64): void -> @nish.TlsTcpServer.touch [exported method]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
   escaping: now slot
-  pointer this: size=112 writesThrough=false captured=false
+  pointer this: size=120 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local -2:11 lastActive: i64[] (const)
 function TlsTcpServer.mark(this: TlsTcpServer, slot: i32, fd: i32, now: i64): boolean -> @nish.TlsTcpServer.mark [exported method]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   escaping: fd now slot
-  pointer this: size=112 writesThrough=false captured=false
+  pointer this: size=120 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local -11:11 fds: i32[] (const)
   local -10:11 lingered: i32[] (const)
@@ -28728,7 +28731,7 @@ function TlsTcpServer.connection(this: TlsTcpServer, slot: i32): TlsRecordServer
   sharedWrite: +0:5
   escaping: slot
   calls: nish.TlsTcpServer.make
-  pointer this: size=112 writesThrough=true captured=false passedTo=nish.TlsTcpServer.make#0
+  pointer this: size=120 writesThrough=true captured=false passedTo=nish.TlsTcpServer.make#0
   stackSites=0 stackLocals=0
   local -9:11 index: i32 (const)
   local -5:11 vacant: TlsRecordServer | null (const)
@@ -28738,7 +28741,7 @@ function TlsTcpServer.accept(this: TlsTcpServer, serverRandom: u8[], ephemeralPr
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:21
   calls: nish.TlsRecordServer.start nish.TlsServer.restart nish.TlsTcpServer.build nish.TlsTcpServer.mark nish_array_grow nish_monotonic_nanos nish_net_close nish_tcp_accept
-  pointer this: size=112 writesThrough=false captured=false passedTo=nish.TlsTcpServer.build#0 nish.TlsTcpServer.mark#0
+  pointer this: size=120 writesThrough=false captured=false passedTo=nish.TlsTcpServer.build#0 nish.TlsTcpServer.mark#0
   pointer serverRandom: size=0 writesThrough=false captured=false
   pointer ephemeralPrivate: size=0 writesThrough=true captured=false passedTo=nish.TlsServer.restart#2
   stackSites=0 stackLocals=0
@@ -28759,7 +28762,7 @@ function TlsTcpServer.readable(this: TlsTcpServer, slot: i32): i32 -> @nish.TlsT
   sharedWrite: +0:22
   escaping: slot
   calls: nish.TlsRecordServer.abort nish.TlsRecordServer.end nish.TlsRecordServer.receive nish.TlsRecordServer.space nish.TlsTcpServer.drain nish.TlsTcpServer.fd nish.TlsTcpServer.flush nish.TlsTcpServer.lingerOf nish.TlsTcpServer.live nish.TlsTcpServer.touch nish_monotonic_nanos nish_net_read nish_panic_slice
-  pointer this: size=112 writesThrough=false captured=false passedTo=nish.TlsTcpServer.live#0 nish.TlsTcpServer.lingerOf#0 nish.TlsTcpServer.drain#0 nish.TlsTcpServer.touch#0 nish.TlsTcpServer.fd#0 nish.TlsTcpServer.flush#0
+  pointer this: size=120 writesThrough=false captured=false passedTo=nish.TlsTcpServer.live#0 nish.TlsTcpServer.lingerOf#0 nish.TlsTcpServer.drain#0 nish.TlsTcpServer.touch#0 nish.TlsTcpServer.fd#0 nish.TlsTcpServer.flush#0
   stackSites=0 stackLocals=0
   local -20:11 conn: TlsRecordServer | null (const)
   callee -20:42 TlsTcpServer.live -> @nish.TlsTcpServer.live
@@ -28781,7 +28784,7 @@ function TlsTcpServer.writable(this: TlsTcpServer, slot: i32): i32 -> @nish.TlsT
   sharedWrite: via nish.TlsTcpServer.touch
   escaping: slot
   calls: nish.TlsTcpServer.flush nish.TlsTcpServer.holds nish.TlsTcpServer.lingerOf nish.TlsTcpServer.touch nish_monotonic_nanos
-  pointer this: size=112 writesThrough=false captured=false passedTo=nish.TlsTcpServer.holds#0 nish.TlsTcpServer.lingerOf#0 nish.TlsTcpServer.touch#0 nish.TlsTcpServer.flush#0
+  pointer this: size=120 writesThrough=false captured=false passedTo=nish.TlsTcpServer.holds#0 nish.TlsTcpServer.lingerOf#0 nish.TlsTcpServer.touch#0 nish.TlsTcpServer.flush#0
   stackSites=0 stackLocals=0
   callee +0:10 TlsTcpServer.holds -> @nish.TlsTcpServer.holds
   callee +5:9 TlsTcpServer.lingerOf -> @nish.TlsTcpServer.lingerOf
@@ -28792,7 +28795,7 @@ function TlsTcpServer.flush(this: TlsTcpServer, slot: i32): i32 -> @nish.TlsTcpS
   sharedWrite: via nish.TlsTcpServer.send
   escaping: slot
   calls: nish.TlsTcpServer.holds nish.TlsTcpServer.linger nish.TlsTcpServer.lingerInterest nish.TlsTcpServer.lingerOf nish.TlsTcpServer.send
-  pointer this: size=112 writesThrough=false captured=false passedTo=nish.TlsTcpServer.holds#0 nish.TlsTcpServer.lingerOf#0 nish.TlsTcpServer.lingerInterest#0 nish.TlsTcpServer.send#0 nish.TlsTcpServer.linger#0
+  pointer this: size=120 writesThrough=false captured=false passedTo=nish.TlsTcpServer.holds#0 nish.TlsTcpServer.lingerOf#0 nish.TlsTcpServer.lingerInterest#0 nish.TlsTcpServer.send#0 nish.TlsTcpServer.linger#0
   stackSites=0 stackLocals=0
   callee +0:10 TlsTcpServer.holds -> @nish.TlsTcpServer.holds
   callee +3:9 TlsTcpServer.lingerOf -> @nish.TlsTcpServer.lingerOf
@@ -28805,7 +28808,7 @@ function TlsTcpServer.send(this: TlsTcpServer, slot: i32): i32 -> @nish.TlsTcpSe
   sharedWrite: via nish.TlsRecordServer.abort
   escaping: slot
   calls: nish.TlsRecordServer.abort nish.TlsRecordServer.consume nish.TlsRecordServer.interest nish.TlsTcpServer.fd nish.TlsTcpServer.live nish_net_write nish_panic_slice
-  pointer this: size=112 writesThrough=false captured=false passedTo=nish.TlsTcpServer.live#0 nish.TlsTcpServer.fd#0
+  pointer this: size=120 writesThrough=false captured=false passedTo=nish.TlsTcpServer.live#0 nish.TlsTcpServer.fd#0
   stackSites=0 stackLocals=0
   local +0:11 conn: TlsRecordServer | null (const)
   callee +0:42 TlsTcpServer.live -> @nish.TlsTcpServer.live
@@ -28824,7 +28827,7 @@ function TlsTcpServer.linger(this: TlsTcpServer, slot: i32): i32 -> @nish.TlsTcp
   sharedWrite: via nish_net_shutdown
   escaping: slot
   calls: nish.TlsRecordServer.release nish.TlsRecordServer.wipeKeys nish.TlsTcpServer.drain nish.TlsTcpServer.fd nish.TlsTcpServer.live nish.TlsTcpServer.setLinger nish_net_shutdown
-  pointer this: size=112 writesThrough=false captured=false passedTo=nish.TlsTcpServer.live#0 nish.TlsTcpServer.fd#0 nish.TlsTcpServer.setLinger#0 nish.TlsTcpServer.setLinger#0 nish.TlsTcpServer.drain#0
+  pointer this: size=120 writesThrough=false captured=false passedTo=nish.TlsTcpServer.live#0 nish.TlsTcpServer.fd#0 nish.TlsTcpServer.setLinger#0 nish.TlsTcpServer.setLinger#0 nish.TlsTcpServer.drain#0
   stackSites=0 stackLocals=0
   local +0:11 conn: TlsRecordServer | null (const)
   callee +0:42 TlsTcpServer.live -> @nish.TlsTcpServer.live
@@ -28839,10 +28842,11 @@ function TlsTcpServer.drain(this: TlsTcpServer, slot: i32): i32 -> @nish.TlsTcpS
   sharedWrite: +0:22
   escaping: slot
   calls: nish.TlsTcpServer.fd nish.TlsTcpServer.lingerOf nish.TlsTcpServer.setLinger nish_net_read nish_panic_slice
-  pointer this: size=112 writesThrough=false captured=false passedTo=nish.TlsTcpServer.fd#0 nish.TlsTcpServer.lingerOf#0 nish.TlsTcpServer.setLinger#0 nish.TlsTcpServer.setLinger#0
+  pointer this: size=120 writesThrough=false captured=false passedTo=nish.TlsTcpServer.fd#0 nish.TlsTcpServer.lingerOf#0 nish.TlsTcpServer.setLinger#0 nish.TlsTcpServer.setLinger#0
   stackSites=0 stackLocals=0
-  local -3:11 fd: i32 (const)
-  callee -3:21 TlsTcpServer.fd -> @nish.TlsTcpServer.fd
+  local -4:11 fd: i32 (const)
+  callee -4:21 TlsTcpServer.fd -> @nish.TlsTcpServer.fd
+  local -3:11 most: i32 (const)
   local -2:9 seen: i32 (let)
   callee -2:21 TlsTcpServer.lingerOf -> @nish.TlsTcpServer.lingerOf
   local +0:13 n: i32 (const)
@@ -28853,22 +28857,30 @@ function TlsTcpServer.lingering(this: TlsTcpServer, slot: i32): boolean -> @nish
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: slot
   calls: nish.TlsTcpServer.holds nish.TlsTcpServer.lingerOf
-  pointer this: size=112 writesThrough=false captured=false passedTo=nish.TlsTcpServer.holds#0 nish.TlsTcpServer.lingerOf#0
+  pointer this: size=120 writesThrough=false captured=false passedTo=nish.TlsTcpServer.holds#0 nish.TlsTcpServer.lingerOf#0
   stackSites=0 stackLocals=0
   callee +0:12 TlsTcpServer.holds -> @nish.TlsTcpServer.holds
   callee +0:32 TlsTcpServer.lingerOf -> @nish.TlsTcpServer.lingerOf
+function TlsTcpServer.drained(this: TlsTcpServer, slot: i32): i32 -> @nish.TlsTcpServer.drained [exported method]
+  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  escaping: slot
+  calls: nish.TlsTcpServer.holds nish.TlsTcpServer.lingerOf
+  pointer this: size=120 writesThrough=false captured=false passedTo=nish.TlsTcpServer.holds#0 nish.TlsTcpServer.lingerOf#0
+  stackSites=0 stackLocals=0
+  callee +0:12 TlsTcpServer.holds -> @nish.TlsTcpServer.holds
+  callee +0:31 TlsTcpServer.lingerOf -> @nish.TlsTcpServer.lingerOf
 function TlsTcpServer.lingerInterest(this: TlsTcpServer, slot: i32): i32 -> @nish.TlsTcpServer.lingerInterest [exported method]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: slot
   calls: nish.TlsTcpServer.lingerOf
-  pointer this: size=112 writesThrough=false captured=false passedTo=nish.TlsTcpServer.lingerOf#0
+  pointer this: size=120 writesThrough=false captured=false passedTo=nish.TlsTcpServer.lingerOf#0
   stackSites=0 stackLocals=0
   callee +0:12 TlsTcpServer.lingerOf -> @nish.TlsTcpServer.lingerOf
 function TlsTcpServer.interest(this: TlsTcpServer, slot: i32): i32 -> @nish.TlsTcpServer.interest [exported method]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: slot
   calls: nish.TlsRecordServer.interest nish.TlsTcpServer.lingerInterest nish.TlsTcpServer.lingerOf nish.TlsTcpServer.live
-  pointer this: size=112 writesThrough=false captured=false passedTo=nish.TlsTcpServer.live#0 nish.TlsTcpServer.lingerOf#0 nish.TlsTcpServer.lingerInterest#0
+  pointer this: size=120 writesThrough=false captured=false passedTo=nish.TlsTcpServer.live#0 nish.TlsTcpServer.lingerOf#0 nish.TlsTcpServer.lingerInterest#0
   stackSites=0 stackLocals=0
   local +0:11 conn: TlsRecordServer | null (const)
   callee +0:42 TlsTcpServer.live -> @nish.TlsTcpServer.live
@@ -28879,7 +28891,7 @@ function TlsTcpServer.signatureInput(this: TlsTcpServer, slot: i32): u8[] | null
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: slot
   calls: nish.TlsRecordServer.signatureInput nish.TlsTcpServer.live
-  pointer this: size=112 writesThrough=false captured=false passedTo=nish.TlsTcpServer.live#0
+  pointer this: size=120 writesThrough=false captured=false passedTo=nish.TlsTcpServer.live#0
   stackSites=0 stackLocals=0
   local +0:11 conn: TlsRecordServer | null (const)
   callee +0:42 TlsTcpServer.live -> @nish.TlsTcpServer.live
@@ -28889,7 +28901,7 @@ function TlsTcpServer.sign(this: TlsTcpServer, slot: i32, signature: u8[]): i32 
   sharedWrite: via nish.TlsRecordServer.sign
   escaping: slot
   calls: nish.TlsRecordServer.sign nish.TlsTcpServer.flush nish.TlsTcpServer.live
-  pointer this: size=112 writesThrough=false captured=false passedTo=nish.TlsTcpServer.live#0 nish.TlsTcpServer.flush#0
+  pointer this: size=120 writesThrough=false captured=false passedTo=nish.TlsTcpServer.live#0 nish.TlsTcpServer.flush#0
   pointer signature: size=0 writesThrough=false captured=false passedTo=nish.TlsRecordServer.sign#1
   stackSites=0 stackLocals=0
   local +0:11 conn: TlsRecordServer | null (const)
@@ -28901,7 +28913,7 @@ function TlsTcpServer.signKey(this: TlsTcpServer, slot: i32, key: Secret<u8[]>):
   sharedWrite: via nish.TlsKeySigner.sign
   escaping: slot
   calls: nish.TlsKeySigner.sign nish.TlsRecordServer.fail nish.TlsTcpServer.flush nish.TlsTcpServer.interest nish.TlsTcpServer.live nish.TlsTcpServer.sign nish.TlsTcpServer.signatureInput
-  pointer this: size=112 writesThrough=false captured=false passedTo=nish.TlsTcpServer.signatureInput#0 nish.TlsTcpServer.interest#0 nish.TlsTcpServer.live#0 nish.TlsTcpServer.flush#0 nish.TlsTcpServer.sign#0
+  pointer this: size=120 writesThrough=false captured=false passedTo=nish.TlsTcpServer.signatureInput#0 nish.TlsTcpServer.interest#0 nish.TlsTcpServer.live#0 nish.TlsTcpServer.flush#0 nish.TlsTcpServer.sign#0
   pointer key: size=8 writesThrough=false captured=false passedTo=nish.TlsKeySigner.sign#1
   stackSites=0 stackLocals=0
   local +0:11 input: u8[] | null (const)
@@ -28919,7 +28931,7 @@ function TlsTcpServer.signP256(this: TlsTcpServer, slot: i32, key: Secret<u8[]>)
   sharedWrite: via nish.TlsTcpServer.signKey
   escaping: slot
   calls: nish.TlsTcpServer.signKey
-  pointer this: size=112 writesThrough=false captured=false passedTo=nish.TlsTcpServer.signKey#0
+  pointer this: size=120 writesThrough=false captured=false passedTo=nish.TlsTcpServer.signKey#0
   pointer key: size=8 writesThrough=false captured=false passedTo=nish.TlsTcpServer.signKey#2
   stackSites=0 stackLocals=0
   callee +0:12 TlsTcpServer.signKey -> @nish.TlsTcpServer.signKey
@@ -28927,7 +28939,7 @@ function TlsTcpServer.enableTickets(this: TlsTcpServer): void -> @nish.TlsTcpSer
   facts: effect=write willReturn=true hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   calls: nish.TlsServer.enableTickets
-  pointer this: size=112 writesThrough=true captured=false
+  pointer this: size=120 writesThrough=true captured=false
   stackSites=0 stackLocals=0
   local +1:16 x: TlsRecordServer (const)
   callee +2:7 TlsServer.enableTickets -> @nish.TlsServer.enableTickets
@@ -28936,7 +28948,7 @@ function TlsTcpServer.resume(this: TlsTcpServer, slot: i32, current: Secret<u8[]
   sharedWrite: via nish.TlsRecordServer.resume
   escaping: now slot
   calls: nish.TlsRecordServer.resume nish.TlsTcpServer.flush nish.TlsTcpServer.live
-  pointer this: size=112 writesThrough=false captured=false passedTo=nish.TlsTcpServer.live#0 nish.TlsTcpServer.flush#0
+  pointer this: size=120 writesThrough=false captured=false passedTo=nish.TlsTcpServer.live#0 nish.TlsTcpServer.flush#0
   pointer current: size=8 writesThrough=false captured=false passedTo=nish.TlsRecordServer.resume#1
   pointer currentInfo: size=32 writesThrough=false captured=false passedTo=nish.TlsRecordServer.resume#2
   pointer previous: size=8 writesThrough=false captured=false passedTo=nish.TlsRecordServer.resume#3
@@ -28952,7 +28964,7 @@ function TlsTcpServer.issue(this: TlsTcpServer, slot: i32, key: Secret<u8[]>, in
   sharedWrite: via nish.TlsRecordServer.issue
   escaping: now slot
   calls: nish.TlsRecordServer.issue nish.TlsTcpServer.flush nish.TlsTcpServer.live
-  pointer this: size=112 writesThrough=false captured=false passedTo=nish.TlsTcpServer.live#0 nish.TlsTcpServer.flush#0
+  pointer this: size=120 writesThrough=false captured=false passedTo=nish.TlsTcpServer.live#0 nish.TlsTcpServer.flush#0
   pointer key: size=8 writesThrough=false captured=false passedTo=nish.TlsRecordServer.issue#1
   pointer info: size=32 writesThrough=true captured=false passedTo=nish.TlsRecordServer.issue#2
   stackSites=0 stackLocals=0
@@ -28965,7 +28977,7 @@ function TlsTcpServer.read(this: TlsTcpServer, slot: i32, buf: u8[], off: i32, l
   sharedWrite: via nish.TlsRecordServer.read
   escaping: len off slot
   calls: nish.TlsRecordServer.read nish.TlsTcpServer.flush nish.TlsTcpServer.live
-  pointer this: size=112 writesThrough=false captured=false passedTo=nish.TlsTcpServer.live#0 nish.TlsTcpServer.flush#0
+  pointer this: size=120 writesThrough=false captured=false passedTo=nish.TlsTcpServer.live#0 nish.TlsTcpServer.flush#0
   pointer buf: size=0 writesThrough=true captured=false passedTo=nish.TlsRecordServer.read#1
   stackSites=0 stackLocals=0
   local +0:11 conn: TlsRecordServer | null (const)
@@ -28978,7 +28990,7 @@ function TlsTcpServer.write(this: TlsTcpServer, slot: i32, data: u8[], off: i32,
   sharedWrite: via nish.TlsRecordServer.write
   escaping: len off slot
   calls: nish.TlsRecordServer.write nish.TlsTcpServer.flush nish.TlsTcpServer.live
-  pointer this: size=112 writesThrough=false captured=false passedTo=nish.TlsTcpServer.live#0 nish.TlsTcpServer.flush#0
+  pointer this: size=120 writesThrough=false captured=false passedTo=nish.TlsTcpServer.live#0 nish.TlsTcpServer.flush#0
   pointer data: size=0 writesThrough=false captured=false passedTo=nish.TlsRecordServer.write#1
   stackSites=0 stackLocals=0
   local +0:11 conn: TlsRecordServer | null (const)
@@ -28991,7 +29003,7 @@ function TlsTcpServer.keyUpdate(this: TlsTcpServer, slot: i32, requestPeer: bool
   sharedWrite: via nish.TlsRecordServer.keyUpdate
   escaping: requestPeer slot
   calls: nish.TlsRecordServer.keyUpdate nish.TlsTcpServer.flush nish.TlsTcpServer.live
-  pointer this: size=112 writesThrough=false captured=false passedTo=nish.TlsTcpServer.live#0 nish.TlsTcpServer.flush#0
+  pointer this: size=120 writesThrough=false captured=false passedTo=nish.TlsTcpServer.live#0 nish.TlsTcpServer.flush#0
   stackSites=0 stackLocals=0
   local +0:11 conn: TlsRecordServer | null (const)
   callee +0:42 TlsTcpServer.live -> @nish.TlsTcpServer.live
@@ -29003,7 +29015,7 @@ function TlsTcpServer.shutdown(this: TlsTcpServer, slot: i32): i32 -> @nish.TlsT
   sharedWrite: via nish.TlsRecordServer.close
   escaping: slot
   calls: nish.TlsRecordServer.close nish.TlsTcpServer.flush nish.TlsTcpServer.live
-  pointer this: size=112 writesThrough=false captured=false passedTo=nish.TlsTcpServer.live#0 nish.TlsTcpServer.flush#0
+  pointer this: size=120 writesThrough=false captured=false passedTo=nish.TlsTcpServer.live#0 nish.TlsTcpServer.flush#0
   stackSites=0 stackLocals=0
   local +0:11 conn: TlsRecordServer | null (const)
   callee +0:42 TlsTcpServer.live -> @nish.TlsTcpServer.live
@@ -29014,7 +29026,7 @@ function TlsTcpServer.close(this: TlsTcpServer, slot: i32): void -> @nish.TlsTcp
   sharedWrite: +0:5
   escaping: slot
   calls: nish.TlsRecordServer.close nish.TlsRecordServer.release nish.TlsRecordServer.wipeKeys nish.TlsTcpServer.fd nish.TlsTcpServer.lingerOf nish.TlsTcpServer.live nish.TlsTcpServer.mark nish.TlsTcpServer.send nish_array_grow nish_net_close
-  pointer this: size=112 writesThrough=false captured=false passedTo=nish.TlsTcpServer.live#0 nish.TlsTcpServer.lingerOf#0 nish.TlsTcpServer.send#0 nish.TlsTcpServer.fd#0 nish.TlsTcpServer.mark#0
+  pointer this: size=120 writesThrough=false captured=false passedTo=nish.TlsTcpServer.live#0 nish.TlsTcpServer.lingerOf#0 nish.TlsTcpServer.send#0 nish.TlsTcpServer.fd#0 nish.TlsTcpServer.mark#0
   stackSites=0 stackLocals=0
   local -10:11 conn: TlsRecordServer | null (const)
   callee -10:42 TlsTcpServer.live -> @nish.TlsTcpServer.live
@@ -29030,7 +29042,7 @@ function TlsTcpServer.expire(this: TlsTcpServer, now: i64): i32 -> @nish.TlsTcpS
   sharedWrite: via nish.TlsTcpServer.close
   escaping: now
   calls: nish.TlsTcpServer.close nish.TlsTcpServer.idle
-  pointer this: size=112 writesThrough=false captured=false passedTo=nish.TlsTcpServer.idle#0 nish.TlsTcpServer.close#0
+  pointer this: size=120 writesThrough=false captured=false passedTo=nish.TlsTcpServer.idle#0 nish.TlsTcpServer.close#0
   stackSites=0 stackLocals=0
   local +0:11 limit: i64 (const)
   local +2:9 n: u32 (let)
@@ -29040,7 +29052,7 @@ function TlsTcpServer.expire(this: TlsTcpServer, now: i64): i32 -> @nish.TlsTcpS
 function TlsTcpServer.idle(this: TlsTcpServer, slot: i32, now: i64, limit: i64): boolean -> @nish.TlsTcpServer.idle [exported method]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: slot
-  pointer this: size=112 writesThrough=false captured=false
+  pointer this: size=120 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:11 fds: i32[] (const)
   local +1:11 lastActive: i64[] (const)

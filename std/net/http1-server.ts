@@ -793,7 +793,9 @@ export class Http1Config {
   lingerTimeout: i32 = 2000
   /**
    * The most bytes a refused slot drains before it is closed whatever is
-   * left (RFC 9112 §9.6); 0 closes at once, without a lingering close.
+   * left (RFC 9112 §9.6); 0 closes at once, without a lingering close. Over TLS
+   * every close the server starts lingers: this is its limit too, but 0 turns
+   * off only the wait of a graceful stop, and the others keep 65,536.
    */
   lingerBytes: i32 = 65536
   /**
@@ -3722,10 +3724,11 @@ export class Http1Server {
    * to answers with a reset, which destroys what the client has not yet read
    * of the last answer. Calling it again changes nothing.
    *
-   * A slot that has neither sent nor received for `lingerTimeout`, and has
-   * nothing waiting to be read, does not linger: whether the kernel still
+   * A slot at rest that has neither sent nor received for `lingerTimeout`, and
+   * has nothing waiting to be read, does not linger: whether the kernel still
    * holds its last answer cannot be asked, and that long without a byte is
-   * taken to mean that it does not.
+   * taken to mean that it does not. A slot that has read part of a request is
+   * not at rest, and lingers however long it has been quiet.
    *
    * @param slot the slot `accept` answered, with no request open on it
    * @returns true when the slot is being finished, for `flush` to carry on with; false when the program should close it as it is: a free or quiet slot, one whose client has gone, a WebSocket, or `lingerBytes` of 0
@@ -4033,6 +4036,9 @@ export class Http1TlsServer {
     // reaches no connection built here.
     this.config = http1ConfigCopy(config)
     this.tls = new TlsTcpServer(tlsConfig, listener, size)
+    if (config.lingerBytes > 0) {
+      this.tls.lingerLimit = config.lingerBytes
+    }
     this.connections = []
     this.outputs = new Http1OutputPool(config.outputSize)
     this.inputs = new Http1OutputPool(HTTP1_FIRST_INPUT)
@@ -4355,7 +4361,8 @@ export class Http1TlsServer {
    * `Http1Server.finish` for a TLS slot: the answer's records and
    * `close_notify` are sent, and then the slot lingers. A slot whose
    * handshake is not finished, or chose another protocol, is the program's
-   * to close, and so is one that is quiet, which is sent `close_notify` here.
+   * to close, and so is one that is quiet with nothing of the client's waiting
+   * to be read, which is sent `close_notify` here.
    *
    * @param slot the slot `accept` answered, with no request open on it
    * @returns true when the slot is being finished, for `flush` to carry on with; false when the program should close it as it is
@@ -4374,8 +4381,12 @@ export class Http1TlsServer {
     }
     const sent: boolean = !conn.wantsWrite() && (this.tls.interest(slot) & TLS_RECORD_WANT_WRITE) === 0
     if (sent && http1ServerPast(monotonicNanos(), conn.lastActive, this.config.lingerTimeout)) {
-      this.tls.shutdown(slot)
-      return false
+      // `shutdown` has read what the client sent meanwhile: nothing, or a
+      // linger already over, closes now. Anything else says that the client is
+      // still there, and a close here would answer its next byte with a reset.
+      if (this.tls.shutdown(slot) === TLS_RECORD_DONE || this.tls.drained(slot) === 0) {
+        return false
+      }
     }
     conn.finish()
     return conn.isFinishing()

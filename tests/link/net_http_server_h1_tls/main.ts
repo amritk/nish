@@ -19,7 +19,9 @@
 //   6. `drain` closes an idle TLS connection, and one answering an 8 MiB
 //      body to a client reading slowly only after its last byte is sent,
 //      its next request unread and unanswered or not; a client that trickles
-//      for ever goes at `lingerTimeout`, one quiet that long goes at once.
+//      for ever goes at `lingerTimeout`, one that sends much at
+//      `lingerBytes`, one quiet for `lingerTimeout` at once, unless its next
+//      request waits unread.
 //   7. The TLS listener listened first, so its records start at 0: a second
 //      connection on record 1, a `Connection: close` answered and shut down
 //      with close_notify, and a cleartext request on the records after.
@@ -36,6 +38,13 @@ import { textOf } from "../crypto_x509/hex"
 import { headerOf } from "../net_serve/client"
 import { H1TlsClient } from "./client"
 import { BIG_LENGTH, PART_LENGTH, Rig } from "./rig"
+
+/**
+ * The most milliseconds a stop may take with a `lingerTimeout` of 300: that
+ * and the one-second sweep after it, with room for a slow machine. Under the
+ * 9 seconds a linger of 30 times the setting would take.
+ */
+const STOPPED: i64 = 5000
 
 /** Whether `response` is a 200 whose body is `body`, with `alt-svc` naming `quicPort`. */
 const okWith = (response: string, body: string, quicPort: i32): boolean =>
@@ -178,6 +187,33 @@ const drainsLate = (t: Suite, key: Secret<u8[]>, after: boolean): void => {
   t.ok("the slot closes once the client hangs up", settles(rig, key))
 }
 
+/** 6: a drain behind an answer its client has left unread for longer than `lingerTimeout`, with its next request just sent, and one more sent `again` after the drain. */
+const drainsQuietLate = (t: Suite, key: Secret<u8[]>, again: boolean): void => {
+  const config = new Http1Config()
+  config.lingerTimeout = 300
+  const rig = new Rig(new HttpServerLimits(), [H1_ALPN], config, 4, false)
+  const c = new H1TlsClient(rig)
+  const what: string = again ? "two more requests, one before the drain and one after" : "another request before the drain"
+  t.ok(`lingerTimeout 300: a 300,000-byte answer left unread for longer, then ${what}`, c.handshake(rig.port, [H1_ALPN], key))
+  c.request("GET /part HTTP/1.1\r\nHost: a\r\n\r\n", key)
+  const until: i64 = monotonicNanos() + 600000000
+  while (monotonicNanos() < until) {
+    rig.step(20, key)
+  }
+  c.request("GET /hello HTTP/1.1\r\nHost: a\r\n\r\n", key)
+  rig.h.drain()
+  if (again) {
+    c.request("GET /hello HTTP/1.1\r\nHost: a\r\n\r\n", key)
+  }
+  const total: i32 = c.count(key)
+  const end: i32 = toI32(textOf(c.plain).indexOf("\r\n\r\n"))
+  t.eqI32("every body byte still arrives", total - (end + 4), PART_LENGTH)
+  t.eqStr("then close_notify", c.alerts.join(","), "1 0")
+  t.eqI32("and no late request is taken", rig.taken, 1)
+  c.hangUp()
+  t.ok("the slot closes once the client hangs up", settles(rig, key))
+}
+
 /** 6: how long a TLS client can keep a stopping server. */
 const drainsBounded = (t: Suite, key: Secret<u8[]>): void => {
   const config = new Http1Config()
@@ -191,7 +227,7 @@ const drainsBounded = (t: Suite, key: Secret<u8[]>): void => {
   const from: i64 = monotonicNanos()
   let ms: i64 = 0
   let sent: i64 = 0
-  while (rig.h.connections() > 0 && ms < 20000) {
+  while (rig.h.connections() > 0 && ms < STOPPED) {
     // A record every 10 ms: sent as fast as the loop turns, they would reach `lingerBytes` first.
     if (ms / 10 >= sent) {
       c.request("G", key)
@@ -201,7 +237,7 @@ const drainsBounded = (t: Suite, key: Secret<u8[]>): void => {
     ms = (monotonicNanos() - from) / 1000000
   }
   t.ok("a client that trickles after the drain is given lingerTimeout", ms >= 300)
-  t.ok("and no longer than that and the sweep after it", ms < 20000)
+  t.ok("and no longer than that and the sweep after it", ms < STOPPED)
   c.hangUp()
 
   const quiet = new Rig(new HttpServerLimits(), [H1_ALPN], config, 4, false)
@@ -217,6 +253,35 @@ const drainsBounded = (t: Suite, key: Secret<u8[]>): void => {
   t.eqI32("a client quiet that long is ended by the drain at once", quiet.h.connections(), 0)
   t.ok("with close_notify", q.untilClosed(key) && q.alerts.join(",") === "1 0")
   q.hangUp()
+}
+
+/** 6: a TLS client that sends `bytes` after the drain, held to a `lingerBytes` of `limit` alone: whether that `ends` it. */
+const drainsBytes = (t: Suite, key: Secret<u8[]>, limit: i32, bytes: i32, ends: boolean): void => {
+  const config = new Http1Config()
+  config.lingerTimeout = 60000
+  config.lingerBytes = limit
+  const rig = new Rig(new HttpServerLimits(), [H1_ALPN], config, 4, false)
+  const c = new H1TlsClient(rig)
+  t.ok(`lingerBytes ${limit}: a request answered`, c.handshake(rig.port, [H1_ALPN], key))
+  c.request("GET /hello HTTP/1.1\r\nHost: a\r\n\r\n", key)
+  t.ok("200 hello", okWith(c.response(key), "hello", rig.quicPort))
+  rig.h.drain()
+  const g: string[] = []
+  for (let i: i32 = 0; i < 1024; i++) {
+    g.push("G")
+  }
+  const some: string = g.join("")
+  for (let sent: i32 = 0; sent < bytes && rig.h.connections() > 0; sent += 1024) {
+    c.request(some, key)
+    rig.step(5, key)
+  }
+  const until: i64 = monotonicNanos() + 300000000
+  while (rig.h.connections() > 0 && monotonicNanos() < until) {
+    rig.step(20, key)
+  }
+  t.eqI32(`${bytes} bytes sent after the drain ${ends ? "end it" : "do not end it"}`, rig.h.connections(), ends ? 0 : 1)
+  c.hangUp()
+  t.ok("the slot closes once the client hangs up", settles(rig, key))
 }
 
 /** 7: the TLS listener listened before the cleartext one. */
@@ -295,7 +360,11 @@ export const main = (): i32 => {
   drainsLarge(t, key)
   drainsLate(t, key, false)
   drainsLate(t, key, true)
+  drainsQuietLate(t, key, false)
+  drainsQuietLate(t, key, true)
   drainsBounded(t, key)
+  drainsBytes(t, key, 1024, 4096, true)
+  drainsBytes(t, key, 262144, 131072, false)
   tlsFirst(t, key)
   wipe(key)
   return t.done()

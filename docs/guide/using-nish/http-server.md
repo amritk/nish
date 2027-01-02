@@ -708,9 +708,14 @@ the end of an answer.
 The wait ends at `lingerBytes` (64 KiB by default) or
 `lingerTimeout` (2 s by default) of the listener's `Http1Config`, which the
 server checks once a second, so it lasts at most `lingerTimeout` plus one
-second. A connection quiet for longer than `lingerTimeout` closes without
-the wait, and `lingerBytes: 0` turns the wait off. A client that stays
-connected past the wait, or is still sending, can lose what it has not read.
+second. A connection that is between requests and has been quiet for longer
+than `lingerTimeout` closes without the wait, and `lingerBytes: 0` turns the
+wait off. A client that stays connected past the wait, or sends more than
+`lingerBytes`, can lose what it has not read.
+
+HTTP/2 over TLS waits for its client in the same way. HTTP/2 over cleartext
+(`listenH2c`) does not: a client that is still sending frames as it reads,
+which most are, can be reset and lose the end of its last answer.
 
 A request the client sends after the drain began is not answered and not
 handed over: after the last answer the client reads the end of the stream
@@ -718,9 +723,14 @@ handed over: after the last answer the client reads the end of the stream
 
 The deadline on the loop is the hard stop: nothing in the server outlasts it,
 because your program stops turning. Set below `lingerTimeout`, it is the
-limit that applies, and a connection still waiting then is cut short. Without one, a client that will not read
-its answer is waited for until `idleTimeout`, and a request you hold until
-you answer it.
+limit that applies, and a connection still waiting then is cut short.
+
+Without a deadline, some connections outlast `lingerTimeout`:
+
+- A client that does not read its answer is waited for until `idleTimeout`.
+- So is a TLS connection that was already closing, after a
+  `Connection: close` answer, when the drain began.
+- A request you hold is waited for until you answer it.
 
 A WebSocket stays open through a drain until you close it, so close each one
 you hold with `closeWebSocket` once you drain. A draining server upgrades no

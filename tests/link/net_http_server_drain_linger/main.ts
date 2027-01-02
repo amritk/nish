@@ -39,6 +39,13 @@ const LONG: i32 = 60000
 /** When a loop gives up, in milliseconds: well past `SHORT` and the sweep after it. */
 const GIVE_UP: i64 = 20000
 
+/**
+ * The most milliseconds a stop may take with a `lingerTimeout` of `SHORT`:
+ * that and the one-second sweep after it, with room for a slow machine. Under
+ * the 9 seconds a linger of 30 times the setting would take.
+ */
+const STOPPED: i64 = 5000
+
 const GET: string = "GET / HTTP/1.1\r\nHost: localhost\r\n\r\n"
 
 /** Milliseconds on the monotonic clock. */
@@ -255,7 +262,7 @@ const bounded = (t: Suite): void => {
   slow.h.drain()
   const ms: i64 = held(slow, a, "x", 10)
   t.ok("a client that trickles for ever is given lingerTimeout", ms >= toI64(SHORT))
-  t.ok("and no longer than that and the sweep after it", ms < GIVE_UP)
+  t.ok("and no longer than that and the sweep after it", ms < STOPPED)
   a.conn.close()
 
   const flood = new Rig(LONG)
@@ -266,7 +273,7 @@ const bounded = (t: Suite): void => {
   for (let k: i32 = 0; k < 1000; k++) {
     some.push("GET / HTTP/1.1\r\n")
   }
-  t.ok("until it has sent lingerBytes", held(flood, b, some.join(""), 0) < GIVE_UP)
+  t.ok("until it has sent lingerBytes", held(flood, b, some.join(""), 0) < STOPPED)
   b.conn.close()
 
   const quiet = new Rig(SHORT)
