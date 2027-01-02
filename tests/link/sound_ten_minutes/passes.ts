@@ -157,10 +157,10 @@ export const play = (withDrums: boolean): Heard => {
     heard.ready = player.fade(PULSE, PULSE_GAIN, 0.0) && player.play("all") && heard.ready
   }
 
+  // Two samples a frame of `LARGEST`: a literal, because a length has to be proven.
   const live = new Array<f32>(5866)
   const other = new Array<f32>(5866)
   let half: i32 = 1
-  let fade: i32 = 0
   let size: i32 = 800
   while (heard.asked < TEN_MINUTES) {
     // Half a bar ahead of the bar that is to follow: the next bar is written
@@ -169,7 +169,8 @@ export const play = (withDrums: boolean): Heard => {
       if (half % 2 !== 0) {
         setBar(composer, half / 2 + 1)
       }
-      if (half % FADE_HALVES === 0 && fade < BARS) {
+      if (half % FADE_HALVES === 0) {
+        const fade = half / FADE_HALVES - 1
         const layer = fadedLayer(fade)
         if (withDrums || layer !== DRUMS) {
           heard.ready = music.fade(layer, fadedGain(fade), FADE_BEATS) && heard.ready
@@ -177,7 +178,6 @@ export const play = (withDrums: boolean): Heard => {
         if (withDrums) {
           heard.ready = player.fade(layer, fadedGain(fade), FADE_BEATS) && heard.ready
         }
-        fade += 1
       }
       half += 1
     }
