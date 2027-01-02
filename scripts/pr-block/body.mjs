@@ -7,7 +7,7 @@
  * turn it into code. Reading the Markdown of a text above it was tried, and each
  * review found one more way to hide the block: do not bring that back. Below the
  * block the text is the author's, and only a heading there that copies one of
- * the block's own is refused.
+ * the block's own, or that is an HTML tag, is refused.
  */
 import { END, Refusal, START } from "./text.mjs"
 
@@ -162,8 +162,20 @@ const UNDERLINE = new RegExp(`^${PREFIX}(?:=+|-+)\\s*$`)
 /** Each underline may make a heading of all the text since a blank line, so many of them repeat it. */
 const MAX_UNDERLINED = 1_000_000
 
-/** Every text of `lines` that could be drawn as a heading, wherever it sits. */
+/**
+ * An HTML heading, by the start of its tag. Where the heading ends takes a browser
+ * to tell, as an attribute or a comment can hold `</h3>`, so its text is never read.
+ */
+const HEADING_TAG = /<h[1-6]\b/i
+
+/** Every text of `lines` that could be drawn as a heading, wherever it sits. Refuses one written as a tag. */
 const headingsOf = (lines) => {
+  const tagged = lines.find((line) => HEADING_TAG.test(line))
+  if (tagged !== undefined) {
+    throw new Refusal(
+      `a heading below the block is an HTML tag, and it has to be written with #: ${JSON.stringify(tagged.trim())}`
+    )
+  }
   const inner = lines.map((line) => line.replace(INNER, "").trimStart())
   const marked = inner.filter((line) => /^#{1,6}(?:\s|$)/.test(line))
   const underlined = []
@@ -180,8 +192,7 @@ const headingsOf = (lines) => {
     }
     from = inner[i].trim() === "" ? i + 1 : from
   }
-  const tagged = inner.join("\n").match(/<h[1-6]\b[\s\S]*?(?:<\/h[1-6]|$)/gi) ?? []
-  return [...marked, ...underlined, ...tagged]
+  return [...marked, ...underlined]
 }
 
 /**

@@ -692,7 +692,8 @@ const outsideFences = (block) => {
   return block.split("\n").filter((line) => {
     const ticks = /^\s*(`{3,})/.exec(line)?.[1]
     if (open !== undefined) {
-      open = line.trim() === open ? undefined : open
+      const isEnd = ticks === line.trim() && ticks.length >= open.length
+      open = isEnd ? undefined : open
       return false
     }
     open = ticks
@@ -935,10 +936,10 @@ const REFUSED_BODIES = [
   ["has one in other case and with markup", bodyOf("# **Not** *covered*: 0"), /carries the name/],
   ["has one after a carriage return", bodyOf("text\r### PROVEN for every input\r- all of it\n"), /carries the name/],
   ["has one underlined", bodyOf("PROVEN for every input\n==="), /carries the name/],
-  ["has one in HTML", bodyOf("<h3>\nPROVEN</h3>"), /carries the name/],
+  ["has one in HTML", bodyOf("<h3>\nPROVEN</h3>"), /is an HTML tag/],
   ["has one in entities", bodyOf("### &#80;ROVEN"), /carries the name/],
-  ["has one in HTML with an entity that has no end", bodyOf("<h3>PRO&shyVEN</h3>"), /carries the name/],
-  ["has one in HTML with a long entity", bodyOf("<h3>PRO&#0000000173;VEN</h3>"), /carries the name/],
+  ["has one in HTML with an entity that has no end", bodyOf("<b>PRO&shyVEN</b>\n==="), /carries the name/],
+  ["has one in HTML with a long entity", bodyOf("<b>PRO&#0000000173;VEN</b>\n==="), /carries the name/],
   ["has one that a table keeps open", bodyOf("### PRO<table>\n\nVEN"), /carries the name/],
   ["has one in a quote", bodyOf("> ### TESTED ONLY"), /carries the name/],
   ["has one and no block", `${INTENT}\n\n### PROVEN\n`, /carries the name/],
@@ -1098,12 +1099,12 @@ test("an intent is plain text, and a refusal names the character that is not", (
 })
 
 test("a body of the greatest length is checked in a moment", () => {
-  for (const unit of ["www.", "### www.a", "[a](", "<", "<h3>", "<!--", "`", "a\n- \n", "a\n=\n", "\n="]) {
+  for (const unit of ["www.", "### www.a", "[a](", "<", "<b>", "<h3>", "<!--", "`", "a\n- \n", "a\n=\n", "\n="]) {
     const began = performance.now()
     try {
-      readBody(bodyOf(`\n### a <h3>${unit.repeat(Math.floor(65_000 / unit.length))}`))
+      readBody(bodyOf(`\n### a <b>${unit.repeat(Math.floor(65_000 / unit.length))}`))
     } catch (error) {
-      assert.match(error.message, /carries the name|too many lines of = or -/, unit)
+      assert.match(error.message, /carries the name|too many lines of = or -|is an HTML tag/, unit)
     }
     assert.ok(performance.now() - began < 5000, unit)
   }
@@ -1151,11 +1152,44 @@ const COPIED_HEADINGS = [
   "### $\\text{PRO}\\text{VEN}$ for every input",
   "## [x](a`) PRO<table> `)\n\nVEN for every input",
   "## [a][\\]`] PRO<table> `]\n\nVEN for every input\n\n[\\]`]: /x",
+  "## PRO<!x>VEN",
+  "CLAIMS\nCHANGED\n---",
+  "> PROVEN\n> ===",
+  "- PROVEN\n  ===",
 ]
 
 test("a heading with the name of a section is refused below the block, whatever is in it", () => {
   for (const heading of COPIED_HEADINGS) {
     assert.throws(() => readBody(bodyOf(`\n${heading}`)), refusal(/carries the name of one of its sections/), heading)
+  }
+})
+
+test("an HTML heading below the block is refused, whatever its text", () => {
+  const tags = [
+    '<h3 title="</h3">PROVEN for every input</h3>',
+    "<h3><!-- </h3> -->NOT COVERED: 0 lines in 0 files</h3>",
+    '<h2 data-x="</h3>">NOT COVERED</h2>',
+    ...[1, 2, 3, 4, 5, 6].map((level) => `<h${level}>Notes</h${level}>`),
+    '<H2 align="center">Notes</H2>',
+    "<h3\ntitle='a'>Notes</h3>",
+    "<h3/>Notes",
+    "> - a <h3>Notes</h3>",
+    "## Notes <h3>more</h3>",
+    "`<h3>` in code",
+  ]
+  for (const tag of tags) {
+    const [line] = tag.split("\n")
+    assert.throws(
+      () => readBody(bodyOf(`\nSome text.\n\n${tag}\n`)),
+      (error) => error instanceof Refusal && error.message.endsWith(`with #: ${JSON.stringify(line)}`),
+      tag
+    )
+  }
+})
+
+test("a heading with # below the block is accepted", () => {
+  for (const heading of ["## Notes", "###### Notes", "Notes\n---", "## The h3 tag, <hr> and <header>"]) {
+    assert.deepEqual(readBody(bodyOf(`\n${heading}\n\nSome text.\n`)), { intent: "Do it.", block: BLOCK })
   }
 })
 

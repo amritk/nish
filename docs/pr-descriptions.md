@@ -55,6 +55,10 @@ code fence or a folded section swallows whatever follows. For the same reason th
 intent is plain text, without Markdown: letters, digits, spaces and the
 punctuation of a sentence.
 
+Below the block, write each heading with `#`. An HTML tag from `<h1>` to `<h6>`
+is refused there, whatever it says and even in code, because its text cannot be
+checked against the names of the block's sections.
+
 The pull request template starts that way. Write the intent, commit, push, and
 let the script fill the block in:
 
@@ -93,6 +97,7 @@ first line that differs and the command that fixes it.
 | the description has to start with one line "Intent: …", then one blank line, then the block | Move everything that is above the block below it, and leave one line and one blank line. The script writes nothing until the start is right. |
 | the intent holds a character that is not plain | Write the line without that character: no code spans, links or tags. |
 | a heading below the block carries the name of one of its sections, or may | Rename your heading, so that nobody takes it for a checked one. A heading with a `<table>` or an entity such as `&copy;` in it is refused as well. |
+| a heading below the block is an HTML tag, and it has to be written with # | Write the heading with `#`. When the tag is only an example in code, say it without the angle brackets. |
 | too many lines of = or - below one paragraph to check | Put a blank line above the line of `=` or `-` that it names. |
 | no block for a claim that does not hold for every input | Fix the code or the claim. There is no block while one is not proven. |
 | the block is … characters and the limit is 60000 | Split the pull request. The list is never cut short. |
