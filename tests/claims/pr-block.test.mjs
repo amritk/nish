@@ -872,6 +872,9 @@ const SHOWN_BODIES = [
   ["an escaped backtick before a type in code", "a \\` and `Array<T>`"],
   ["a comment that starts a line and holds a tag and code", "text\n<!-- `a` <details> ` -->\nand `Dyn<T>`\n"],
   ["a comment after code", "- [ ] `ci-gate` and `<a>` are green: <!-- n -->"],
+  ["code after a link, an image and a bare address", "[a](b) ![c](d(e)) https://a.example/f `Dyn<T>`"],
+  ["the address of a link, then code over two lines", "[a]: b\n\nx `a\nb` and `Dyn<T>`"],
+  ["a task with code over two lines", "- [ ] a and `a\n  b` and `Dyn<T>`"],
   ["a comment in code", "`<!-- -->` and `<details>`"],
   ["ordinary entities in a heading", "### R&amp;D &lt;T&gt; &mdash; notes"],
   ["a heading in Japanese", "### \u65e5\u672c\u8a9e\u306e\u898b\u51fa\u3057"],
@@ -1008,6 +1011,31 @@ const HIDING_HTML = [
   "`a\n1. <rp>` b",
   "a \\\\`b\\` <rp> `c`",
   "[a](b(`) <rp> `",
+  // Markdown takes an address, a title or a name before a code span, so a backtick in one pairs with nothing.
+  "[a](b`) <rp> `)",
+  "![a](b`) <rp> `)",
+  "[a](b(`)) <rp> `)",
+  "[a](b \"`\") <rp> `",
+  "[a](b '`') <rp> `",
+  "[a](b (`)) <rp> `",
+  "[a](<b`>) <rp> `",
+  "![a](<b c`>) <rp> `",
+  "<https://a.example/`> <rp> `",
+  "https://a.example/`<rp>`",
+  "www.a.example/` <rp> `",
+  "ftp://a.example/`<rp>`",
+  "[a][`] <rp> `]\n\n[`]: /x",
+  "![a][b`] <rp> `]\n\n[b`]: /x",
+  "text [a][b\nc`] <rp> `\n\n[b c`]: /x",
+  "[^a`] <rp> `\n\n[^a`]: x",
+  "[a]: b`\nx <rp> `",
+  "[a]:\nb`\nx <rp> `",
+  "[a]: b\n\"`\"\nx <rp> `",
+  "[a]: b '\nfoo`\nbar'\nx <rp> `",
+  "[a\nb\nc]: d`\nx <rp> `",
+  "- [a]:\n  b`\n  x <rp> `",
+  "> [a]:\nb`\nx <rp> `",
+  "- [x] [a]: b\n\n[a]:\nb`\nx <rp> `",
   "| a | b |\n| - | - |\n| \\` | `a \\\\| <rp> ` |",
 ]
 
@@ -1016,6 +1044,10 @@ test("HTML above the block that could hide it is refused, whatever its tag is", 
     assert.throws(() => readBody(bodyOf(above)), refusal(/the text above the block holds <|where /), above)
     assert.throws(() => readBody(bodyOf(`${above}\n`)), refusal(/the text above the block holds <|where /), above)
   }
+  const opened = "[a](b`) <details> `)"
+  assert.throws(() => readBody(bodyOf(opened)), refusal(/inside a <details>|holds </), opened)
+  const split = "## [x](a`) PRO<table> `)\n\nVEN for every input\n"
+  assert.throws(() => readBody(bodyOf(split)), refusal(/holds <table>/), split)
 })
 
 /** Headings that GitHub draws with the name of a section in them. */

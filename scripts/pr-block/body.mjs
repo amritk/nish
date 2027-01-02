@@ -57,6 +57,13 @@ const PLAIN_LINK = /\]\((?:[^\s()<>"'`\\]|\([^\s()<>"'`\\]*\))*\)/g
 const AUTOLINK = /<https?:\/\/[^\s<>`\\]*>/gi
 
 /**
+ * What may take a backtick before a code span does: a link that is not plain, one
+ * in angle brackets, a bare one, and the name of a footnote or of a link that is defined
+ * elsewhere, which may go on below.
+ */
+const IN_ADDRESS = /\]\(|<[^\s<>]*\0|(?:https?:\/\/|ftp:\/\/|www\.)[^\s<]*\0|\[\^[^\]]*\0|\]\[[^\]]*(?:\0|$)/i
+
+/**
  * `line` with each code span as one `CODE`, read from the left as Markdown reads
  * it, and whether the spans are surely those. A backtick without a partner and
  * one that may be in an address are not.
@@ -73,7 +80,9 @@ const spansOf = (line) => {
     bare += end === undefined ? token : CODE
     at = end === undefined ? after : after + end.index + token.length
   }
-  const isSure = !hasLoose && !/\]\(|<[^\s<>]*\0/.test(bare.replace(PLAIN_LINK, "]"))
+  // An address with code in it stays: Markdown takes the link first, and the backtick is part of the address.
+  const rest = bare.replace(PLAIN_LINK, (link) => (link.includes(CODE) ? link : "]"))
+  const isSure = !hasLoose && !IN_ADDRESS.test(rest)
   return { bare, isSure, hasLoose }
 }
 
@@ -179,6 +188,8 @@ const markupOf = (text, { isCode, isHtml }) => {
 
 /** Text that starts a paragraph, in a list or not, and a line that can only go on with one. */
 const PARAGRAPH = /^ {0,3}(?:(?:[-*+]|\d{1,9}[.)]) {1,3})?(?:\[[ x]\] )?(?:\*\*)?(?!```)[a-z("`](?!.*\]:)/i
+/** What may define a link, over some lines, and so is no paragraph: `[a]: b`, but not the box of a task. */
+const DEFINITION = new RegExp(`^${PREFIX}(?!\\[[ x]\\] )\\[`, "i")
 const GOES_ON = /^ *(?!```|\d+[.)])[a-z0-9(/"`]/i
 
 /**
@@ -192,9 +203,11 @@ const joinSpans = (given) => {
   const isText = (i) => i < lines.length && !lines[i].isInHtml && !lines[i].isCell
   const joined = []
   let isParagraph = false
+  let mayDefine = false
   for (let i = 0; i < lines.length; i += 1) {
     let { text } = lines[i]
-    isParagraph = isText(i) && (PARAGRAPH.test(text) || (isParagraph && GOES_ON.test(text)))
+    mayDefine = !isBlank(text) && (mayDefine || DEFINITION.test(text))
+    isParagraph = isText(i) && !mayDefine && (PARAGRAPH.test(text) || (isParagraph && GOES_ON.test(text)))
     let last = i
     while (isParagraph && spansOf(text).hasLoose && isText(last + 1) && GOES_ON.test(lines[last + 1].text)) {
       last += 1
