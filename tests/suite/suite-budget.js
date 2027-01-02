@@ -283,11 +283,9 @@ const ranFile = (name) => path.join(root, "tests", "link", name, "expected.code"
 
 /** The list of the skips CI allows (tests/suite/ci-skips.js), and what is made of made-up ones. */
 const skipListChecks = () => {
-  const jobs = new Set(
-    [
-      ...fs.readFileSync(path.join(root, ".github/workflows/ci.yml"), "utf8").matchAll(/^ {2}([\w-]+):$/gm),
-    ].map((m) => m[1])
-  )
+  // What is above `jobs:` holds keys at the same depth, which name events.
+  const [, listed] = fs.readFileSync(path.join(root, ".github/workflows/ci.yml"), "utf8").split("\njobs:\n")
+  const jobs = new Set([...listed.matchAll(/^ {2}([\w-]+):$/gm)].map((m) => m[1]))
   const wrong = CI_SKIPS.filter(
     (entry) => entry.jobs.length === 0 || !entry.why || entry.jobs.some((job) => !jobs.has(job))
   )

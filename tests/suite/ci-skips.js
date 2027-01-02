@@ -120,11 +120,6 @@ export const CI_SKIPS = [
   },
   {
     jobs: SUITE,
-    reason: /realtime-bench: not measured here, and the run above says why: big scene .+/,
-    why: "a timing is thrown away when the runner is too busy to send the load, which no change here decides",
-  },
-  {
-    jobs: SUITE,
     reason:
       "NISH_BOOTSTRAP is unset: there is no released nish to compare HEAD against, so tests/nish-cmp.js (WP19 G2) and tests/differential/fuzz.js --stage1 did not run",
     why: "the nish-cmp job compares HEAD with the released compiler",
