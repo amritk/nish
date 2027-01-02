@@ -443,10 +443,11 @@ JavaScript's own arithmetic there, so try a `vite build` too. Vite finds the
 npm packages such an entry imports, so one whose `exports` has only a `nish`
 condition fails there: it needs a `default` as well.
 
-A page cannot tell when a call changed the state a module keeps. The plugin's
-`store` option makes an entry a store the page subscribes to, with bindings
-for React, Vue and Solid and Svelte's own store contract:
-[The Nish store: sharing state with a page](store.md).
+A page cannot tell when a call changed the state a module keeps. Export a class
+of signals instead, and `createStore` from `nish/store` makes stores of it that
+React, Vue, Solid and Svelte render from:
+[The Nish store: sharing state with a page](store.md). The plugin's `store`
+option does the same for a module that keeps its state in module storage.
 
 #### Putting a framebuffer on a canvas: `nish/page/frame`
 
@@ -825,6 +826,10 @@ Root storage leaves you to write the exported functions. When the state is
 made of signals from `nish/signals`, export the class instead. A class whose
 constructor's first parameter is `Rt` is a *store class*: the page creates
 instances, calls their public methods and watches their public signals.
+
+**A page built with Vite does not need this loader.** It imports the class and
+calls `createStore`, as [The Nish store](store.md) shows. This section is for
+a page that loads the module itself.
 
 <!-- nish:ok --target wasm32 --emit-dts build/counter.d.ts -->
 ```ts
