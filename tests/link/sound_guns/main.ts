@@ -30,7 +30,7 @@ import { SOUND_NO_VOICE, SOUND_NOW, SoundWorld } from "nish/sound/mixer"
 import { Tuning } from "nish/sound/parts"
 import { Suite } from "nish/testing"
 import { badSamples, bandDb, clickSize, decaySeconds, loudnessDb, peakOf, pitchOf, sampleAt, spectrum } from "../sound_measure"
-import { isFinished, pinned, trials, tuned, tunes } from "../sound_music/listen"
+import { apart as farthest, isFinished, pinned, trials, tuned, tunes } from "../sound_music/listen"
 
 const RATE: i32 = 48000
 const ZERO: f64 = 0.0
@@ -1161,6 +1161,43 @@ const pushes = (t: Suite, name: string, make: (tuning: Tuning | null) => f32[]):
   )
 }
 
+/**
+ * Pitch times `by` and length over it is what the sound of a rate `by` times
+ * lower gives: the same samples, `by` times as fast. So every pitch and every
+ * time in the sound has to follow its number. `off` is what they may differ by
+ * between the fades, which no tuning changes. Two explosions are not held to
+ * this, because a fade changes the peak they are levelled by.
+ */
+const followsRate = (t: Suite, name: string, sound: f32[], other: f32[], off: f64): void => {
+  const far = farthest(sound, other, 300, toI32(sound.length) - 2000)
+  if (sound.length === other.length && far <= off) {
+    t.pass(`${name}: pitch and length together are another rate`)
+  } else {
+    t.fail(`${name}: pitch and length together are another rate`, `off by ${far}`)
+  }
+}
+
+/** `followsRate`, an octave up at half the length and an octave down at twice it. */
+const testRates = (t: Suite): void => {
+  const exact: f64 = 0.000001
+  const steps: f64[] = [2.0, 0.5]
+  for (const by of steps) {
+    const tuning = tuned(1.0, by, 1.0 / by)
+    const rate = toI32(toF64(RATE) / by)
+    const way = by > 1.0 ? "up" : "down"
+    for (const what of handlings()) {
+      followsRate(t, `${handlingName(what)} ${way}`, gunHandling(RATE, what, 7, tuning), gunHandling(rate, what, 7), exact)
+    }
+    followsRate(t, `grenade ${way}`, grenade(RATE, Grenade.Explosive, 7, tuning), grenade(rate, Grenade.Explosive, 7), 0.002)
+    followsRate(t, `plant ${way}`, bomb(RATE, Bomb.Plant, 7, tuning), bomb(rate, Bomb.Plant, 7), exact)
+    followsRate(t, `defuse ${way}`, bomb(RATE, Bomb.Defuse, 7, tuning), bomb(rate, Bomb.Defuse, 7), exact)
+    followsRate(t, `bomb ${way}`, bomb(RATE, Bomb.Blast, 7, tuning), bomb(rate, Bomb.Blast, 7), 0.002)
+    followsRate(t, `crack ${way}`, bulletCrack(RATE, 7, tuning), bulletCrack(rate, 7), exact)
+    followsRate(t, `whiz ${way}`, bulletWhiz(RATE, 7, tuning), bulletWhiz(rate, 7), exact)
+    followsRate(t, `ricochet ${way}`, ricochet(RATE, 7, tuning), ricochet(rate, 7), exact)
+  }
+}
+
 /** What a tuning does to every sound that takes one. */
 const testTunings = (t: Suite): void => {
   const all = trials()
@@ -1235,5 +1272,6 @@ export const main = (): i32 => {
   testBadTimes(t)
   testTakes(t)
   testTunings(t)
+  testRates(t)
   return t.done()
 }

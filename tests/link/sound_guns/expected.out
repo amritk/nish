@@ -471,4 +471,36 @@ PASS  bomb: pitch is how short the push is
 PASS  crack: length leaves the push alone
 PASS  crack: pitch is how short the push is
 PASS  a tuned sound is finished at every rate
-sound_guns: 473 passed, 0 failed, 0 skipped
+PASS  dry fire up: pitch and length together are another rate
+PASS  magazine out up: pitch and length together are another rate
+PASS  magazine in up: pitch and length together are another rate
+PASS  bolt up: pitch and length together are another rate
+PASS  slide up: pitch and length together are another rate
+PASS  pump up: pitch and length together are another rate
+PASS  draw up: pitch and length together are another rate
+PASS  casing up: pitch and length together are another rate
+PASS  shell up: pitch and length together are another rate
+PASS  grenade up: pitch and length together are another rate
+PASS  plant up: pitch and length together are another rate
+PASS  defuse up: pitch and length together are another rate
+PASS  bomb up: pitch and length together are another rate
+PASS  crack up: pitch and length together are another rate
+PASS  whiz up: pitch and length together are another rate
+PASS  ricochet up: pitch and length together are another rate
+PASS  dry fire down: pitch and length together are another rate
+PASS  magazine out down: pitch and length together are another rate
+PASS  magazine in down: pitch and length together are another rate
+PASS  bolt down: pitch and length together are another rate
+PASS  slide down: pitch and length together are another rate
+PASS  pump down: pitch and length together are another rate
+PASS  draw down: pitch and length together are another rate
+PASS  casing down: pitch and length together are another rate
+PASS  shell down: pitch and length together are another rate
+PASS  grenade down: pitch and length together are another rate
+PASS  plant down: pitch and length together are another rate
+PASS  defuse down: pitch and length together are another rate
+PASS  bomb down: pitch and length together are another rate
+PASS  crack down: pitch and length together are another rate
+PASS  whiz down: pitch and length together are another rate
+PASS  ricochet down: pitch and length together are another rate
+sound_guns: 505 passed, 0 failed, 0 skipped

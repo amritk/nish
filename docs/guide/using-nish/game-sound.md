@@ -873,7 +873,10 @@ multiplies what the sound has already, so 1 changes nothing:
 | --- | --- | --- |
 | `loudness` | the peak, which stays below 0.95 | 0 to 4 |
 | `pitch` | every pitch in the sound | 0.25 to 4 |
-| `length` | how long the sound is, and when each part of it comes | 0.25 to 4 |
+| `length` | how long the sound is, and when each part of it starts | 0.25 to 4 |
+
+The push of an explosion and the crack of a bullet follow `pitch` and not
+`length`, because how long they last is their pitch.
 
 `drumHit` also takes a seed before the tuning, and another seed is another take
 of the same drum:

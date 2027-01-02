@@ -609,7 +609,7 @@ class Tuning
 | Member | |
 | --- | --- |
 | `new Tuning()` |  |
-| `length: f64` | What the sound's number of samples is multiplied by, 0.25 to 4. Everything in the sound starts, swells and falls that much later or slower, and no pitch changes. |
+| `length: f64` | How many times as long the sound is, 0.25 to 4. What is in it starts, swells and falls that much later or slower, and no pitch changes. The push of an explosion and the crack of a bullet last as long as before, because how long they last is their pitch. So do a gun sound's short end fades. |
 | `loudness: f64` | What the sound's peak is multiplied by, 0 to 4. No sound goes over 0.95 of full scale, so one that is near it already, such as an explosion or a drum, can get quieter but hardly louder. |
 | `pitch: f64` | What every pitch in the sound is multiplied by, 0.25 to 4: 2 is an octave up. The edges of filtered noise are pitches, and so is how fast a blast pushes. Noise with no filter has no pitch to change. A pitch too high for the rate is left out, or held to the highest one there is. |
 

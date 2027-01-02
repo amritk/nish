@@ -217,9 +217,10 @@ export class Tuning {
    */
   pitch: f64 = 1.0
   /**
-   * What the sound's number of samples is multiplied by, 0.25 to 4. Everything
-   * in the sound starts, swells and falls that much later or slower, and no
-   * pitch changes.
+   * How many times as long the sound is, 0.25 to 4. What is in it starts,
+   * swells and falls that much later or slower, and no pitch changes. The push
+   * of an explosion and the crack of a bullet last as long as before, because
+   * how long they last is their pitch. So do a gun sound's short end fades.
    */
   length: f64 = 1.0
 }
