@@ -63339,6 +63339,8 @@
     },
     "uiPrograms": {
       "files": [
+        "bench/rss.c",
+        "bench/ui-frame/*.ts",
         "package.json",
         "runtime/nish.h",
         "runtime/runtime-aes.c",
@@ -63362,6 +63364,7 @@
         "runtime/runtime-uring.c",
         "runtime/runtime.c",
         "scripts/build.sh",
+        "src/checker/std-modules.ts",
         "std/array.ts",
         "std/atoms/hex.ts",
         "std/base64.ts",
