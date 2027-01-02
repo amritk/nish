@@ -2078,6 +2078,105 @@ export const diagnosticsSections = async () => {
         many.stderr.includes("\n...and 5 more performance warnings\n25 performance warnings"),
       many.stderr
     )
+
+    // --- nish/gfx/stream: no function allocates, natively or on wasm32 ---
+    // A program feeds the stream every frame, so an allocation in any of its calls
+    // grows the arena for as long as sound plays. This reads the IR of each of the two
+    // files the module is (`stream.ts`, and `stream.wasm32.ts` for a wasm32 target):
+    // every function called there must be an LLVM intrinsic, one the file defines, or
+    // one of the four C calls that are the native backend. An allocation is a call
+    // into the rest of the runtime, so it fails this by name.
+    //
+    // What this does not read: the C behind the four `nishgfx_stream_*` calls, an array
+    // of fixed length (the compiler keeps one on the stack), and the two arrays each
+    // file makes once when the program starts.
+    const streamCalls = [
+      "gfxStreamNeeds",
+      "gfxStreamPush",
+      "gfxStreamLead",
+      "gfxStreamUnderruns",
+      "gfxStreamRefused",
+      "gfxStreamClose",
+    ]
+    const streamEnds = [
+      {
+        end: "natively",
+        file: "stream.ts",
+        flags: [],
+        runtime: ["open", "push", "queued", "close"].map((name) => `nishgfx_stream_${name}`),
+      },
+      { end: "on wasm32", file: "stream.wasm32.ts", flags: ["--target", "wasm32"], runtime: [] },
+    ]
+    const streamProgram = (from) =>
+      `import { ${streamCalls.join(", ")} } from "${from}"
+
+export const main = (): i32 => {
+  const samples = new Float32Array(256)
+  const pushed = gfxStreamNeeds() > 0 && gfxStreamPush(samples, 128) === 128
+  const counted = gfxStreamLead() > 0 && gfxStreamUnderruns() === 0 && gfxStreamRefused() === 0
+  gfxStreamClose()
+  return pushed && counted ? 0 : 1
+}
+`
+    // Compiles `main` in `dir` and reads `ll`, the stream module's IR: the exports of
+    // `source` it does not define, and the calls that leave it.
+    const streamAllocs = (dir, source, ll, prefix, { flags, runtime }) => {
+      const out = path.join(dir, "out") + path.sep
+      const built = spawnNish([path.join(dir, "main.ts"), ...flags, "--deny-panics", "-o", out], {
+        cwd: root,
+        encoding: "utf8",
+      })
+      const file = path.join(out, ll)
+      const ir = built.status === 0 && fs.existsSync(file) ? fs.readFileSync(file, "utf8") : ""
+      const defined = new Set([...ir.matchAll(/^define [^@]*@"?([\w.$]+)"?\(/gm)].map((m) => m[1]))
+      const called = [...new Set([...ir.matchAll(/\bcall\b[^@\n]*@"?([\w.$]+)"?\(/g)].map((m) => m[1]))]
+      const outside = called.filter(
+        (name) => !name.startsWith("llvm.") && !defined.has(name) && !runtime.includes(name)
+      )
+      const exported = [...source.matchAll(/^export const (\w+) = \(/gm)].map((m) => m[1])
+      const missing = exported.filter((name) => !defined.has(prefix + name))
+      return {
+        read: ir !== "" && exported.length >= streamCalls.length && missing.length === 0 && called.length > 0,
+        outside,
+        detail:
+          ir === ""
+            ? `no ${ll}: ${built.stdout}${built.stderr}`
+            : `${exported.length} exports; not defined in ${ll}: ${missing.join(", ") || "none"}; calls that leave the module: ${outside.join(", ") || "none"}`,
+      }
+    }
+    for (const streamEnd of streamEnds) {
+      const { end, file } = streamEnd
+      const dir = path.join(buildDir, "gfx_stream_alloc", file)
+      fs.rmSync(dir, { recursive: true, force: true })
+      const source = fs.readFileSync(path.join(root, "std", "gfx", file), "utf8")
+      const real = path.join(dir, "real")
+      fs.mkdirSync(real, { recursive: true })
+      fs.writeFileSync(path.join(real, "main.ts"), streamProgram("nish/gfx/stream"))
+      const calls = streamAllocs(real, source, file.replace(/ts$/, "ll"), "nish.", streamEnd)
+      check(
+        `performance: no function of nish/gfx/stream allocates ${end}`,
+        calls.read && calls.outside.length === 0,
+        calls.detail
+      )
+
+      // The rule is seen to refuse: a copy whose push makes an array as long as the
+      // block it was given, which is the allocation a mixer's caller would write.
+      const mutant = path.join(dir, "mutant")
+      fs.mkdirSync(mutant, { recursive: true })
+      fs.writeFileSync(path.join(mutant, "main.ts"), streamProgram("./stream"))
+      const pushed = "  GFX_STREAM[3] = 1.0\n  return frames\n"
+      const grown = source.replace(
+        pushed,
+        "  const copy = new Float32Array(frames)\n  copy.fill(1.0)\n  GFX_STREAM[3] = toF64(copy.length)\n  return frames\n"
+      )
+      fs.writeFileSync(path.join(mutant, "stream.ts"), grown)
+      const refused = streamAllocs(mutant, grown, "stream.ll", "", streamEnd)
+      check(
+        `performance: an array made in gfxStreamPush ${end} is refused, by the name of the call`,
+        grown !== source && refused.read && refused.outside.includes("nish_arena_grow"),
+        refused.detail
+      )
+    }
   }
 
   // ---- std-panics: the ratchet on std/'s panic sites --------------------------------
