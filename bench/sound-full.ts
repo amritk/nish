@@ -117,7 +117,10 @@ class Scene {
     band.render(world)
     this.music = new Music(world, song)
     for (let i: i32 = 0; i < STEPS; i++) {
-      this.sines.push(Math.sin((toF64(i) * 2.0 * Math.PI) / toF64(STEPS)))
+      // Kept as an f32, because two libms can differ in the last bit of a sine.
+      // Sounds on one circle are equally loud but for that bit, so it would
+      // choose which of them gives way to a note, and the samples with it.
+      this.sines.push(toF64(toF32(Math.sin((toF64(i) * 2.0 * Math.PI) / toF64(STEPS)))))
     }
     const first = world.addLoop(noise(1), 0)
     const second = world.addLoop(noise(2), 0)

@@ -5689,22 +5689,22 @@ function Scene.constructor(this: Scene, band: Band, song: Song, sounds: i32): vo
   callee +2:5 Band.render -> @Band.render
   callee +3:18 new Music -> @nish.Music.constructor
   local +4:14 i: i32 (let)
-  local +7:11 first: i32 (const)
-  callee +7:19 SoundWorld.addLoop -> @nish.SoundWorld.addLoop
-  callee +7:33 noise -> @noise
-  local +8:11 second: i32 (const)
-  callee +8:20 SoundWorld.addLoop -> @nish.SoundWorld.addLoop
-  callee +8:34 noise -> @noise
-  callee +9:5 SoundWorld.setRoom -> @nish.SoundWorld.setRoom
-  callee +10:5 SoundWorld.setGround -> @nish.SoundWorld.setGround
-  local +11:14 i: i32 (let)
-  local +13:13 nx: f64 (const)
-  local +14:13 nz: f64 (const)
-  callee +15:7 SoundWorld.setWall -> @nish.SoundWorld.setWall
-  local +17:14 i: i32 (let)
-  callee +19:9 SoundWorld.playAt -> @nish.SoundWorld.playAt
-  callee +19:52 Scene.right -> @Scene.right
-  callee +19:75 Scene.back -> @Scene.back
+  local +10:11 first: i32 (const)
+  callee +10:19 SoundWorld.addLoop -> @nish.SoundWorld.addLoop
+  callee +10:33 noise -> @noise
+  local +11:11 second: i32 (const)
+  callee +11:20 SoundWorld.addLoop -> @nish.SoundWorld.addLoop
+  callee +11:34 noise -> @noise
+  callee +12:5 SoundWorld.setRoom -> @nish.SoundWorld.setRoom
+  callee +13:5 SoundWorld.setGround -> @nish.SoundWorld.setGround
+  local +14:14 i: i32 (let)
+  local +16:13 nx: f64 (const)
+  local +17:13 nz: f64 (const)
+  callee +18:7 SoundWorld.setWall -> @nish.SoundWorld.setWall
+  local +20:14 i: i32 (let)
+  callee +22:9 SoundWorld.playAt -> @nish.SoundWorld.playAt
+  callee +22:52 Scene.right -> @Scene.right
+  callee +22:75 Scene.back -> @Scene.back
 function Scene.play(this: Scene, turn: i32): void -> @Scene.play [method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.SoundWorld.moveTo
