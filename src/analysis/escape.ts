@@ -1282,6 +1282,14 @@ class EscapeAnalysis {
    * (`resultOutcome`); kept, or not known, it escapes. Null, which leaves the
    * answer to `argumentOutcome`, when the callee keeps nothing of it or `expr`
    * is not such a `Result`.
+   *
+   * Three of its tests fail towards "kept" where another rule already answers,
+   * so dropping one moves no program in the tests to a wrong release: the
+   * checker refuses a `Result` handed to a declared C function; a `scope()`
+   * joins its threads before the function that opened it releases anything,
+   * which covers a spawned entry; and a parameter that is `keptPast` has the
+   * fate of whatever keeps it. They stay so that this walk does not rest on
+   * those rules.
    */
   payloadOutcome(expr: Node, found: ParamUse, visiting: Local[]): Outcome | null {
     const callee = found.callee
@@ -1548,6 +1556,11 @@ class EscapeAnalysis {
    * `this` only to write a field, so the object is the only thing that holds
    * `p` afterwards. It reads the shape of the body and nothing looked up by
    * node id: `ctor` may be another module's, and those tables are this one's.
+   *
+   * An arrow in a constructor cannot read `this`, and one that reads `p` names
+   * it where `storesOnly` looks, so `hasArrow` only saves that reasoning from
+   * having to hold for every form an arrow may take. The bounds on `index` are
+   * for the index prover.
    */
   storesInThisOnly(ctor: FunctionSig, index: i32): boolean {
     const body: Node | null = ctor.role === ROLE_CONSTRUCTOR ? ctor.body() : null
@@ -1566,7 +1579,10 @@ class EscapeAnalysis {
 
   /**
    * `storesInThisOnly` for everything under `node`, a part of the
-   * constructor's body; `measured` is whether `name.length` is a number.
+   * constructor's body; `measured` is whether `name.length` is a number. A
+   * class may have a `length` field of any type. No builtin answers a `Result`
+   * of such a class, and a caller releases nothing when the program's own code
+   * made the payload, so reading one wrongly here would not free it.
    */
   storesOnly(node: Node, name: string, measured: boolean): boolean {
     const assigns = node.kind === NodeKind.Binary && node.text === "="
@@ -2133,6 +2149,13 @@ class EscapeAnalysis {
     return outcome
   }
 
+  /**
+   * `flowOutcome`, and an error payload that `orReturn()` hands to the caller
+   * counts as returned. Only the program's own code makes a `Result` whose
+   * error is a pointer, and a caller releases nothing after a call that stores
+   * an allocation in one, so this is a second reason not to release it
+   * (`tests/cases/mem_result_payload_user_made`).
+   */
   valueOutcome(expr: Node, visiting: Local[]): Outcome {
     const outcome = this.flowOutcome(expr, visiting)
     if (outcome.flow === FLOW_LOCAL && this.propagatesError(expr)) {
@@ -2256,7 +2279,12 @@ class EscapeAnalysis {
     return fate
   }
 
-  /** What an array payload's elements are: none to follow, strings, or something the walk cannot follow. */
+  /**
+   * What an array payload's elements are: none to follow, strings, or something
+   * the walk cannot follow. A `Result` inside the payload is read through,
+   * though only the program's own code makes one and its caller then releases
+   * nothing (`tests/cases/mem_result_payload_user_made`).
+   */
   payloadElements(type: i32): i32 {
     const inner = this.table.stripNull(type)
     if (this.table.isResult(inner)) {
@@ -3339,7 +3367,9 @@ class PassWalk {
   /**
    * Whether `store` is `h = r.value` or `h = r.error` for a `const` `Result`
    * from before the pass, whose payload the pass did not allocate. Nothing
-   * wider is asked: `isOld` takes a field of any object for an old one.
+   * wider is asked: `isOld` takes a field of any object for an old one. A `let`
+   * that the pass assigns something new to is refused at that assignment, and
+   * is left out here so that this does not depend on it.
    */
   storesOlderPayload(store: Node): boolean {
     const value = store.kind === NodeKind.Binary ? unwrapParens(store.children[1]) : store
