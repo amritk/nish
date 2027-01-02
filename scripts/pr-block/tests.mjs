@@ -6,9 +6,7 @@ import { Refusal } from "./text.mjs"
 /** The generated files a CI command compares byte for byte with what it makes again. */
 const GENERATED = [
   { prefix: "tests/self/goldens/", command: "node tests/run.js selfhost" },
-  { prefix: "tests/differential/goldens/", command: "node tests/run.js differential" },
   { prefix: "docs/reference/", command: "node scripts/gen-reference.mjs --check" },
-  { prefix: "docs/site/break/", command: "node examples/break-web/build.mjs --check" },
   { file: "demos/manifest.json", command: "node examples/gfx/demos/build.mjs --check" },
 ]
 
@@ -61,6 +59,9 @@ export const calledFunctions = (root, head, added, read) => {
       return []
     }
     const text = read(file)
+    if (text === undefined) {
+      return [] // deleted, or a link to another file
+    }
     const withCode = codeLines(file, text)
     return readModule(file, text)
       .declarations.filter((declaration) => declaration.exported)

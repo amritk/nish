@@ -20,6 +20,9 @@ import { END, fence, inline, Refusal, START } from "../../scripts/pr-block/text.
 
 const ROOT = path.resolve(import.meta.dirname, "..", "..")
 const SCRIPT = path.join(ROOT, "scripts/pr-block.mjs")
+// What the machine's own git settings say must not decide a test.
+process.env.GIT_CONFIG_GLOBAL = os.devNull
+process.env.GIT_CONFIG_NOSYSTEM = "1"
 const TEMP = fs.mkdtempSync(path.join(os.tmpdir(), "nish-pr-block-test-"))
 after(() => fs.rmSync(TEMP, { recursive: true, force: true }))
 
@@ -158,6 +161,15 @@ test("rule 1: a line whose every mutant is killed is under PROVEN, and its old t
   assertIn(block, "NOT COVERED", "- std/math.ts: -3\n", "NOT COVERED: 1 line in 1 file")
 })
 
+test("a line both proven and called by a contract is under PROVEN", async () => {
+  const contract = JSON.parse(CONTRACT)
+  contract.clauses.push({ id: "B-1", check: { call: "isBlank", args: [32] } })
+  const tree = { ...TREE, "contracts/blank.json": JSON.stringify({ ...contract, functions: [] }) }
+  const block = await build(makeRepo(tree, { [MATH]: swap(MATH_TEXT, ...SPACE_LINE) }))
+  assertIn(block, "PROVEN", "- std/math.ts: 3\n")
+  assertIn(block, "TESTED ONLY", "`isBlank` is called by contracts/blank.json: B-1")
+})
+
 for (const result of ["survived", "undecided"]) {
   test(`a mutant that is ${result} moves its line out of PROVEN`, async () => {
     let isFirst = true
@@ -227,9 +239,9 @@ test("rule 2: an accepted gap, added, edited and deleted, with its reasons", asy
   assertIn(gone, "CLAIMS CHANGED", "- deleted: isBlank")
 })
 
-const declaredFile = (...entries) => `const changelog = "a note"\nexport const declared = [\n${entries.join("\n")}\n]\n`
+const declaredFile = (...entries) => `// Why.\nexport const declared = [\n${entries.join("\n")}\n]\n`
 const entryLine = (why, program = "tests/cases/a.ts", file = "a.ll") =>
-  `  { program: "${program}", file: "${file}", changelog, why: "${why}" },`
+  `  { program: "${program}", file: "${file}", changelog: "a note", why: "${why}" },`
 
 test("rule 3: a declaration spelled out is under OUTPUT CHANGED", async () => {
   const root = makeRepo(TREE, { "tests/nish-cmp/new.js": declaredFile(entryLine("It is shorter.")) })
@@ -247,6 +259,31 @@ export const declared = ["a", "b"].map((name) => ({ program: name, file: "a.ll",
   const block = await build(makeRepo(TREE, { "tests/nish-cmp/new.js": text }))
   assertIn(block, "OUTPUT CHANGED", "  - programs: a, b; files: a.ll\n")
   assertIn(block, "NOT COVERED", "- tests/nish-cmp/new.js: all 3 lines\n")
+})
+
+const HIDING_ENTRIES = [
+  ["code in its changelog", 'changelog: (globalThis.hidden = 1, "a note"), why: "It is."'],
+  ["code in its arch", 'changelog: "a note", arch: String(globalThis.hidden = "x64"), why: "It is."'],
+  ["a list in its arch", 'changelog: "a note", arch: [globalThis.hidden = "x64"].join(), why: "It is."'],
+  ["a field it takes from elsewhere", 'changelog, why: "It is."'],
+  ["a field written twice", 'changelog: String(globalThis.hidden = 1), changelog: "a note", why: "It is."'],
+]
+
+for (const [what, fields] of HIDING_ENTRIES) {
+  test(`rule 3 leaves the line of a declaration with ${what}, as the block does not show it`, async () => {
+    const entry = `  { program: "a", file: "a.ll", ${fields} },`
+    const text = `const changelog = "a note"\n${declaredFile(entry)}`
+    const block = await build(makeRepo(TREE, { "tests/nish-cmp/new.js": text }))
+    assertIn(block, "OUTPUT CHANGED", "  - programs: a; files: a.ll\n")
+    assertIn(block, "NOT COVERED", "- tests/nish-cmp/new.js: all 5 lines\n")
+  })
+}
+
+test("rule 3 leaves a computed program beside a rule that undoes the change", async () => {
+  const undo = '  { undo: (text) => text, changelog: "a note", why: "Renamed." },'
+  const spare = 'export const spare = { program: String(globalThis.hidden = 1), changelog: "a note", why: "Renamed." }\n'
+  const block = await build(makeRepo(TREE, { "tests/nish-cmp/new.js": declaredFile(undo) + spare }))
+  assertIn(block, "NOT COVERED", "- tests/nish-cmp/new.js: all 5 lines\n")
 })
 
 test("declarations with the same reason print it once, and every program and file of them", async () => {
@@ -268,7 +305,7 @@ test("declarations with the same reason print it once, and every program and fil
 })
 
 test("a declaration that undoes the change is shown with its rule, as code", async () => {
-  const entry = '{ undo: (text) => text.replace("a", "### b"), changelog, why: "Renamed." }'
+  const entry = '{ undo: (text) => text.replace("a", "### b"), changelog: "a note", why: "Renamed." }'
   const block = await build(makeRepo(TREE, { "tests/nish-cmp/new.js": declaredFile(entry) }))
   const shown = `- any program, by a rule that undoes the change: Renamed. (tests/nish-cmp/new.js)
   \`\`\`js
@@ -299,6 +336,21 @@ test("rule 5: a generated file is under TESTED ONLY, with the command that compa
   assertIn(block, "TESTED ONLY", "`node scripts/gen-reference.mjs --check`", "a.md: 2 lines added, 1 deleted")
   assertIn(block, "TESTED ONLY", "- demos/manifest.json: 1 line added, 0 deleted")
   assertIn(block, "NOT COVERED", "NOT COVERED: 0 lines in 0 files")
+})
+
+test("rule 5 takes only a generated file that a command compares whole", async () => {
+  const names = ["self/goldens/checked/a.ll", "differential/goldens/a.ts"].map((name) => `tests/${name}`)
+  const files = [...names, "docs/site/break/manifest.json"]
+  const block = await build(makeRepo(TREE, Object.fromEntries(files.map((file) => [file, "a\n"]))))
+  assertIn(block, "TESTED ONLY", `- ${files[0]}: 1 line added, 0 deleted`)
+  assertIn(block, "NOT COVERED", ...files.slice(1).map((file) => `- ${file}: all 1 line\n`))
+})
+
+test("a module a contract names that is gone or became a link is not covered", async () => {
+  const gone = await build(makeRepo(TREE, { [MATH]: undefined, [CLAIM]: undefined }))
+  assertIn(gone, "NOT COVERED", "- std/math.ts: ")
+  const linked = await build(makeRepo({ ...TREE, [CLAIM]: "" }, { [MATH]: link("../package.json") }))
+  assertIn(linked, "NOT COVERED", "- std/math.ts: 1, ")
 })
 
 // ------------------------------------------------- what rule 6 takes
@@ -343,6 +395,36 @@ for (const [what, later, row] of UNCOVERED) {
   })
 }
 
+test("a submodule is listed although the tree tells git to ignore it", async () => {
+  const modules = '[submodule "sub"]\n\tpath = sub\n\turl = ./sub\n\tignore = all\n'
+  const root = makeRepo({ ".gitmodules": modules }, {})
+  // Nothing is checked out at `sub`, as in a clone without its submodules.
+  fs.mkdirSync(path.join(root, "sub"))
+  for (const [message, digit] of [["old", "1"], ["new", "2"]]) {
+    git(root, "update-index", "--add", "--cacheinfo", `160000,${digit.repeat(40)},sub`)
+    git(root, "commit", "-q", "-m", message)
+    if (message === "old") {
+      git(root, "branch", "-f", "base")
+    }
+  }
+  assert.equal(countDiff(root, "base", "HEAD"), 2)
+  assertIn(await build(root), "NOT COVERED", "- sub: 1, -1 (submodule)\n")
+})
+
+test("lines that git counts and the block does not list exit 2", () => {
+  const root = makeRepo({}, { "a.txt": "a\n" })
+  const bin = fs.mkdtempSync(path.join(TEMP, "bin-"))
+  const real = spawnSync("which", ["git"], { encoding: "utf8" }).stdout.trim()
+  const script = `#!/bin/sh
+case " $* " in *" --numstat "*) printf '2\\t0\\ta.txt\\0' ;; *) exec ${real} "$@" ;; esac
+`
+  fs.writeFileSync(path.join(bin, "git"), script, { mode: 0o755 })
+  const env = { PATH: `${bin}${path.delimiter}${process.env.PATH}` }
+  const { status, stderr } = runScript(root, ["--base", "base", "--intent", "a"], env)
+  assert.equal(status, 2)
+  assert.match(stderr, /has 2 changed lines and the block places 1/)
+})
+
 test("a tree without a claim or a contract gives a block", async () => {
   const block = await build(makeRepo({}, { "a.txt": "a\n" }))
   for (const name of ["PROVEN", "CLAIMS CHANGED", "OUTPUT CHANGED", "TESTED ONLY"]) {
@@ -380,7 +462,18 @@ test("a claim the prover says nothing of gives no block", async () => {
   await assert.rejects(build(mathRepo(...SPACE_LINE), { tools }), refusal(/got no verdict/))
 })
 
+test("a problem the prover names gives no block", async () => {
+  const tools = stub()
+  const prove = async (...args) =>
+    (await tools.prove(...args)).map((result) => ({ ...result, problems: ["holds of nothing"] }))
+  await assert.rejects(
+    build(mathRepo(...SPACE_LINE), { tools: { ...tools, prove } }),
+    refusal(/claims\/math\.ts: holds of nothing/)
+  )
+})
+
 test("a change to the compiler proves every claim again and names them", async () => {
+  assert.equal(needsClaims(makeRepo(TREE, { "runtime/nish.c": "int a;\n" }), "base"), true)
   const root = makeRepo(TREE, { "src/main.ts": "export const a = 1\n" })
   const block = await build(root)
   assertIn(block, "PROVEN", "does not change, proven again:\n- `blankIsSpaceOrTab` (claims/math.ts)")
@@ -426,7 +519,7 @@ const SLOTS = {
     ["", "\n", "export const space = (): boolean => isBlank(32)\n"],
   ],
   "tests/nish-cmp/one.js": [
-    [`const changelog = "a note"\n`],
+    [`const note = "a note"\n`],
     ["", "// Why.\n"],
     ["export const declared = [\n"],
     [`${entryLine("One.")}\n`, `${entryLine("Uno.")}\n`],
@@ -606,7 +699,7 @@ for (const [place, make] of Object.entries(PLACES)) {
       )
       assert.equal(lines.at(-1), END, "nothing is left in a code fence")
       const prose = lines.slice(1, -1).join("\n")
-      assert.doesNotMatch(prose, /<|(?<!\\)`{3}/)
+      assert.doesNotMatch(prose.replaceAll("<!-- -->", ""), /<|(?<!\\)`{3}/)
     })
   }
   test(`a marker of the block in ${place} gives no block`, async () => {
@@ -617,11 +710,35 @@ for (const [place, make] of Object.entries(PLACES)) {
   })
 }
 
+/** What splits a reference, so that GitHub does not link it or notify anybody. */
+const CUT = "<!-- -->"
+
+test("nothing copied names a person, an issue, an address or a commit to GitHub", () => {
+  const references = [
+    ["see octo/repo#12", `see octo/repo#${CUT}12`],
+    ["GH-4562, gh-1", `GH${CUT}-4562, gh${CUT}-1`],
+    ["https://a.example/b", `https:${CUT}//a.example/b`],
+    ["WWW.a.example", `WWW${CUT}.a.example`],
+    ["a@b.example", `a@${CUT}b.example`],
+    ["mailto:a@b.example", `mailto${CUT}:a@${CUT}b.example`],
+    ["from 0123abc on", `from 0123ab${CUT}c on`],
+    ["F".repeat(40), `${`FFFFFF${CUT}`.repeat(6)}FFFF`],
+    ["_https://a.example_ _GH-1", `\\_https:${CUT}//a.example\\_ \\_GH${CUT}-1`],
+    ["# PROVEN", `\\#${CUT} PROVEN`],
+    ["#", "\\#"],
+    ["abcdef, xabcdef0 and a<b&c", "abcdef, xabcdef0 and a&lt;b&amp;c"],
+  ]
+  for (const [text, shown] of references) {
+    assert.equal(inline(text), shown)
+  }
+})
+
 test("a character that draws nothing or turns the line around is written out", () => {
   // Outside a code fence the backslash is escaped too, or Markdown would drop it.
   assert.equal(inline("a\u202eb\u200bc\u0000"), "a\\\\u{202e}b\\\\u{200b}c\\\\u{0}")
+  assert.equal(inline("\u3164\u034f\ufe0f\u2800"), "\\\\u{3164}\\\\u{34f}\\\\u{fe0f}\\\\u{2800}")
   assert.deepEqual(fence("a\u2028b\n``x"), ["  ```ts", "  a\\u{2028}b", "  ``x", "  ```"])
-  assert.equal(inline("@name #12 _a_b_ *c* [d](e)"), "&#64;name &#35;12 \\_a_b\\_ \\*c\\* \\[d\\](e)")
+  assert.equal(inline("@name #12 _a_b_ *c* [d](e)"), `@${CUT}name #${CUT}12 \\_a_b\\_ \\*c\\* \\[d\\](e)`)
   assert.equal(inline("1. one"), "1\\. one")
   assert.equal(inline("0.9.0"), "0.9.0")
 })
@@ -663,7 +780,7 @@ test("a shallow clone that does not reach the base says how to fetch it", async 
   git(copy, "clone", "-q", "--depth", "1", "--no-single-branch", `file://${root}`, ".")
   await assert.rejects(
     buildBlock({ root: copy, base: "origin/base", intent: "a", tools: stub() }),
-    refusal(/shallow[\s\S]*git fetch --unshallow origin/)
+    refusal(/shallow[\s\S]*git fetch --unshallow origin base:refs\/remotes\/origin\/base$/)
   )
 })
 
@@ -673,10 +790,27 @@ test("a block over the limit says to split the pull request", async () => {
 })
 
 test("a line separator git does not know, in a file with covered lines, gives no block", async () => {
-  await assert.rejects(
-    build(mathRepo("  const isSpace = c === 32", "  const a = '\u2028'\n  const isSpace = 32 === c")),
-    refusal(/line separator/)
-  )
+  for (const separator of ["'\u2028'", "0\r  const b = 1"]) {
+    await assert.rejects(
+      build(mathRepo("  const isSpace = c === 32", `  const a = ${separator}\n  const isSpace = 32 === c`)),
+      refusal(/line separator/)
+    )
+  }
+})
+
+test("a checkout with CRLF gives the block of the commit", async () => {
+  // A claim of several lines that the change leaves alone must not read as edited.
+  const long = `${CLAIM_TEXT}\nexport const tab = (): boolean => {\n  return isBlank(9)\n}\n`
+  const added = "export const space = (): boolean => isBlank(32)\n"
+  const root = makeRepo({ ...TREE, [CLAIM]: long }, { [CLAIM]: `${long}${added}` })
+  const block = await build(root)
+  git(root, "config", "core.autocrlf", "true")
+  for (const file of [MATH, CLAIM]) {
+    fs.rmSync(path.join(root, file))
+    git(root, "checkout", "--", file)
+    assert.match(fs.readFileSync(path.join(root, file), "utf8"), /\r\n/)
+  }
+  assert.equal(await build(root), block)
 })
 
 // ------------------------------------------------- the body
@@ -690,6 +824,24 @@ test("a body's intent and block are read, whatever its line endings", () => {
   assert.deepEqual(readBody(body), { intent: "Do it.", block: BLOCK })
   assert.deepEqual(readBody(body.replaceAll("\n", "\r\n")), { intent: "Do it.", block: BLOCK })
 })
+
+const SHOWN_BODIES = [
+  ["a fence in a list", "- ```sh\n  ls\n  ```\n"],
+  ["a fence in a numbered list", "1. Run it:\n   ```sh\n   ls\n\n   ls\n   ```\n"],
+  ["HTML in a fence", "```html\n<details>\n<!--\n<pre>\n```\n"],
+  ["the tag in a code span", "Use `<details>` to fold."],
+  ["the tag escaped", "Use \\<details> to fold."],
+  ["a fold that starts open", "<details open>\n\ntext\n"],
+  ["a fold that is closed again", "<details>\n<summary>s</summary>\n\n```\na\n```\n\n</details>\n"],
+  ["a comment of several lines", "<!--\n- a\n  ```\n-->\n"],
+  ["an address in angle brackets", "<https://a.example>\n```\na\n```\n"],
+]
+
+for (const [what, above] of SHOWN_BODIES) {
+  test(`a body with ${what} above the block is read`, () => {
+    assert.deepEqual(readBody(bodyOf(above)), { intent: "Do it.", block: BLOCK })
+  })
+}
 
 test("replacing the block twice leaves one, and the rest of the body as it was", () => {
   const footer = "\n---\n_A footer somebody appended._"
@@ -721,6 +873,26 @@ const REFUSED_BODIES = [
   ["opens a comment where another ends", bodyOf("<!--\n--> <!--"), /inside a comment/],
   ["has the block in raw HTML", bodyOf("<pre>"), /inside raw HTML/],
   ["folds the block away", bodyOf("<details>"), /inside a closed <details>/],
+  ["has the block in a fence that a list ends early", bodyOf("- item\n  ```\nfoo\n```\n\n"), /where a code fence/],
+  ["has the block in a fence that is text in HTML", bodyOf("<div>\n```\n\n```\n\n"), /where a code fence/],
+  ["has the block in HTML that a list ends", bodyOf("- a\n  <pre>\nfoo\n```\n</pre>"), /where raw HTML/],
+  ["has the block in a comment that a list ends", bodyOf("- <!--\nfoo\n```\n-->"), /where a comment/],
+  ["has a fence after text at a 2", bodyOf("para\n2. ```\n   x\n   ```"), /where a code fence/],
+  ["has a fence after a tab", bodyOf("-\t```\n\tx\n\t```"), /where a code fence/],
+  ["has a space that is none after a fence", bodyOf("```\na\n```\u00a0"), /inside a code fence/],
+  ["closes a fold before it opens it", bodyOf("</details>\n\n<details>"), /inside a closed <details>/],
+  ["closes a fold in a comment", bodyOf("<details>\n\n<!-- </details> -->"), /inside a closed <details>/],
+  ["closes a fold in a code span", bodyOf("<details>\n\n`</details>`"), /inside a closed <details>/],
+  ["closes only a fold inside another", bodyOf("<details>\n<details>\n</details>"), /inside a closed <details>/],
+  ["ends HTML on the line before the block", bodyOf("text\n\n<div>\n</div>"), /inside raw HTML/],
+  ["closes a fold in an unfinished tag", bodyOf("<details><b</details>"), /where raw HTML/],
+  ["closes a fold in an unfinished value", bodyOf('<details>\n<b a="\n</details>\n'), /where raw HTML/],
+  ["closes a fold in a processing instruction", bodyOf("<details><?</details>"), /where raw HTML/],
+  ["closes a fold in a declaration", bodyOf("<div><details><!x\n</details>"), /where raw HTML/],
+  ["opens a fold after a comment that ends at once", bodyOf("<!--><details><!-->"), /where raw HTML/],
+  ["opens a fold after a comment that ends at --!>", bodyOf("<!--\n--!>\n<details>\n-->"), /where a comment/],
+  ["opens a fold on the last line of a comment", bodyOf("<!--\n--><details>"), /inside a closed <details>/],
+  ["has HTML that starts in text like a comment", bodyOf("a <!--`\n<h3></pre>-->`"), /inside raw HTML/],
   ["has no intent", bodyOf().replace(INTENT, ""), /has 0/],
   ["has an empty intent", bodyOf().replace(INTENT, "Intent: "), /has 0/],
   ["has two intents", bodyOf(INTENT), /has 2/],
@@ -729,6 +901,8 @@ const REFUSED_BODIES = [
   ["has a section heading above the block", bodyOf("### PROVEN"), /carries the name/],
   ["has a section heading below the block", bodyOf("", "### PROVEN"), /carries the name/],
   ["has one in other case and with markup", bodyOf("# **Not** *covered*: 0"), /carries the name/],
+  ["has one after a carriage return", bodyOf("text\r### PROVEN for every input\r- all of it\n"), /carries the name/],
+  ["has the block in a fence after a carriage return", bodyOf("text\r```\n\n"), /inside a code fence/],
   ["has one underlined", bodyOf("PROVEN for every input\n==="), /carries the name/],
   ["has one in HTML", bodyOf("<h3>\nPROVEN</h3>"), /carries the name/],
   ["has one in entities", bodyOf("### &#80;ROVEN"), /carries the name/],

@@ -85,7 +85,10 @@ export const addedEntries = async (root, base, head) => {
 }
 
 const SHOWN = ["program", "file", "why"]
-/** Fields a shown literal may hold beside those: `nish-cmp` reads them, and refuses any other. */
+/**
+ * Fields a literal may hold beside those: `nish-cmp` reads them, and refuses any
+ * other. The block does not show them, so each has to be a string and not code.
+ */
 const KNOWN = new Set([...SHOWN, "changelog", "arch"])
 
 /**
@@ -96,7 +99,7 @@ export const spansOfEntries = (file, text, entries) =>
   objectLiterals(file, text)
     .filter(
       ({ fields }) =>
-        [...fields.keys()].every((name) => KNOWN.has(name)) &&
+        [...fields].every(([name, value]) => KNOWN.has(name) && typeof value === "string") &&
         entries.some((e) => e.source === file && SHOWN.every((name) => e[name] === fields.get(name)))
     )
     .map(({ span }) => span)

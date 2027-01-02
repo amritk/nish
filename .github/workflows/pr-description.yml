@@ -120,9 +120,10 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: bash scripts/fetch-vector.sh
 
-      # The description is text anyone can write, so it reaches the script
-      # through the environment and a file. The file is outside the checkout,
-      # because the script refuses a tree with a file git does not know.
+      # The description is text anyone can write, and can be longer than a
+      # variable of the environment may be, so it goes from the event's file to
+      # one the script reads. That file is outside the checkout, because the
+      # script refuses a tree with a file git does not know.
       #
       # Dependabot cannot run a command, so its pull request passes with the
       # block in this run's summary, where its reviewer can still read it.
@@ -130,7 +131,6 @@ jobs:
         env:
           AUTHOR: ${{ github.event.pull_request.user.login }}
           BASE: ${{ github.event.pull_request.base.ref }}
-          BODY: ${{ github.event.pull_request.body }}
           HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
           NUMBER: ${{ github.event.pull_request.number }}
         run: |
@@ -138,5 +138,5 @@ jobs:
             node scripts/pr-block.mjs --base "origin/$BASE" --intent "Update dependencies, as Dependabot proposes." >> "$GITHUB_STEP_SUMMARY"
             exit 0
           fi
-          printf '%s' "$BODY" > "$RUNNER_TEMP/body.md"
+          jq -j '.pull_request.body // ""' "$GITHUB_EVENT_PATH" > "$RUNNER_TEMP/body.md"
           node scripts/pr-block.mjs --base "origin/$BASE" --check "$RUNNER_TEMP/body.md" --pr "$NUMBER"

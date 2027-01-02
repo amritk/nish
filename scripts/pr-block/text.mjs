@@ -21,11 +21,10 @@ const ANY_MARKER = new RegExp(`${MARKER_NAME}\\s*:\\s*(?:start|end)`, "i")
  * Characters that draw nothing or reorder the line around them, in the form
  * JavaScript writes them. A reviewer sees them, and a lone surrogate or carriage
  * return cannot change on its way through GitHub and fail the byte comparison.
+ * U+2800 is a Braille cell without a dot, which Unicode does not count as blank.
  */
-const visible = (text) =>
-  text
-    .toWellFormed()
-    .replace(/(?!\t)[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/gu, (c) => `\\u{${c.codePointAt(0).toString(16)}}`)
+const UNSEEN = /(?!\t)[\p{Cc}\p{Cf}\p{Zl}\p{Zp}\p{Default_Ignorable_Code_Point}\u2800]/gu
+const visible = (text) => text.toWellFormed().replace(UNSEEN, (c) => `\\u{${c.codePointAt(0).toString(16)}}`)
 
 const refuseMarker = (text) => {
   if (ANY_MARKER.test(text)) {
@@ -37,10 +36,22 @@ const ENTITIES = new Map([
   ["&", "&amp;"],
   ["<", "&lt;"],
   [">", "&gt;"],
-  // `@name` would notify somebody and `#12` would link, and neither is meant.
-  ["@", "&#64;"],
-  ["#", "&#35;"],
 ])
+
+/**
+ * Where GitHub would find a mention, an issue, an address or a commit, none of
+ * which is meant. It looks after it has decoded entities, so `&#35;12` is still
+ * a link; a comment that holds nothing splits the text it looks at.
+ */
+const REFERENCES = [
+  /(?<=[@#])(?=.)/g, // @name, #12, owner/name#12, a@b.example
+  /(?<=(?<![a-z0-9])GH)(?=-\d)/gi, // GH-12
+  /(?<=[a-z]:)(?=\/\/)/gi, // https://a.example
+  /(?<=mailto|xmpp)(?=:)/gi, // mailto:a@b.example
+  /(?<=www)(?=\.)/gi, // www.a.example
+  /(?<=(?<![a-z0-9])(?:[0-9a-f]{6})+)(?=[0-9a-f])/gi, // a commit, which GitHub finds from 7 digits
+]
+const SPLIT = "<!-- -->"
 
 /**
  * `text` on one line, with nothing in it that Markdown or HTML reads. An
@@ -49,11 +60,15 @@ const ENTITIES = new Map([
  */
 export const inline = (text) => {
   refuseMarker(text)
-  return visible(text.replace(/\s*\n\s*/g, " "))
-    .replace(/[\\`*[\]~|$]/g, "\\$&")
-    .replace(/[&<>@#]/g, (c) => ENTITIES.get(c))
+  const line = visible(text.replace(/\s*\n\s*/g, " "))
+  const splits = new Set(REFERENCES.flatMap((at) => [...line.matchAll(at)].map(({ index }) => index)))
+  const escaped = line.replace(
+    /[\\`*[\]~|$&<>]|(?:)/g,
+    (c, at) => `${splits.has(at) ? SPLIT : ""}${ENTITIES.get(c) ?? (c === "" ? "" : `\\${c}`)}`
+  )
+  return escaped
     .replace(/(?<![\p{L}\p{N}])_|_(?![\p{L}\p{N}])/gu, "\\_")
-    .replace(/^(\s*)([-+=])/, "$1\\$2")
+    .replace(/^(\s*)([-+=#])/, "$1\\$2")
     .replace(/^(\s*\d+)([.)])(?=\s|$)/, "$1\\$2")
 }
 

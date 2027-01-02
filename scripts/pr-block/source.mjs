@@ -143,18 +143,21 @@ const plainValue = (node) => {
 
 /**
  * Every object literal of a file whose fields are all written `name: value`, as
- * `{ span, fields }`. A value that is not a plain string or number is undefined.
+ * `{ span, fields }`. A value that is not a plain string or number is undefined,
+ * and so is that of a name written twice, as only one of the two is read.
  */
 export const objectLiterals = (file, text) => {
   const source = parse(file, text)
   const found = []
   const visit = (node) => {
     if (ts.isObjectLiteralExpression(node) && node.properties.every((p) => p.name !== undefined)) {
-      const fields = node.properties.map((property) => [
-        property.name.text,
-        ts.isPropertyAssignment(property) ? plainValue(property.initializer) : undefined,
-      ])
-      found.push({ span: { start: node.getStart(source), end: node.end }, fields: new Map(fields) })
+      const fields = new Map()
+      for (const property of node.properties) {
+        const name = property.name.text
+        const isOnce = ts.isPropertyAssignment(property) && !fields.has(name)
+        fields.set(name, isOnce ? plainValue(property.initializer) : undefined)
+      }
+      found.push({ span: { start: node.getStart(source), end: node.end }, fields })
     }
     ts.forEachChild(node, visit)
   }

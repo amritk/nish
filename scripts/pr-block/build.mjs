@@ -44,7 +44,11 @@ const readChange = (root, baseRef) => {
     base,
     head,
     files: readDiff(root, base, head),
-    read: (file) => fileInTree(root, file),
+    // The checkout is far quicker to read than git, but git may have written CRLF into it.
+    read: (file) => {
+      const text = fileInTree(root, file)
+      return text?.includes("\r\n") ? fileAt(root, head, file) : text
+    },
     readBase: (file) => fileAt(root, base, file),
   }
 }

@@ -23,6 +23,9 @@ const PLAIN = [
 /** The tree with nothing in it: attributes read from it cannot make git call a file binary to hide its lines. */
 const EMPTY_TREE = "4b825dc642cb6eb9a060e54bf8d69288fbee4904"
 
+/** The tree's own `.gitmodules` can say `ignore = all`, and git then leaves a moved submodule out. */
+const ALL_SUBMODULES = "--ignore-submodules=none"
+
 const spawnGit = (root, args) => {
   const result = spawnSync("git", [`--attr-source=${EMPTY_TREE}`, ...PLAIN, ...args], {
     cwd: root,
@@ -45,7 +48,7 @@ const git = (root, ...args) => {
 
 /** Refuses a tree whose files are not the commit's, as the block describes the commit. */
 export const requireClean = (root) => {
-  const changed = git(root, "status", "--porcelain", "--untracked-files=all").trimEnd()
+  const changed = git(root, "status", "--porcelain", "--untracked-files=all", ALL_SUBMODULES).trimEnd()
   if (changed !== "") {
     throw new Refusal(
       `commit your changes first; the block describes a commit, and these differ:\n${changed}`
@@ -61,13 +64,16 @@ export const mergeBase = (root, base) => {
   if (status === 0) {
     return stdout.trim()
   }
+  // A clone of one branch does not fetch the others unless they are named.
+  const [, branch] = /^origin\/(.+)$/.exec(base) ?? []
+  const source = branch === undefined ? "origin" : `origin ${branch}:refs/remotes/origin/${branch}`
   if (git(root, "rev-parse", "--is-shallow-repository").trim() === "true") {
     throw new Refusal(
-      `this clone is shallow and does not reach where the branch left ${base}. Run: git fetch --unshallow origin`
+      `this clone is shallow and does not reach where the branch left ${base}. Run: git fetch --unshallow ${source}`
     )
   }
   throw new Refusal(
-    `no commit is in both ${base} and this branch${stderr === "" ? "" : ` (${stderr.trim()})`}. Run: git fetch origin`
+    `no commit is in both ${base} and this branch${stderr === "" ? "" : ` (${stderr.trim()})`}. Run: git fetch ${source}`
   )
 }
 
@@ -89,7 +95,14 @@ export const fileAt = (root, commit, file) =>
     ? git(root, "cat-file", "blob", `${commit}:${file}`)
     : undefined
 
-const DIFF = ["--no-renames", "--no-ext-diff", "--no-textconv", "--no-color", "--submodule=short"]
+const DIFF = [
+  "--no-renames",
+  "--no-ext-diff",
+  "--no-textconv",
+  "--no-color",
+  "--submodule=short",
+  ALL_SUBMODULES,
+]
 
 /** The lines of each `diff --git` section of a patch without context, in the patch's order. */
 const readSections = (patch) => {
