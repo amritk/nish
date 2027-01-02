@@ -4,7 +4,7 @@
   "source": {
     "title": "nish/crypto/aes — QUIC header protection with AES",
     "main": "rfc9001-quic-aes",
-    "sha256": "a686b13c2452e97a9855738614a744ac9afde8f1e468c49344bc389a766d4fc4"
+    "sha256": "307a85251f29f38727bdadc1fc1130c646683c0b2b2bbb566e6c1850a6b93dae"
   },
   "sources": [
     {
@@ -211,12 +211,16 @@
     {
       "name": "aesGcmOpen",
       "reason": "the AEAD's opening half, for the same reason"
+    },
+    {
+      "name": "aesGcmSealInPlace",
+      "reason": "aesGcmSeal writing over its own plaintext, out of scope for the same reason; a vector states an answer, not what an argument becomes. tests/link/crypto_aes holds it to aesGcmSeal at every length up to past the widest block loop"
     }
   ],
   "allowSurvivors": [
     {
       "file": "std/crypto/aes.ts",
-      "line": 933,
+      "line": 944,
       "reason": "Equivalent: aesCopyPrefix stops at the end of its 5-byte destination, so a count of 6 copies the same 5 bytes."
     }
   ]

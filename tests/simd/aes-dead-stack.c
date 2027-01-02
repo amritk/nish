@@ -28,6 +28,11 @@ int32_t nish_aes_hw(void);
 
 #define OUTER __attribute__((noinline))
 
+/* Ends a `run_*` wrapper, so that the kernel's call is not a jump. `grab` keeps its own caller's
+   registers directly below this frame, 16 bytes on AArch64, and cannot read under them: a wrapper
+   that stays on the stack puts its own frame there, and a wrapper that jumps puts the kernel's. */
+#define STAY() __asm__ volatile("" : : : "memory")
+
 enum { DEPTH = 6144, TEXT = 4096 };
 
 /* Lengths that end in each kernel's every loop: the grouped blocks, the single ones and a part. */
@@ -51,14 +56,22 @@ OUTER static void grab(uint8_t *to) {
   for (int i = 0; i < DEPTH; i++) to[i] = area[i];
 }
 
-OUTER static void run_schedule(int32_t rounds) { nish_aes_schedule(&KEY, rounds, &ROUND_KEYS); }
-OUTER static void run_block(int32_t rounds) { nish_aes_block(&ROUND_KEYS, rounds, &COUNTER, &BLOCK); }
+OUTER static void run_schedule(int32_t rounds) {
+  nish_aes_schedule(&KEY, rounds, &ROUND_KEYS);
+  STAY();
+}
+OUTER static void run_block(int32_t rounds) {
+  nish_aes_block(&ROUND_KEYS, rounds, &COUNTER, &BLOCK);
+  STAY();
+}
 OUTER static void run_ctr(int32_t rounds, int32_t length) {
   nish_aes_ctr(&ROUND_KEYS, rounds, &COUNTER, &TEXT_IN, &SEALED, length);
+  STAY();
 }
 OUTER static void run_ghash(int32_t length) {
   /* H comes from the round keys: the kernel does not read the two arguments that also carry it. */
   nish_aes_ghash(&TAG, 0, 0, &ROUND_KEYS, &TEXT_IN, length);
+  STAY();
 }
 
 static nish_array view(void *data, int64_t length) {

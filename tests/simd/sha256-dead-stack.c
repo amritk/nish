@@ -38,6 +38,11 @@ extern int32_t nish_sha256_compress(nish_array *h, const nish_array *w,
 
 #define OUTER __attribute__((noinline))
 
+/* Ends a `run_*` wrapper, so that the kernel's call is not a jump. `grab` keeps its own caller's
+   registers directly below this frame, 16 bytes on AArch64, and cannot read under them: a wrapper
+   that stays on the stack puts its own frame there, and a wrapper that jumps puts the kernel's. */
+#define STAY() __asm__ volatile("" : : : "memory")
+
 enum { DEPTH = 6144, STATE = 8, SCHEDULE = 64, BLOCK = 64 };
 
 static uint8_t dead[2][DEPTH];
@@ -62,6 +67,7 @@ OUTER static void grab(uint8_t *to) {
 
 OUTER static void run_block(void) {
   nish_sha256_compress(&h_view, &w_view, &block_view, 0);
+  STAY();
 }
 
 static nish_array view(void *data, int64_t length) {

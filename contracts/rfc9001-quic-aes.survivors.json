@@ -2,7 +2,7 @@
   "allowSurvivors": [
     {
       "file": "std/crypto/aes.ts",
-      "line": 933,
+      "line": 944,
       "reason": "Equivalent: aesCopyPrefix stops at the end of its 5-byte destination, so a count of 6 copies the same 5 bytes."
     }
   ]
