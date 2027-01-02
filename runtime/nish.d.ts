@@ -6644,8 +6644,8 @@ declare const Arena: {
  *
  * An object, array or `Map` allocated inside is the block's own, and so is
  * whatever is stored into one, by the block or by a constructor or method it
- * calls. Once one holds an object older than the block, a later store into it of
- * something allocated inside is refused. Nothing allocated inside may leave the
+ * calls. A block that puts an older object into one of its own may be refused,
+ * whatever the order of its stores. Nothing allocated inside may leave the
  * block. These are the routes out, and each is refused:
  * - assigning it to a local declared outside the block (NL2418),
  * - storing it into a field (NL2419) or an element (NL2420) of something that

@@ -5031,10 +5031,10 @@ array that a `const` of the block binds fresh is still admitted, and any other
 store of something fresh is refused, as NL2419 to NL2422 or NL2424
 (`reject_using_arena_graph_callback`).
 
-**An object that holds an older object counts as older**, even when the block
-allocated it, so a later store of something fresh into it is refused
-(`reject_using_arena_graph_holder`). The object itself is still the block's:
-it may not leave by any route above (`reject_using_arena_graph_holder_leaves`).
+**Putting an older object into one of the block's own may cost it the block.**
+The analysis may then refuse the block, whatever the order of its stores
+(`reject_using_arena_graph_holder`). The holder is still the block's: it may
+not leave by any route above (`reject_using_arena_graph_holder_leaves`).
 
 **A parallel body or a task may not open one**, for the reason it may not
 call `Arena.*` (`reject_using_arena_parallel`, NL2351).
