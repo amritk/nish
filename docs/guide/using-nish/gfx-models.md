@@ -4,6 +4,8 @@ A game can make its models with a few calls instead of loading files.
 `nish/gfx/solids` makes the shapes that [`nish/gfx/shapes`](gfx-math.md#basic-shapes)
 does not: a capsule, an open pipe, part of a ring, an outline spun round like a
 vase, an outline cut out of a sheet, and a lumpy ball for rocks and leaves.
+`nish/gfx/curve` makes a smooth path through a few points, for a thing to follow,
+and `nish/gfx/sweep` builds a tube, a road or a slide along one.
 `nish/gfx/merge` puts many shapes, each with its own place and colours, into one
 mesh that one draw shows.
 
@@ -17,14 +19,18 @@ mesh that one draw shows.
 | a star, a letter or a sign with thickness | [`extrudeShape`](#an-outline-with-thickness) |
 | a leaf or a flag with none | [`flatShape`](#an-outline-with-thickness) |
 | a target, or a halo on the floor | [`ringShape`](#the-shapes) |
+| a path for a ball, a camera or a train | [`curveThrough`, `curveAt`](#a-curve-to-follow) |
+| a cable, a rail or a branch that bends | [`tubeShape`](#shapes-along-a-curve) |
+| a road, a track or a slide | [`ribbonShape`, `troughShape`](#shapes-along-a-curve) |
 | one mesh made of many coloured parts | [`GfxMerge`, `mergeShape`](#many-shapes-in-one-mesh) |
 
 Every function is listed, with its parameters, in the reference of its module:
-[`solids`](../../reference/gfx/solids.md), [`merge`](../../reference/gfx/merge.md) and
+[`solids`](../../reference/gfx/solids.md), [`curve`](../../reference/gfx/curve.md),
+[`sweep`](../../reference/gfx/sweep.md), [`merge`](../../reference/gfx/merge.md) and
 [`shapes`](../../reference/gfx/shapes.md).
 
-All of these calls make new arrays. Make your models in `App.setup`, and draw
-the meshes each frame.
+All of these calls make new arrays, except `curveAt` and `curveAlong`, which are
+for every frame. Make your models in `App.setup`, and draw the meshes each frame.
 
 ## The shapes
 
@@ -189,6 +195,154 @@ An outline may bend inward, as the star does, but its edges must not
 cross or touch. Some outlines that cross give an empty shape, and others give one with parts
 missing or drawn twice. There are no holes and no rounded edges.
 
+## A curve to follow
+
+A path for a ball, a camera or a train is a list of points and a way to go between
+them. `nish/gfx/curve` makes one, and answers where it is at a distance along it.
+Equal distances are equal steps, however far apart the points are, so a thing that
+follows the curve keeps a steady speed:
+
+<!-- nish:ok -->
+```ts
+import { curveAlong, curveAt, curveThrough } from "nish/gfx/curve"
+
+// The place of the ball, then the way it is going.
+const BALL: Float32Array = new Float32Array(6)
+
+// Two decimals are enough to read.
+const short = (value: f64): f64 => Math.round(value * 100.0) / 100.0
+
+const three = (at: i32): string => {
+  if (at < 0 || at >= BALL.length - 2) {
+    return ""
+  }
+  return `${short(toF64(BALL[at]))}, ${short(toF64(BALL[at + 1]))}, ${short(toF64(BALL[at + 2]))}`
+}
+
+export function main(): i32 {
+  // Four points, as x, y, z. The second gap is twice as long as the first.
+  const path = curveThrough([0, 1, 0, 6, 9, -20, -4, 14, -60, 2, 0, -95], false)
+  console.log(`${short(path.length)} long`)
+
+  // In a game, this is the frame: `seconds` is the time since the ball set off.
+  const speed: f64 = 20.0
+  for (let look: i32 = 0; look <= 4; look++) {
+    const seconds: f64 = toF64(look) * 1.5
+    curveAt(path, speed * seconds, BALL, 0)
+    curveAlong(path, speed * seconds, BALL, 3)
+    console.log(`${seconds} s: at ${three(0)} heading ${three(3)}`)
+  }
+  return 0
+}
+```
+
+```
+102.84 long
+0 s: at 0, 1, 0 heading 0.27, 0.36, -0.89
+1.5 s: at 5.06, 10.78, -27.2 heading -0.22, 0.22, -0.95
+3 s: at -3.5, 14.36, -55.63 heading -0.17, -0.04, -0.98
+4.5 s: at -0.53, 5.28, -83.59 heading 0.22, -0.43, -0.87
+6 s: at 2, 0, -95 heading 0.16, -0.37, -0.92
+```
+
+`curveAt(curve, distance, out, at)` writes the place as x, y, z into `out` from
+element `at`, and `curveAlong` writes the direction there, of length 1. Both are
+made for every frame and allocate nothing. Make the curve itself in `App.setup`.
+
+- A distance below 0 or past `length` is held to the nearer end, so the ball above
+  stops at the last point. On a closed curve it goes round again.
+- When `out` has no room for three numbers at `at`, the answer is `false` and `out`
+  is left alone.
+
+Four calls make a curve, each from a list of x, y, z:
+
+| Call | The curve |
+| --- | --- |
+| `curveLine(points)` | straight from point to point, with a corner at each |
+| `curveThrough(points, isClosed)` | smooth, and through every point; `isClosed` goes on from the last point to the first |
+| `curveQuadratic(points)` | Bézier pieces with one control point: 3 points, then 2 more for each piece |
+| `curveCubic(points)` | Bézier pieces with two control points: 4 points, then 3 more for each piece |
+
+The control points of a Bézier piece pull the curve toward them, and it does not go
+through them. Where two pieces meet, the curve turns a corner unless the control
+points on each side lie on one line with the place they meet, one before it and one after.
+
+A curve has 2 to 256 points. A list of another size, or one with a number that is
+not finite, gives a curve whose `length` is 0. `curveAt` and `curveAlong` write
+zeros for it.
+
+`outline(count)` gives a curve as `count` pairs of x and y, evenly spaced, with z left
+out. That is what `extrudeShape`, `flatShape` and `latheShape` take, so a vase needs
+a few points and no arithmetic.
+
+## Shapes along a curve
+
+`nish/gfx/sweep` builds a shape along a curve of `nish/gfx/curve`:
+
+| Call | What it makes |
+| --- | --- |
+| `tubeShape(curve, radius, along, around)` | a round tube, its ends closed with flat discs unless the curve is closed |
+| `ribbonShape(curve, width, along)` | a flat strip, level from side to side and facing up: a road or a track |
+| `troughShape(curve, radius, along, around)` | the lower half of a pipe, open at the top and seen from inside: a slide or a gutter |
+
+<!-- nish:ok -->
+```ts
+import { curveThrough } from "nish/gfx/curve"
+import { GfxShape } from "nish/gfx/shapes"
+import { latheShape } from "nish/gfx/solids"
+import { ribbonShape, troughShape, tubeShape } from "nish/gfx/sweep"
+
+const report = (name: string, shape: GfxShape): void => {
+  console.log(`${name}: ${shape.vertices.length / 8} vertices, ${shape.indices.length / 3} triangles`)
+}
+
+export function main(): i32 {
+  const path = curveThrough([0, 1, 0, 6, 9, -20, -4, 14, -60, 2, 0, -95], false)
+  report("rail", tubeShape(path, 0.15, 120, 8))
+  report("slide", troughShape(path, 1.2, 120, 12))
+
+  // A road that comes back to where it starts.
+  const round = curveThrough([0, 0, 0, 20, 1, -10, 30, 0, 15, 5, 0, 20], true)
+  report("road", ribbonShape(round, 4.0, 160))
+
+  // A vase: its side is a curve, which `outline` gives to `latheShape`.
+  const side = curveThrough([0.3, 0, 0, 0.6, 0.5, 0, 0.25, 1.1, 0, 0.4, 1.4, 0], false)
+  report("vase", latheShape(side.outline(20), 24))
+
+  // `around` is below 3.
+  report("nothing", tubeShape(path, 0.15, 120, 2))
+  return 0
+}
+```
+
+```
+rail: 1107 vertices, 1936 triangles
+slide: 1573 vertices, 2880 triangles
+road: 322 vertices, 320 triangles
+vase: 500 vertices, 912 triangles
+nothing: 0 vertices, 0 triangles
+```
+
+`along` is the number of steps, evenly spaced by distance, so give a curve that
+bends a lot more of them. The curve is the middle of a tube and of a trough: a ball
+that runs in a slide is lower than the curve, by the radius of the slide less its own.
+
+The picture coordinates go from 0 to 1 across the shape and from 0 to 1 along it. A
+ribbon and a trough have one side, so draw them without `GFX_CULL_BACK` if they can
+be seen from behind.
+
+Some curves do not suit these shapes:
+
+- A bend tighter than the radius, or than half the width of a ribbon, folds the
+  shape into itself. Use a wider bend or a smaller radius.
+- A shape is pinched at a corner of `curveLine`, or cuts it off, because each step is
+  joined straight to the next. Use `curveThrough` for a bend.
+- A ribbon or a trough that goes past straight up does not turn round: it goes over
+  on its back, as a track in a loop does. On a closed curve that goes over once, it
+  turns over in its last step.
+- In a loop that drifts to one side as it goes round, a ribbon or a trough swings half
+  round within a few steps where the curve is steepest. Keep a loop in one plane while it is steep.
+
 ## Many shapes in one mesh
 
 A tree is a trunk and some leaves, and a house is a few dozen boxes. Drawing
@@ -321,7 +475,9 @@ with -1 and `mergeShape` with `false`.
 
 A count outside its range also gives a shape with empty arrays. This differs from
 `nish/gfx/shapes`, which moves a count to the nearer end of its range. `around` and
-`along` go from 3 to 256, and the `down` of a capsule from 1 to 128.
+`along` go from 3 to 256, and the `down` of a capsule from 1 to 128. Along a curve,
+`along` starts at 1, or at 3 when the curve is closed, and may be as large as you like
+while the shape has at most 200,000 vertices.
 
 A shape can have its arrays and still be too big: `capsuleShape(0.5, 1.0, 256, 128)`
 has 66,304 vertices. `mergeShape` refuses a shape of more than 65,536 vertices, and
