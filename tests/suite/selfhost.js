@@ -5874,11 +5874,10 @@ export const selfHostingSections = async () => {
       // both, and the entry's is the one the goldens hold. A whole program is
       // dumped module by module, the entry named as one.
       const dumpCase = path.join("examples", "multi", "main.ts")
-      const ourDump = spawnSync(
-        compiler,
-        withAllowPanics(compiler, [dumpCase, ALLOW_PANICS, "--emit-checked"]),
-        { cwd: root, encoding: "utf8" }
-      )
+      const ourDump = spawnSync(compiler, withAllowPanics(compiler, [dumpCase, "--emit-checked"]), {
+        cwd: root,
+        encoding: "utf8",
+      })
       const dumpEntry = path.join(shipDir, "dump_checked")
       const dumpBuilt = spawnSync(
         compiler,
