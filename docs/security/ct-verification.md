@@ -156,6 +156,12 @@ functions are on counters, bounds, the public matrix's rejection sampling and
 The run-time count of `nish_wipe` calls was the same, 159 a handshake, without
 a profile and with one at each CPU level.
 
+Two more servers were linked with the first kind of profile merged by
+`llvm-profdata merge --sparse`, one at each CPU level. `innerEnd` is a compare
+and a mask there too. In the functions that reduce modulo 3329, a scan found no
+jump within three instructions of the modulus. Nothing else in those two was
+read.
+
 No test repeats this reading. A test would have to find the functions by name
 in the linked program. With a profile, `innerEnd` and both base64url functions
 are inlined into their callers and leave no symbol, and which ML-KEM functions
