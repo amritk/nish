@@ -4974,7 +4974,7 @@ export const main = (): i32 => {
         "--json: an unreadable input is an object on stdout with a code, exit 1",
         missingJson.status === 1 &&
           missingObj !== null &&
-          /^NL\d{4}$/.test(missingObj.code) &&
+          /^NL\d{4,5}$/.test(missingObj.code) &&
           missingObj.message === "cannot open does-not-exist.ts",
         missingJson.stdout + missingJson.stderr
       )

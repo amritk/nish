@@ -1,0 +1,2 @@
+reject_file_mtime_denied.ts:3:33
+error: `main` reaches `clock`, which the capability policy does not grant (`--allow fs.read` does not list it); the chain that reaches it: reject_file_mtime_denied.ts:3:33 calls fileMtime
