@@ -122,8 +122,9 @@ AES-128-GCM only.
 - **An all-zero x25519 result.** `tls12ExtendedMasterSecret` refuses only an
   empty pre-master secret. `client12` refuses the all-zero one (RFC 7748
   §6.1); another caller must too.
-- **Plaintext and derived bytes in memory.** `seal` and `open` wipe the copy of
-  the content each makes, on a refusal too (TLS-11 in [tls.md](tls.md)). The
+- **Plaintext and derived bytes in memory.** `seal` encrypts the copy of
+  the content it makes where it lies and wipes it on a refusal; `open` wipes
+  its copy on every way out (TLS-11 in [tls.md](tls.md)). The
   caller's own buffers, and the copies a request or an answer made above the
   record layer, are not wiped here. The arrays `tls12KeysInto` fills are the
   caller's to wipe.

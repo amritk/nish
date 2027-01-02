@@ -117,11 +117,12 @@ export const wipeChecks = [
   // material, 1 each, and `resume` 75 takes those 3 with the `exchangeKeys`
   // `opt` inlines into it.
   //
-  // The record's own copy of the plaintext moved them again. `seal` wipes the
-  // copy it encrypts, 1 more in every root that seals: `fail` 60, `sealClose`
-  // 24 and `close` 25, `start` 78. `open` 20 wipes the copy it opened on each
-  // way out, 4 once `opt` has laid them out. `advance` 788 and the carrier's
-  // `close` 730 rose by 13, through the seals and the `open` they reach.
+  // The record's own copy of the plaintext moved them again. `seal` encrypts
+  // the copy where it lies, and wipes it when the AEAD refuses, 2 more in every
+  // root that seals: that wipe, and the nonce's, which `opt` lays out once after
+  // each AEAD: `fail` 61, `sealClose` 25 and `close` 26, `start` 79. `open` 20 wipes the copy it opened on each
+  // way out, 4 once `opt` has laid them out. `advance` 801 and the carrier's
+  // `close` 743 rose by 26, through the seals and the `open` they reach.
   //
   // `fail` calls `sendAlert`, whose seal can call `fail` again, so a root's
   // count depends on which root of this cycle is counted first: the roots are
@@ -137,25 +138,25 @@ export const wipeChecks = [
       ["nish.TlsRecordServer.wipeTraffic", 18],
       ["nish.TlsRecordServer.wipe", 45],
       ["nish.TlsRecordServer.wipeKeys", 45],
-      ["nish.TlsRecordServer.fail", 60],
+      ["nish.TlsRecordServer.fail", 61],
       ["nish.TlsRecordServer.checkTruncation", 45],
       ["nish.TlsRecordServer.abort", 45],
       ["nish.TlsRecordServer.handleAlert", 54],
-      ["nish.TlsRecordServer.sealClose", 24],
-      ["nish.TlsRecordServer.close", 25],
+      ["nish.TlsRecordServer.sealClose", 25],
+      ["nish.TlsRecordServer.close", 26],
       ["nish.TlsServer.exchangeKeys", 9],
       ["nish.TlsServer.fail", 6],
       ["nish.TlsServer.wipeResumption", 1],
       ["nish.TlsServer.wipe", 27],
       ["nish.TlsServer.restart", 31],
-      ["nish.TlsTcpServer.close", 730],
+      ["nish.TlsTcpServer.close", 743],
       ["nish.TlsTcpServer.linger", 45],
       ["nish.TlsRecordProtection.open", 20],
       ["nish.TlsServer.writeServerFlight", 3],
       ["nish.TlsServer.sign", 17],
       ["nish.TlsServer.handleFinished", 1],
-      ["nish.TlsRecordServer.start", 78],
-      ["nish.TlsRecordServer.advance", 788],
+      ["nish.TlsRecordServer.start", 79],
+      ["nish.TlsRecordServer.advance", 801],
       ["nish.TlsRecordServer.updateReadKeys", 58],
       ["nish.TlsServer.masterSecretStep", 9],
       ["nish.TlsServer.selectTicket", 20],
@@ -231,8 +232,8 @@ export const wipeChecks = [
   // each; its two `fail`s, 27 more each, and a third, 89; a third TLS 1.3 seal,
   // 14; the TLS 1.2 `installKeys`, 49; and `sendKeyUpdate`'s 41 more.
   // Those are the counts from before each seal and `open` wiped its own copy
-  // of the plaintext, which added 1 a seal: 2 to `fail`, `sealClose` and
-  // `close`, and 27 to `advance` with the `open`s it reaches.
+  // of the plaintext, which added 2 a seal: 4 to `fail`, `sealClose` and
+  // `close`, and 54 to `advance` with the `open`s it reaches.
   //
   // A seal and the `fail` of a record that cannot be sealed call each other,
   // and this counter gives a call back into a function it is still counting 0.
@@ -257,13 +258,13 @@ export const wipeChecks = [
       ["nish.TlsRecordClient.wipeRead", 15],
       ["nish.TlsRecordClient.wipeWrite", 15],
       ["nish.TlsRecordClient.wipe", 61],
-      ["nish.TlsRecordClient.fail", 91],
+      ["nish.TlsRecordClient.fail", 93],
       ["nish.TlsRecordClient.abort", 61],
       ["nish.TlsRecordClient.handleAlert", 76],
-      ["nish.TlsRecordClient.sealClose", 45],
-      ["nish.TlsRecordClient.close", 88],
+      ["nish.TlsRecordClient.sealClose", 47],
+      ["nish.TlsRecordClient.close", 90],
       ["nish.TlsRecordClient.updateReadKeys", 58],
-      ["nish.TlsRecordClient.advance", 1223],
+      ["nish.TlsRecordClient.advance", 1250],
     ],
   },
   // `nish/net/tls/client12`, `nish/net/tls/prf12` and `nish/net/tls/record12`,
@@ -296,9 +297,9 @@ export const wipeChecks = [
   //
   // `Tls12RecordProtection`: `clear` 6 (the IV and the ChaCha20 key, 1 each,
   // and both AES schedules, 2 each), `install` 12 (`clear` first, then the
-  // schedule's expansion, 6), `seal` 15 and `open` 17 (the nonce, 1, the
-  // record's copy of the plaintext, 1, and the two AEADs' own 6 and 7, or 7
-  // and 8).
+  // schedule's expansion, 6), `seal` 16 (the nonce, once after each AEAD,
+  // 2, the record's copy of the plaintext when one refuses it, 1, and the two AEADs' own 6 and
+  // 7) and `open` 17 (the nonce, 1, the copy, 1, and the AEADs' 7 and 8).
   {
     name: "tls: the TLS 1.2 client's wipes survive opt -O2 (the ECDHE and master secrets, the verify data, the PRF's chain and blocks, the key block, each direction's key, IV, AES schedules and nonces)",
     program: "tests/link/net_tls_client_record/main.ts",
@@ -318,7 +319,7 @@ export const wipeChecks = [
       ["nish.tls12KeysInto", 5],
       ["nish.Tls12RecordProtection.clear", 6],
       ["nish.Tls12RecordProtection.install", 12],
-      ["nish.Tls12RecordProtection.seal", 15],
+      ["nish.Tls12RecordProtection.seal", 16],
       ["nish.Tls12RecordProtection.open", 17],
     ],
   },

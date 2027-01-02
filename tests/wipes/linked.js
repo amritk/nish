@@ -32,14 +32,16 @@ const LEVELS = ["-Oz", "-O2", "-O3"]
 
 /**
  * The calls of `nish_wipe` each function makes itself, exact for the reason
- * `index.js` gives. `open` wipes the nonce once and its copy of the plaintext on
- * every way out, and the link lays the last of them out twice.
+ * `index.js` gives. `seal` wipes the nonce, laid out once after each AEAD, and
+ * its copy of the plaintext when one refuses it. `open` wipes the nonce once and
+ * its copy of the plaintext on every way out, and the link lays the last of them
+ * out twice.
  */
 const ROOTS = [
   ["nish.BufferPool.giveSecret", 1],
-  ["nish.TlsRecordProtection.seal", 2],
+  ["nish.TlsRecordProtection.seal", 3],
   ["nish.TlsRecordProtection.open", 5],
-  ["nish.Tls12RecordProtection.seal", 2],
+  ["nish.Tls12RecordProtection.seal", 3],
   ["nish.Tls12RecordProtection.open", 3],
 ]
 

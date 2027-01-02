@@ -462,33 +462,65 @@ function chacha20Poly1305TagMatch(tag: u8[], sealed: u8[], at: i32): u32 -> @nis
   stackSites=0 stackLocals=0
   local +0:9 last: u32 (const)
   local +1:9 diff: u32 (const)
-function chacha20Poly1305Seal(key: u8[], nonce: u8[], aad: u8[], plaintext: u8[]): u8[] | null -> @nish.chacha20Poly1305Seal [exported]
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: via nish.chacha20Poly1305Setup
-  calls: nish.chacha20CounterFits nish.chacha20Poly1305Setup nish.chacha20Poly1305Tag nish.chacha20State nish.chacha20XorInto nish.ditEnter nish.ditLeave nish.wipe$arr.u32 nish.wipe$arr.u8
+function polySealable(key: u8[], nonce: u8[], len: i32): boolean -> @nish.polySealable
+  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  escaping: len
+  calls: nish.chacha20CounterFits
+  pointer key: size=0 writesThrough=false captured=false
+  pointer nonce: size=0 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  callee +0:3 chacha20CounterFits -> @nish.chacha20CounterFits
+function polySealInto(key: u8[], nonce: u8[], aad: u8[], text: u8[], out: u8[], len: i32): void -> @nish.polySealInto
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=true freshThis=false sharedWrite=true
+  sharedWrite: +0:5
+  escaping: len
+  calls: nish.chacha20Poly1305Setup nish.chacha20Poly1305Tag nish.chacha20State nish.chacha20XorInto nish.ditEnter nish.ditLeave nish.wipe$arr.u32 nish.wipe$arr.u8 nish_arena_mark nish_arena_release
   pointer key: size=0 writesThrough=false captured=false passedTo=nish.chacha20State#0
   pointer nonce: size=0 writesThrough=false captured=false passedTo=nish.chacha20State#2
   pointer aad: size=0 writesThrough=false captured=false passedTo=nish.chacha20Poly1305Tag#1
-  pointer plaintext: size=0 writesThrough=false captured=false passedTo=nish.chacha20XorInto#1
+  pointer text: size=0 writesThrough=false captured=false passedTo=nish.chacha20XorInto#1
+  pointer out: size=0 writesThrough=true captured=false passedTo=nish.chacha20XorInto#4 nish.chacha20Poly1305Tag#2
+  stackSites=0 stackLocals=0
+  local -7:9 entered: boolean (const)
+  callee -7:28 ditEnter -> @nish.ditEnter
+  local -6:9 state: u32[] (const)
+  callee -6:24 chacha20State -> @nish.chacha20State
+  local -5:9 polyKey: u8[] (const)
+  callee -5:25 chacha20Poly1305Setup -> @nish.chacha20Poly1305Setup
+  callee -4:3 chacha20XorInto -> @nish.chacha20XorInto
+  local -3:9 tag: u8[] (const)
+  callee -3:21 chacha20Poly1305Tag -> @nish.chacha20Poly1305Tag
+  local -2:7 k: i32 (let)
+  local -1:12 i: i32 (let)
+  callee +3:3 wipe<u32[]> -> @nish.wipe$arr.u32
+  callee +4:3 wipe<u8[]> -> @nish.wipe$arr.u8
+  callee +5:3 ditLeave -> @nish.ditLeave
+function chacha20Poly1305Seal(key: u8[], nonce: u8[], aad: u8[], plaintext: u8[]): u8[] | null -> @nish.chacha20Poly1305Seal [exported]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via nish.polySealInto
+  calls: nish.polySealInto nish.polySealable
+  pointer key: size=0 writesThrough=false captured=false passedTo=nish.polySealable#0 nish.polySealInto#0
+  pointer nonce: size=0 writesThrough=false captured=false passedTo=nish.polySealable#1 nish.polySealInto#1
+  pointer aad: size=0 writesThrough=false captured=false passedTo=nish.polySealInto#2
+  pointer plaintext: size=0 writesThrough=false captured=false passedTo=nish.polySealInto#3
   stackSites=0 stackLocals=0
   local +0:9 len: i32 (const)
-  callee +10:6 chacha20CounterFits -> @nish.chacha20CounterFits
-  local +14:9 entered: boolean (const)
-  callee +14:28 ditEnter -> @nish.ditEnter
-  local +16:9 total: i32 (const)
-  local +17:9 state: u32[] (const)
-  callee +17:24 chacha20State -> @nish.chacha20State
-  local +18:9 polyKey: u8[] (const)
-  callee +18:25 chacha20Poly1305Setup -> @nish.chacha20Poly1305Setup
-  local +19:9 sealed: u8[] (const)
-  callee +20:3 chacha20XorInto -> @nish.chacha20XorInto
-  local +21:9 tag: u8[] (const)
-  callee +21:21 chacha20Poly1305Tag -> @nish.chacha20Poly1305Tag
-  local +22:7 k: i32 (let)
-  local +23:12 i: i32 (let)
-  callee +27:3 wipe<u32[]> -> @nish.wipe$arr.u32
-  callee +28:3 wipe<u8[]> -> @nish.wipe$arr.u8
-  callee +29:3 ditLeave -> @nish.ditLeave
+  callee +7:8 polySealable -> @nish.polySealable
+  local +11:9 total: i32 (const)
+  local +12:9 sealed: u8[] (const)
+  callee +13:3 polySealInto -> @nish.polySealInto
+function chacha20Poly1305SealInPlace(key: u8[], nonce: u8[], aad: u8[], text: u8[]): boolean -> @nish.chacha20Poly1305SealInPlace [exported]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via nish.polySealInto
+  calls: nish.polySealInto nish.polySealable
+  pointer key: size=0 writesThrough=false captured=false passedTo=nish.polySealable#0 nish.polySealInto#0
+  pointer nonce: size=0 writesThrough=false captured=false passedTo=nish.polySealable#1 nish.polySealInto#1
+  pointer aad: size=0 writesThrough=false captured=false passedTo=nish.polySealInto#2
+  pointer text: size=0 writesThrough=true captured=false passedTo=nish.polySealInto#3 nish.polySealInto#4
+  stackSites=0 stackLocals=0
+  local +0:9 len: i32 (const)
+  callee +1:19 polySealable -> @nish.polySealable
+  callee +4:3 polySealInto -> @nish.polySealInto
 function chacha20Poly1305Open(key: u8[], nonce: u8[], aad: u8[], sealed: u8[]): u8[] | null -> @nish.chacha20Poly1305Open [exported]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.chacha20Poly1305Setup

@@ -1281,6 +1281,44 @@ const aesGcmTag = (
 export const aesGcmTagMask = (tagHi: u64, tagLo: u64, gotHi: u64, gotLo: u64): u64 =>
   ctEq((tagHi ^ gotHi) | (tagLo ^ gotLo), toU64(0))
 
+/** Whether a plaintext of `length` bytes can be sealed under `key` and `iv`: both seals' one refusal. */
+const gcmSealable = (key: AesKey, iv: u8[], length: i32): boolean =>
+  toI32(key.h.length) === 2 && aesKeyUsable(key) && toI32(iv.length) !== 0 && aesGcmLengthFits(length)
+
+/**
+ * Both seals' body (SP 800-38D §7.1): the ciphertext of `text[0 .. length)`
+ * and then its tag, into `out`, which may be `text`. The caller has asked
+ * `gcmSealable` and given `out` room for the tag; `false`, and nothing
+ * written, if it has not.
+ */
+const gcmSealInto = (key: AesKey, iv: u8[], aad: u8[], text: u8[], out: u8[], length: i32): boolean => {
+  const h: u64[] = key.h
+  if (
+    toI32(h.length) !== 2 ||
+    length < 0 ||
+    length > toI32(text.length) ||
+    length > toI32(out.length) - AES_GCM_TAG_SIZE
+  ) {
+    return false
+  }
+  const entered: boolean = ditEnter()
+  // H's words, read where the length test above proves both.
+  const hLo: u64 = h[1]
+  const hHi: u64 = h[0]
+  const j0: u8[] = aesGcmJ0(key, hHi, hLo, iv)
+  aesGcmCtr(key, j0, text, out, length)
+  const tag: u64[] = new Array<u64>(2)
+  aesGcmTag(tag, key, hHi, hLo, j0, aad, out, length)
+  // Two words, as made above; tested where the bounds prover can see it.
+  if (toI32(tag.length) > 1) {
+    aesStore64(out, length, tag[0])
+    aesStore64(out, length + 8, tag[1])
+  }
+  wipe(j0)
+  ditLeave(entered)
+  return true
+}
+
 /**
  * GCM authenticated encryption (SP 800-38D §7.1): the ciphertext followed by
  * the 16-byte tag, in one fresh array. The IV may be any non-zero length; 12
@@ -1299,34 +1337,34 @@ export const aesGcmSeal = (key: AesKey, iv: u8[], aad: u8[], plaintext: u8[]): u
   const length: i32 = toI32(plaintext.length)
   // 2^31 - 17: the longest plaintext whose sealed form, sixteen bytes longer,
   // is still an array length.
-  const h: u64[] = key.h
-  if (
-    length > 2147483631 ||
-    toI32(h.length) !== 2 ||
-    !aesKeyUsable(key) ||
-    toI32(iv.length) === 0 ||
-    !aesGcmLengthFits(length)
-  ) {
+  if (length > 2147483631 || !gcmSealable(key, iv, length)) {
     return null
   }
-  const entered: boolean = ditEnter()
-  // H's words, read where the length test above proves both.
-  const hLo: u64 = h[1]
-  const hHi: u64 = h[0]
-  const j0: u8[] = aesGcmJ0(key, hHi, hLo, iv)
-  const sealed: i32 = length + AES_GCM_TAG_SIZE
-  const out: u8[] = new Array<u8>(sealed)
-  aesGcmCtr(key, j0, plaintext, out, length)
-  const tag: u64[] = new Array<u64>(2)
-  aesGcmTag(tag, key, hHi, hLo, j0, aad, out, length)
-  // Two words, as made above; tested where the bounds prover can see it.
-  if (toI32(tag.length) > 1) {
-    aesStore64(out, length, tag[0])
-    aesStore64(out, length + 8, tag[1])
+  const out: u8[] = new Array<u8>(length + AES_GCM_TAG_SIZE)
+  return gcmSealInto(key, iv, aad, plaintext, out, length) ? out : null
+}
+
+/**
+ * `aesGcmSeal` over the caller's own array: the plaintext is every byte of
+ * `text` but the last 16, its ciphertext replaces it, and the tag goes in
+ * those 16. No copy of the plaintext is made, so none is left to wipe: that
+ * is what a caller that already holds its own copy wants.
+ *
+ * `false`, with `text` as it was and so still holding the plaintext, for an
+ * array shorter than a tag, an empty IV, and a key `aesKey` did not make.
+ *
+ * @param key The expanded key.
+ * @param iv The nonce, any non-zero length; it must never repeat under one key.
+ * @param aad Data authenticated but not encrypted; may be empty.
+ * @param text The plaintext then 16 bytes of room; sealed in place.
+ * @returns Whether `text` now holds the ciphertext and its tag.
+ */
+export const aesGcmSealInPlace = (key: AesKey, iv: u8[], aad: u8[], text: u8[]): boolean => {
+  const length: i32 = toI32(text.length) - AES_GCM_TAG_SIZE
+  if (length < 0 || !gcmSealable(key, iv, length)) {
+    return false
   }
-  wipe(j0)
-  ditLeave(entered)
-  return out
+  return gcmSealInto(key, iv, aad, text, text, length)
 }
 
 /**

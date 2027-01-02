@@ -13,6 +13,7 @@ found, and which test now pins each property.
 | `runtime/runtime-aes.c` | the C kernels for AES-NI with PCLMULQDQ and for the ARMv8 AES and PMULL instructions |
 
 - `std/crypto/chacha20poly1305.ts`: `chacha20Poly1305Seal`,
+  `chacha20Poly1305SealInPlace`,
   `chacha20Poly1305Open`, `chacha20`, `chacha20Block`, `chacha20QuarterRound`,
   `poly1305`, `poly1305KeyGen`, `chacha20HeaderMask`, and the private
   `chacha20State`, `chacha20Core`, `chacha20XorInto`, `chacha20CounterFits`,
@@ -21,7 +22,8 @@ found, and which test now pins each property.
   `poly1305Clamp64`, `poly1305Blocks64`, `poly1305Finish64`, `poly1305Key`,
   `poly1305Blocks`, `poly1305One` and `poly1305Tag`.
 - `std/crypto/aes.ts`: `AesKey`, `aesKey`, `aesEncryptBlock`,
-  `aesHeaderMask`, `aesGcmSeal`, `aesGcmOpen`, `aesGcmTagMask`,
+  `aesHeaderMask`, `aesGcmSeal`, `aesGcmSealInPlace`, `aesGcmOpen`,
+  `aesGcmTagMask`,
   `ghashMultiply`, `aesBitslicedRound`, and the private key schedule, GHASH
   (`ghashUpdate`, `ghashLengths`), `aesGcmJ0`, `aesGcmCtr` and `aesGcmTag`.
 - The disassembly fixtures `tests/cases/ct_asm_chacha20poly1305` and

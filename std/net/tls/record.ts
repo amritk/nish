@@ -68,8 +68,8 @@
  */
 import { tryCopyBytes } from "nish/bytes"
 import { BufferPool } from "nish/net/buffer-pool"
-import { AesKey, aesGcmOpen, aesGcmSeal, aesKeyInto, aesKeyWipe } from "nish/crypto/aes"
-import { chacha20Poly1305Open, chacha20Poly1305Seal } from "nish/crypto/chacha20poly1305"
+import { AesKey, aesGcmOpen, aesGcmSealInPlace, aesKeyInto, aesKeyWipe } from "nish/crypto/aes"
+import { chacha20Poly1305Open, chacha20Poly1305SealInPlace } from "nish/crypto/chacha20poly1305"
 import {
   TLS_ALERT_INTERNAL_ERROR,
   TLS_ALERT_UNEXPECTED_MESSAGE,
@@ -865,31 +865,32 @@ export class TlsRecordProtection {
     if (!tlsRecordWindowFits(toI32(out.length), at, TLS_RECORD_HEADER_SIZE + body)) {
       return -TLS_ALERT_INTERNAL_ERROR
     }
-    // `inner` is at most 2^14 + 1, so it is a u16 as it is.
-    const plaintext: u8[] = new Array<u8>(toU16(inner))
-    if (len >= toI32(plaintext.length) || !tryCopyBytes(plaintext, 0, data, off, len)) {
+    // The inner plaintext and room for its tag: sealed where it lies, so the
+    // ciphertext replaces the one copy of the caller's bytes this makes.
+    // `body` is at most 2^14 + 17, so it is a u16 as it is.
+    const sealed: u8[] = new Array<u8>(toU16(body))
+    if (len >= toI32(sealed.length) || !tryCopyBytes(sealed, 0, data, off, len)) {
       return -TLS_ALERT_INTERNAL_ERROR
     }
-    plaintext[len] = toU8(type)
+    sealed[len] = toU8(type)
     const aad: u8[] = new Array<u8>(5)
     tlsWriteRecordHeader(aad, TLS_RECORD_FROM, TLS_CONTENT_APPLICATION_DATA, body)
     const nonce: u8[] = new Array<u8>(12)
     this.nonceInto(nonce)
     const aes: AesKey | null = this.aesForSuite()
-    const sealed: u8[] | null =
+    const done: boolean =
       aes !== null
-        ? aesGcmSeal(aes, nonce, aad, plaintext)
-        : chacha20Poly1305Seal(this.key, nonce, aad, plaintext)
-    // This copy of the caller's bytes is the record's own, and nothing else would clear it.
-    secureZero(plaintext)
+        ? aesGcmSealInPlace(aes, nonce, aad, sealed)
+        : chacha20Poly1305SealInPlace(this.key, nonce, aad, sealed)
     // The nonce is the IV under a public sequence number: wiped as the IV is.
     secureZero(nonce)
-    if (sealed === null || toI32(sealed.length) !== body) {
+    if (!done) {
+      // Refused, so the plaintext is still there, and nothing else would clear it.
+      secureZero(sealed)
       return -TLS_ALERT_INTERNAL_ERROR
     }
-    const ciphertext: u8[] = sealed
     // The window at `out[at]` was checked for the whole record, so the copy is never refused.
-    if (!tryCopyBytes(out, at + TLS_RECORD_HEADER_SIZE, ciphertext, 0, body)) {
+    if (!tryCopyBytes(out, at + TLS_RECORD_HEADER_SIZE, sealed, 0, body)) {
       return -TLS_ALERT_INTERNAL_ERROR
     }
     tlsWriteRecordHeader(out, at, TLS_CONTENT_APPLICATION_DATA, body)

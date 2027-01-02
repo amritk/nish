@@ -30,6 +30,7 @@ import {
   chacha20HeaderMask,
   chacha20Poly1305Open,
   chacha20Poly1305Seal,
+  chacha20Poly1305SealInPlace,
   chacha20QuarterRound,
   poly1305,
   poly1305KeyGen,
@@ -669,6 +670,30 @@ export const runSuite = (): i32 => {
     t.eqStr("the tag alone opens to an empty plaintext", toHex(chacha20Poly1305Open(aeadKey, aeadNonce, aeadAad, sealedEmpty)), "");
     t.eqStr("the tag alone with a bit flipped answers null", toHex(chacha20Poly1305Open(aeadKey, aeadNonce, aeadAad, flip(sealedEmpty, 0, 0))), "null");
   }
+
+  // --- Sealing in place ---------------------------------------------------------
+  // The ciphertext replaces the plaintext it was made from, so every length up
+  // to past the widest block loop is held to the seal that writes elsewhere.
+  // The tag's room is not zero, so a seal that read it would answer another tag.
+  let inPlace: i32 = 0;
+  for (let len: i32 = 0; len <= 1100; len++) {
+    const held: u8[] = counting(len, len);
+    for (let i: i32 = 0; i < POLY1305_TAG_SIZE; i++) {
+      held.push(toU8(0xa5));
+    }
+    const done: boolean = chacha20Poly1305SealInPlace(aeadKey, aeadNonce, aeadAad, held);
+    if (done && toHex(held) === toHex(chacha20Poly1305Seal(aeadKey, aeadNonce, aeadAad, counting(len, len)))) {
+      inPlace = inPlace + 1;
+    }
+  }
+  t.eqI32("sealed in place equals sealed apart at every length from 0 to 1,100", inPlace, toI32(1101));
+  const kept: u8[] = counting(40, 1);
+  const before: string = toHex(kept);
+  t.ok("sealing in place under a 31-byte key is refused, and the plaintext is left", !chacha20Poly1305SealInPlace(zeros(31), aeadNonce, aeadAad, kept) && toHex(kept) === before);
+  t.ok("under an 11-byte nonce too", !chacha20Poly1305SealInPlace(aeadKey, zeros(11), aeadAad, kept) && toHex(kept) === before);
+  const short: u8[] = counting(15, 1);
+  const shortBefore: string = toHex(short);
+  t.ok("15 bytes have no room for a tag: refused, and left as they were", !chacha20Poly1305SealInPlace(aeadKey, aeadNonce, aeadAad, short) && toHex(short) === shortBefore);
 
   // --- Refusals: a message that does not authenticate --------------------------
   const good: u8[] = fromHex(aeadSealed);
