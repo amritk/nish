@@ -331,7 +331,7 @@ function noteSound(timbre: Timbre, note: i32, seconds: f64): f32[] -> @nish.note
   calls: llvm.smax.i32 llvm.smin.i32 nish.lengthOf nish.whole
   stackSites=1 stackLocals=0
   callee +0:10 whole -> @nish.whole
-  callee +0:77 lengthOf -> @nish.lengthOf
+  callee +3:5 lengthOf -> @nish.lengthOf
 function drumHit(drum: Drum, seed: i32, tuning: Tuning | null): f32[] -> @nish.drumHit [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.whole

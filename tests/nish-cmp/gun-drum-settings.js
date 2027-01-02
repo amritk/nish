@@ -22,7 +22,25 @@ const moved = {
   "bench/sound-foley.ts": ["parts.ll", "sound-foley.h"],
   "bench/sound-guns.ts": ["guns.ll", "parts.ll", "sound-guns.h", "sound-guns.ll"],
   "bench/sound-mixer.ts": ["parts.ll", "sound-mixer.h"],
-  "bench/sound-music.ts": ["instruments.ll", "music.ll", "parts.ll", "sound-music.h"],
+  "bench/sound-music.ts": ["instruments.ll", "music.ll", "parts.ll", "sound-music.h", "sound-music.ll"],
+  "bench/sound-parts.ts": ["parts.ll", "sound-parts.h"],
+  "bench/sound-room.ts": ["parts.ll", "sound-room.h"],
+  "tests/link/sound_ambience/main.ts": ["parts.ll"],
+  "tests/link/sound_compose/main.ts": [
+    "bars.ll",
+    "compose.ll",
+    "instruments.ll",
+    "main.h",
+    "moods.ll",
+    "music.ll",
+    "parts.ll",
+    "playing.ll",
+    "reading.ll",
+    "tunes.ll",
+  ],
+  "tests/link/sound_effects/main.ts": ["main.h", "parts.ll"],
+  "tests/link/sound_foley/main.ts": ["main.h", "parts.ll"],
+  "tests/link/sound_parts/main.ts": ["main.h", "parts.ll"],
 }
 
 export const declared = [
