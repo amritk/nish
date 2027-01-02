@@ -979,7 +979,8 @@ export const main = (): i32 => (areaOf(new Circle(2)) === 12 ? 0 : 1);   // 0
   is `nish_gen_identity_i32` in the C header, the `.d.ts`, the wasm loader and
   the N-API addon, and `identity<i32[]>` is `nish_gen_identity_arr_i32`. There
   is no `identity` to call — only the instantiations the program makes.
-- **With a sidecar flag, a generic a named file exports must be instantiated.** Nothing
+- **With a sidecar flag, a generic a named file exports must be instantiated**
+  (any file of the package, under `--no-strict-exports`). Nothing
   instantiated means no symbol, so `--emit-header`, `--emit-dts` and
   `--emit-napi` refuse it (NL4007) rather than leave it out; call it somewhere,
   or do not export it. The same flags refuse two names that are one C
@@ -1313,8 +1314,8 @@ export const main = (): i32 => {
   and the call is refused (NL2301): give every type parameter a place in it.
   Any other generic alias is NL1054.
 - **It stays in the program**: in a `-o` library, a file the command line names
-  cannot export a function whose
-  parameter or return type holds one, nor a class a host-visible signature
+  cannot export a function (under `--no-strict-exports`, no file of the package
+  can hold one, exported or not) whose parameter or return type holds one, nor a class a host-visible signature
   reaches (through a parameter, a result or another class's field) with a
   field of one (NL2733). A class no such signature reaches keeps its
   function-typed field. The sidecars `--emit-dts`, `--emit-napi` and

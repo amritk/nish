@@ -150,8 +150,8 @@ for the word (an `i64`, `u64` or `f64` arm) is passed and returned as
 keeps the pointer for it: an export the build describes to a
 host (`--emit-header`, `--emit-napi`, a wasm module's exports), every
 function under `--no-strict-exports`, and a foreign function. A `std/`
-export is never described, nor is that of a file the command line does not
-name (`tests/link/named_files_result`), so each passes the arms in those
+export is never described, nor, without that flag, is that of a file the
+command line does not name (`tests/link/named_files_result`), so each passes the arms in those
 builds too, and a
 plain native build's exports pass them as well: only the listing
 `--emit-header` writes (or `--no-strict-exports`) is the C contract for a

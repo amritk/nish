@@ -467,7 +467,9 @@ This counts the exports of the files you name on the command. Two files of
 your own may share such a function as long as you do not name the one that
 exports it: its exports stay inside the program. When you do name it, the error
 says which `export` lets a host in. Drop that `export` if no other file uses
-it, or leave the file out of the command.
+it, or leave the file out of the command. `--no-strict-exports` hands a host every
+function of your package, so no function of it may then take or return a
+reference.
 
 `--emit-header` follows the same rule; its header lists every class, and
 shows such a field as an `int32_t`, a number only your program can read. A program built from several modules

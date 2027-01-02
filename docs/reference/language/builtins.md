@@ -1674,9 +1674,10 @@ shared library another process loads is not supported.
 layout as full pointers**, each with its own code: in a build with `--emit-napi` or
 `--emit-napi-async`, also beside `--emit-header`, because the addon runs
 in Node's process, which Nish does not own, at the name of each function
-a file the command line names exports (every function of the package, under
-`--no-strict-exports`) and each constructor and method of a class such a
-file exports, whose signature holds one (NL4020,
+a file the command line names exports and each constructor and method of a
+class such a file exports (under `--no-strict-exports`, of every function and
+every class of the package, exported or not), whose signature holds one
+(NL4020,
 `compact_reject_export`, `compact_reject_header_export`), which names the
 first compact class of its return type and then its parameters in order,
 and at the name of each compact class no NL4020 names (NL4021,

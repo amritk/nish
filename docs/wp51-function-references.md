@@ -923,7 +923,8 @@ reference never crosses the boundary in either direction:
   external symbol"), so a dependency's exported function is no external
   symbol and no host can hand it a tag. A `declare function` is checked in
   every package. **2027-01-01 ([#4383](https://github.com/amritk/nish/issues/4383)):** within the root package,
-  the rule reads only the files the command line names, by the same
+  the rule reads only the files the command line names (every file, under
+  `--no-strict-exports`), by the same
   `offersToHost` (`src/checker/visibility.ts`) the sidecars ask.
 
   In a closed-world `--link` build an exported function is not host-visible,

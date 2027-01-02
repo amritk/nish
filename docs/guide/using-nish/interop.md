@@ -55,7 +55,7 @@ A compile writes the IR and, with these flags, the file each host needs:
 
 | Flag | Writes | For |
 | --- | --- | --- |
-| `--emit-header <file.h>` | C prototypes for every exported function of the files you name | a C or C++ host |
+| `--emit-header <file.h>` | C prototypes for every exported function of the files you name, or for every function of your package under `--no-strict-exports` | a C or C++ host |
 | `--emit-hpp <file.hpp>` | a C++17 header over that one: owning handle classes, `std::string_view`, spans and results | a C++ host |
 | `--emit-rust <file.rs>` | Rust bindings over that one, with no `unsafe` for the caller | [a Rust host](rust.md) |
 | `--emit-napi <shim.c>` | an N-API shim, compiled into a `.node` addon | Node, as native code |
@@ -226,7 +226,8 @@ A game — a framebuffer, keys, sounds, a loop at the display's rate — has a
 page of its own: [Writing a browser game](browser-games.md).
 
 For a page, compile with `--target wasm32` and link with the `wasm-host`
-profile instead. It exports the exported functions of the files you name, `memory`,
+profile instead. It exports the exported functions of the files you name (every function of your
+package, under `--no-strict-exports`), `memory`,
 and the runtime's entry points a loader may call: the arena's (`nish_arena_mark`,
 `nish_arena_release` and the rest) when `runtime-wasm.c` is among the inputs. A
 two-memory module also has the page helpers (`nish_page_copy_in` and the
@@ -1405,7 +1406,7 @@ does.
 - **Name the file that declares the handle to get its methods.** With `Log` in
   `log.ts`, compile `nish api.ts log.ts …`. Without `log.ts`, the header has
   `Log_free` when a function of `api.ts` takes or returns a `Log`, and no other
-  method of it.
+  method of it. With `--no-strict-exports` it has them all either way.
 
 ## Calling C from Nish: `declare function`
 

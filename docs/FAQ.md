@@ -176,7 +176,8 @@ Two ways, both generated from the same signatures as the IR
 
 - **WebAssembly**: `scripts/build.sh a.ll -o a.wasm --profile wasm` builds a
   freestanding module; `WebAssembly.instantiate` loads it and every scalar
-  function exported by a file you named on the command is callable directly
+  function exported by a file you named on the command (every scalar function of
+  your package, under `--no-strict-exports`) is callable directly
   (`examples/node-host.mjs`).
   `--emit-dts a.d.ts` writes the typings and `a.mjs`, a loader that passes
   `Int32Array` / `Float64Array` / `BigInt64Array` arguments by copying them

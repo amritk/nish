@@ -112,8 +112,8 @@ wp21-packages.md §9c left this deliberately.
 surface. So "exported functions keep their bare symbols" is true of the root
 package only, and that is the case S2 is about.
 
-**2027-01-01 ([#4383](https://github.com/amritk/nish/issues/4383)):** the C surface is narrower now, the
-exports of the root package's files the command line names. In a build a host
+**2027-01-01 ([#4383](https://github.com/amritk/nish/issues/4383)):** without
+`--no-strict-exports`, the C surface is narrower now, the exports of the root package's files the command line names. In a build a host
 links or loads, an export of any other root file is `hidden` and its symbol ends
 in `$` (`offersToHost` in `src/checker/visibility.ts`).
 

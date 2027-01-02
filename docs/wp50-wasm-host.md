@@ -829,8 +829,9 @@ because a symbol does not tell a package's function (`fmtlib.widen`) from a
 method of the program's (`Point.shifted`). The standard library's went first
 (WP102 S2, by its `nish.` prefix).
 **2027-01-01 ([#4383](https://github.com/amritk/nish/issues/4383)):** the program's own
-exports are now those of the root package's files the command line names, by the
-same `handedToHost`.
+exports are now those of the root package's files the command line names (every
+function of that package, under `--no-strict-exports`), by the same
+`handedToHost`.
 Leaving the other packages' out took `examples/wasm-arena`'s module from 13,061 bytes
 (gzip 6,238, brotli 5,641) to 10,995 (5,355, 4,956) with the byte ring in
 `nish/host/ring`; `node tests/run.js wasm-host-exports` fails when one comes

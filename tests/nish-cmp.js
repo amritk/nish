@@ -37881,7 +37881,10 @@ const prepare = (work, file, options) => {
     ...(options.extraFlags ?? []),
     ...(options.sidecars === false || sandboxed ? [] : sidecarFlags(dir, stem)),
   ]
-  return { referenceDir, candidateDir, argv, entryModule: `${stem}.ll` }
+  // A program's flags may name more files after its own. A module's
+  // `source_filename` is the path as it was named; its file's name is not
+  // enough, as two modules called `types` are `types.ll` and `types_2.ll`.
+  return { referenceDir, candidateDir, argv, namedPaths: new Set([named, ...flags]) }
 }
 
 /** What the two compilers' runs over one prepared program say: agreement, a refusal by both, or the differences. */
@@ -37985,9 +37988,9 @@ const judge = (pair, job, reference, candidate, { lines: limit = 3, entries = AL
     // An `undo` is tried on the files as written too: removing a root can
     // rewrite a relative path on one side only (a `--host` import that climbs
     // out of the temporary directory), which no undo can put back. It is told
-    // whether the file is the module the command line names, as an export moves
+    // whether the file is a module the command line names, as an export moves
     // in one way there and in another in a module it only imports.
-    const isNamed = name === job.entryModule
+    const isNamed = job.namedPaths.has(/^source_filename = "(.*)"$/m.exec(gotText)?.[1])
     const undone = entries.find(
       (entry) =>
         entry.undo !== undefined &&

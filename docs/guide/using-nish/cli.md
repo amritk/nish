@@ -290,7 +290,8 @@ macOS and Android targets have needs of their own:
 
 **`--lib static` or `--lib shared`** — makes `--link <file>` write a library
 for a C host, a `.a` or a `.so`/`.dylib`, that shows only the exported
-functions of the files the command names, the `_free` of each handle the header
+functions of the files the command names (every function of your package, under
+`--no-strict-exports`), the `_free` of each handle the header
 declares, and the runtime's `nish_` entry points. Name a second file (`nish api.ts util.ts …`) to show its exports too.
 It needs `--emit-header <file.h>` as well, and exits 2 without it:
 [Building a library for C](building-a-library.md).
