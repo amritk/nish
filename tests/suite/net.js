@@ -22,6 +22,7 @@ import {
   TLS_TCP_START_BYTES,
 } from "../runtime-budgets.js"
 import { ALLOW_PANICS, withAllowPanics } from "../allow-panics.js"
+import { run as spawnAsync } from "../pool.js"
 import {
   HAS_CLANG,
   NATIVE_RUN_LIMIT,
@@ -7894,12 +7895,10 @@ export const netStaticSections = async () => {
     const dir = path.join(buildDir, "net-static-tree")
     clearTree(dir)
     fs.mkdirSync(dir, { recursive: true })
-    const link = (name, entry) => {
+    const link = async (name, entry) => {
       const exe = path.join(dir, name)
-      const built = spawnNish(
-        [path.join(root, ...entry), "-o", path.join(dir, `${name}-ll`) + path.sep, "--link", exe],
-        { cwd: root, encoding: "utf8" }
-      )
+      const args = [path.join(root, ...entry), "-o", path.join(dir, `${name}-ll`) + path.sep, "--link", exe]
+      const built = await spawnAsync(NISH, withAllowPanics(NISH, args), { cwd: root, encoding: "utf8" })
       return check(`net_static tree: ${entry.join("/")} links`, built.status === 0, shown(built)) ? exe : null
     }
     // Android's filter for an app may kill a process for a call it does not
@@ -7922,8 +7921,10 @@ export const netStaticSections = async () => {
         shown(ir).slice(0, 2000) + body
       )
     }
-    const exe = link("http-app", ["examples", "http-app", "main.ts"])
-    const unit = link("net_static", ["tests", "link", "net_static", "main.ts"])
+    const [exe, unit] = await Promise.all([
+      link("http-app", ["examples", "http-app", "main.ts"]),
+      link("net_static", ["tests", "link", "net_static", "main.ts"]),
+    ])
     if (exe === null || unit === null) {
       return
     }
@@ -7981,11 +7982,10 @@ export const netStaticSections = async () => {
       check(`net_static tree: plain.txt is ${code} after ${round}`, status("plain.txt", round) === code)
     }
     const text = fs.readFileSync(path.join(root, "tests", "link", "net_static", "expected.out"), "utf8")
-    for (const errno of ["ENOSYS", "EPERM"]) {
-      const helper = noOpenat2Helper(dir, "net_static tree", errno)
-      if (helper === null) {
-        continue
-      }
+    const refused = ["ENOSYS", "EPERM"]
+      .map((errno) => ({ errno, helper: noOpenat2Helper(dir, "net_static tree", errno) }))
+      .filter(({ helper }) => helper !== null)
+    for (const { errno, helper } of refused) {
       for (const layout of ["plain", "via", "slash"]) {
         const run = await held(`root ${layout} with openat2 refused by ${errno}`, [helper, exe], layout)
         const moved = treeDifferences(wanted.get(layout), run)
@@ -7995,19 +7995,28 @@ export const netStaticSections = async () => {
           moved.join("\n")
         )
       }
-      // The unit writes its files under `build/link`, in a directory of its
-      // own so that it never meets the link loop's run of the same program.
+    }
+    // The unit writes its files under `build/link`, in a directory of its own
+    // for each refusal so that it never meets the link loop's run of the same
+    // program. It listens on ports the kernel picks, so the two run at once.
+    const unitRun = async ({ errno, helper }) => {
       const cwd = path.join(dir, `unit-${errno}`)
       fs.mkdirSync(path.join(cwd, "build", "link"), { recursive: true })
       // It serves the links git keeps beside it by their path in the repository.
       fs.symlinkSync(path.join(root, "tests"), path.join(cwd, "tests"))
-      const run = spawnSync(helper, [unit], { cwd, encoding: "utf8", timeout: 60_000, killSignal: "SIGKILL" })
+      const run = await spawnAsync(helper, [unit], {
+        cwd,
+        encoding: "utf8",
+        timeout: 60_000,
+        killSignal: "SIGKILL",
+      })
       check(
         `net_static tree: tests/link/net_static prints the same with openat2 refused by ${errno}`,
         run.status === 0 && run.stdout === text,
         shown(run)
       )
     }
+    await Promise.all(refused.map(unitRun))
     const seen = await raceSwap([exe], where, root, 1500)
     check(
       "net_static tree: a directory exchanged with a link that leaves the root never serves a file from outside",

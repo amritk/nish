@@ -163,6 +163,8 @@ export const HOST = [
   ],
   // A byte string that is not UTF-8 keeps its bytes natively and decodes to U+FFFD's in Node.
   ["fromBytes", /\butf8FromBytes\b/, "source"],
+  // Node has no open that refuses a link in every part of a path, so it answers Err(38) for every one.
+  ["fileOpenNoLinks", /\bfileOpenNoLinks\b/, "source"],
 ]
 
 /**

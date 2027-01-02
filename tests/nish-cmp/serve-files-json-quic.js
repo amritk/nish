@@ -2153,6 +2153,7 @@ export const declared = [
     [
       "docs/cookbook/builtin-file-no-links.ts",
       "tests/cases/caps_file_open_no_links.ts",
+      "tests/cases/file_mtime.ts",
       "tests/cases/io_open_no_links.ts",
     ]
   ),

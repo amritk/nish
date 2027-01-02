@@ -29,15 +29,13 @@ function opens(path: string): string -> @opens
   local +9:9 closed: boolean (const)
   local +10:9 sameTime: boolean (const)
 function main(): i32 -> @nish_main [exported entry]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=true
   sharedWrite: via nish_spawn
-  calls: nish_arena_mark nish_arena_release nish_file_mtime nish_print nish_spawn nish_str_concat nish_str_from_i32 nish_str_new nish_write_file opens refuses
-  stackSites=1 stackLocals=0
+  calls: nish_arena_mark nish_arena_release nish_file_mtime nish_mkdir_status nish_print nish_spawn nish_str_concat nish_str_from_i32 nish_str_new nish_write_file opens refuses
+  stackSites=3 stackLocals=0
   local +0:9 dir: string (const)
-  callee +12:32 opens -> @opens
-  callee +13:3 refuses -> @refuses
-  callee +14:3 refuses -> @refuses
-  callee +15:3 refuses -> @refuses
+  local +3:14 made: string (const)
+  callee +15:32 opens -> @opens
   callee +16:3 refuses -> @refuses
   callee +17:3 refuses -> @refuses
   callee +18:3 refuses -> @refuses
@@ -46,4 +44,7 @@ function main(): i32 -> @nish_main [exported entry]
   callee +21:3 refuses -> @refuses
   callee +22:3 refuses -> @refuses
   callee +23:3 refuses -> @refuses
-  local +25:9 shut: Result<f64, i32> (const)
+  callee +24:3 refuses -> @refuses
+  callee +25:3 refuses -> @refuses
+  callee +26:3 refuses -> @refuses
+  local +28:9 shut: Result<f64, i32> (const)

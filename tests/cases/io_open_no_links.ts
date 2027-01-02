@@ -35,7 +35,10 @@ const opens = (path: string): string => {
 export const main = (): i32 => {
   const dir = "build/test/io_open_no_links.d";
   spawnSync(["rm", "-rf", dir]);
-  spawnSync(["mkdir", "-p", `${dir}/real/sub`]);
+  // No `mkdir` program: Windows has none, and the first open must be reached there.
+  for (const made of ["build", "build/test", dir, `${dir}/real`, `${dir}/real/sub`]) {
+    mkdirSync(made).isOk();
+  }
   if (writeFileSync(`${dir}/real/a.txt`, "hello").isErr()) {
     return 1;
   }
