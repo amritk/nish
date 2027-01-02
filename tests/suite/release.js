@@ -1018,14 +1018,16 @@ export const releaseChecksSections = async () => {
       const OUTPUT_VARIES = /^<!-- output-varies: \S.* -->$/
       /**
        * The output blocks of a page and the program each belongs to. A block is a
-       * `console` fence whose first line is `$ nish run <the program's file>`, or a
-       * fence with no language that is output alone, with nothing but blank lines
-       * and an `output-varies` comment between it and the program's fence.
+       * `console` fence whose first line is `$ nish run <the program's file>`, with
+       * the flags of the program's marker before the file, or a fence with no
+       * language that is output alone, with nothing but blank lines and an
+       * `output-varies` comment between it and the program's fence.
        *
        * `loose` lists the lines nothing would hold to a program: a `console` fence
-       * straight after a program that runs something else, a `$ nish run` block that
-       * follows no program, and an `output-varies` comment that gives no reason or
-       * is not above an output block.
+       * straight after a program that runs something else or with other flags, any
+       * other fence that starts `$ nish run` or has no language, and an
+       * `output-varies` comment that gives no reason or is not above an output
+       * block.
        */
       const shownOutputs = (text, programs) => {
         const lines = text.split("\n")
@@ -1049,13 +1051,14 @@ export const releaseChecksSections = async () => {
           }
           const body = lines.slice(at + 1, lines.indexOf("```", at + 1))
           if (isConsole) {
-            const ran = /^\$ nish run (\S+\.ts)$/.exec(body.shift() ?? "")
-            if (ran === null || (s.file !== null && ran[1] !== s.file)) {
+            const ran = /^\$ nish run (.*?)(\S+\.ts)$/.exec(body.shift() ?? "")
+            const sameFlags = ran !== null && ran[1].trim() === s.args.join(" ")
+            if (!sameFlags || (s.file !== null && ran[2] !== s.file)) {
               loose.push(at + 1)
               continue
             }
-            claimed.add(at)
           }
+          claimed.add(at)
           claimed.add(comment)
           shows.push({
             program,
@@ -1066,9 +1069,9 @@ export const releaseChecksSections = async () => {
         }
         let inFence = false
         for (const [i, line] of lines.entries()) {
-          if (line.startsWith("```")) {
-            const runs = !inFence && line === "```console" && /^\$ nish run /.test(lines[i + 1] ?? "")
-            if (runs && !claimed.has(i) && !loose.includes(i + 1)) {
+          if (/^\s*```/.test(line)) {
+            const outputs = line.trim() === "```" || /^\s*\$ nish run /.test(lines[i + 1] ?? "")
+            if (!inFence && outputs && !claimed.has(i) && !loose.includes(i + 1)) {
               loose.push(i + 1)
             }
             inFence = !inFence
@@ -1490,6 +1493,15 @@ export const releaseChecksSections = async () => {
           bare.loose.length === 0 && bare.shows.length === 1 && bare.shows[0].text === "hi\n",
           JSON.stringify(bare)
         )
+        const flagged = outputsOf(
+          program.with(0, "<!-- nish:ok --number-mode f64 -->"),
+          block.with(1, "$ nish run --number-mode f64 hi.ts")
+        )
+        check(
+          "docs: a console block runs its program with the flags of its marker",
+          flagged.loose.length === 0 && flagged.shows.length === 1 && flagged.shows[0].text === "hi\n",
+          JSON.stringify(flagged)
+        )
         const varying = outputsOf(program, "<!-- output-varies: it prints the time -->", block)
         check(
           "docs: an output-varies comment with a reason opts its block out of the comparison",
@@ -1499,6 +1511,16 @@ export const releaseChecksSections = async () => {
         const reported = {
           "an output block that runs another file": [program, block.join("\n").replace("hi.ts", "ho.ts")],
           "a nish run block with prose between it and the program": [program, "Prose.", "", block],
+          "an output block that leaves out the program's flags": [
+            program.with(0, "<!-- nish:ok --allow-panics -->"),
+            block,
+          ],
+          "a fence with no language and prose between it and the program": [
+            program,
+            ["Prose.", "", "```", "hi", "```"],
+          ],
+          "a second output block after a program": [program, block, "", ["```", "hi", "```"]],
+          "an indented nish run block": [program, block.map((line) => `  ${line}`)],
           "an output-varies comment with no reason": [program, "<!-- output-varies: -->", block],
           "an output-varies comment above no output block": [
             program,

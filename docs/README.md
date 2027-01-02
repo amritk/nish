@@ -173,7 +173,9 @@ who write programs in Nish. A page there follows these rules:
   `nish:ok` program that an output block follows, and fails when it prints
   anything else, writes to stderr or does not exit 0. The block comes straight
   after the program: a ` ```console ` fence whose first line is
-  `$ nish run <the program's file>`, or a plain ` ``` ` fence of output alone.
+  `$ nish run <the program's file>`, with the flags of the program's marker
+  before the file, or a plain ` ``` ` fence of output alone. Any other fence
+  there that starts `$ nish run` or has no language fails.
   Output that changes from run to run opts out with a comment on the line
   above its block that gives the reason,
   `<!-- output-varies: it prints the time -->`. The program must still run
