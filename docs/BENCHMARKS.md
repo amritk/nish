@@ -11217,34 +11217,41 @@ One of 10,000 to-do items is renamed, and then the page reads the list:
 
 | ms for one change of 10000 items | list | list again | A-vs-A band |
 | --- | ---: | ---: | ---: |
-| the action, `rename` | 0.148 (0.144 to 0.151) | 0.150 (0.143 to 0.152) | 1.5% |
-| reading `items.value` after it | 0.875 (0.847 to 0.894) | 0.877 (0.854 to 0.911) | 0.3% |
-| both | 1.022 (0.991 to 1.044) | 1.028 (0.997 to 1.060) | 0.5% |
+| the action, `rename` | 0.146 (0.145 to 0.264) | 0.146 (0.145 to 0.148) | 0.1% |
+| a usual read of `items.value` | 0.157 (0.153 to 0.287) | 0.157 (0.153 to 0.177) | 0.2% |
+| a slow read of `items.value` | 3.699 (0.852 to 5.612) | 3.713 (1.605 to 5.258) | 0.4% |
+| both, as a mean over every change | 1.030 (1.018 to 1.352) | 1.037 (1.014 to 1.144) | 0.6% |
 
-That is under the 2 ms the plan asked for, and **one change copies one item**:
-the other 9,999 are the objects the page already had. CI holds the copy count,
-not the time. A run just before this one, on a busier machine, had a band of
-17.5 % on both together and medians of 1.204 and 1.414 ms.
+**One change copies one item**: the other 9,999 are the objects the page
+already had. CI holds the copy count, not the time.
+
+A usual change and its read take about 0.3 ms together, under the 2 ms the plan
+asked for. **One read in five does not meet it**: 20 of every 100 took a median
+of 3.7 ms. The signals of a store live in memory that `runtime/runtime-wasm.c`
+compacts when it has grown past twice what was live at the last compaction, and
+for a list this long that is every fifth change. A page that changes the list once per frame has a frame in five with
+4 ms less to draw in. The mean row spreads that cost over every change.
 
 The counter, from the call of `increment` to the listener that is given the new
 count:
 
 | counter | ns from action to listener |
 | --- | ---: |
-| store class | 493.8 (471.0 to 559.4) |
-| store class again | 497.3 (473.9 to 535.4) |
-| `store` option | 58.5 (55.0 to 61.1) |
+| store class | 535.6 (498.2 to 644.7) |
+| store class again | 523.1 (509.6 to 720.1) |
+| `store` option | 60.8 (58.9 to 101.3) |
 
-The band is 0.7 %, and **the store class is 8.44 times as slow** as the `store`
-option. It is also larger, each built minified by `vite build`:
+The band is 2.3 %, and **the store class is 8.81 times as slow** as the `store`
+option. It is also larger. The wasm is as the compiler wrote it, and each
+JavaScript file is built and minified on its own by `vite build`:
 
 | counter | part | bytes | gzip -9 |
 | --- | --- | ---: | ---: |
 | store class | wasm | 30661 | 9251 |
-| store class | loader | 12948 | 4409 |
+| store class | loader | 4560 | 2039 |
 | store class | page module | 89909 | 14198 |
 | `store` option | wasm | 1117 | 744 |
-| `store` option | loader | 7771 | 2773 |
+| `store` option | loader | 2960 | 1322 |
 | `store` option | page module | 6963 | 2748 |
 | store class | `nish/store` alone | 1260 | 695 |
 

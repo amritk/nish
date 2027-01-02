@@ -293,9 +293,10 @@ Here `App` takes the store as a prop instead of importing one.
 A store class brings the signals library with it. For a page with one counter,
 the built module is about 14 kB gzipped, against about 3 kB with the `store`
 option below, and one call that changes the counter and tells its subscriber
-takes about eight times as long, still under a microsecond. In a list of
-10,000 items, changing one item and reading the list again takes about a
-millisecond, and only the changed item is copied. The measurements are in
+takes about nine times as long, still under a microsecond. In a list of
+10,000 items, only the changed item is copied. Changing one and reading the list
+again takes about 0.3 ms, but one read in five takes about 4 ms, because the
+store tidies its memory in it. The measurements are in
 [BENCHMARKS.md](../../BENCHMARKS.md#a-store-class-in-a-page-a-list-of-10000-and-a-counter).
 
 ## When `createStore` throws
