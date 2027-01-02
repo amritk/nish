@@ -151,6 +151,37 @@ export const allZero = (bytes: u8[]): boolean => {
   return true;
 };
 
+/**
+ * `plain` after `held` bytes from `start` move to its front and `then` lands
+ * behind them, a byte at a time and lowest first: what a connection's buffer
+ * must hold after it makes room for a record, every byte past that included.
+ */
+export const movedToFront = (plain: u8[], start: i32, held: i32, then: u8[]): u8[] => {
+  const out: u8[] = range(plain, ZERO, toI32(plain.length));
+  for (let k: i32 = 0; k < held && k < toI32(out.length); k++) {
+    const from: i32 = start + k;
+    if (from >= 0 && from < toI32(out.length)) {
+      out[k] = out[from];
+    }
+  }
+  for (let k: i32 = 0; k < toI32(then.length); k++) {
+    const to: i32 = held + k;
+    if (to >= 0 && to < toI32(out.length)) {
+      out[to] = then[k];
+    }
+  }
+  return out;
+};
+
+/** Whether `a` and `b` hold the same bytes. */
+export const same = (a: u8[], b: u8[]): boolean => {
+  let differ: i32 = a.length === b.length ? 0 : 1;
+  for (let k: i32 = 0; k < toI32(a.length) && k < toI32(b.length); k++) {
+    differ = a[k] === b[k] ? differ : 1;
+  }
+  return differ === 0;
+};
+
 /** A deterministic stream of numbers for the split tests: xorshift32 from a seed. */
 export class Splitter {
   state: u32 = 0;

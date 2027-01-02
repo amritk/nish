@@ -37,7 +37,7 @@ import {
   TLS_RECORD_STATE_OPEN,
   TlsRecordServer,
 } from "nish/net/tls/record-server";
-import { ZERO, ascii, craft, filled, join, varied } from "../net_tls_record_common/bytes";
+import { ZERO, allZero, ascii, craft, filled, join, movedToFront, same, varied } from "../net_tls_record_common/bytes";
 import { leafPrivate, newServer, tcpConfig } from "../net_tls_common/server";
 import { secretHex } from "../net_tls_common/secrets";
 
@@ -162,15 +162,6 @@ const serverSends = (pair: Pair, line: string): void => {
   pair.run();
 };
 
-/** Whether `a` and `b` hold the same bytes. */
-const same = (a: u8[], b: u8[]): boolean => {
-  let differ: i32 = a.length === b.length ? 0 : 1;
-  for (let k: i32 = 0; k < toI32(a.length) && k < toI32(b.length); k++) {
-    differ = a[k] === b[k] ? differ : 1;
-  }
-  return differ === 0;
-};
-
 /** A pair connected under AES-128-GCM, which `craft` seals with. */
 const openedAes = (): Pair => {
   const config = new TlsClientConfig("localhost", ["h2"]);
@@ -212,6 +203,76 @@ const sizeChecks = (t: Suite): void => {
   t.eqI32("sizes: so is a record that fills the reader's buffer", alertFor(varied(TLS_MAX_RECORD - 21)), TLS_ALERT_RECORD_OVERFLOW);
 };
 
+/** Hands the client one application record of `data` from its server; how many bytes it took. */
+const recordTo = (pair: Pair, data: u8[]): i32 => {
+  const record: u8[] = craft(pair.server.writeProtection, join([data, [toU8(TLS_CONTENT_APPLICATION_DATA)]]));
+  return pair.client.receive(record, ZERO, toI32(record.length));
+};
+
+/**
+ * A client holding two records of `first` and `second` bytes, with a third of
+ * three bytes waiting for room, whose caller reads `taken`: the held rest moves
+ * to the front of the buffer. "moved" when the whole buffer is what the move a
+ * byte at a time leaves, the stream reads on unbroken, and a wipe leaves the
+ * buffer all zero.
+ */
+const moveOnRead = (first: i32, second: i32, taken: i32): string => {
+  const pair = openedAes();
+  const conn: TlsRecordClient = pair.client;
+  const last: u8[] = [toU8(0xe1), toU8(0xe2), toU8(0xe3)];
+  const stream: u8[] = join([varied(first), varied(second), last]);
+  recordTo(pair, varied(first));
+  recordTo(pair, varied(second));
+  recordTo(pair, last);
+  pair.wipe();
+  const held: i32 = first + second - taken;
+  if (conn.plainStart !== ZERO || conn.plainEnd !== first + second) {
+    return `holds ${conn.plainStart}..${conn.plainEnd} before the read`;
+  }
+  const expected: u8[] = movedToFront(conn.plain, taken, held, last);
+  const buf: u8[] = new Array<u8>(taken);
+  const got: i32 = conn.read(buf, ZERO, taken);
+  if (got !== taken || conn.plainStart !== ZERO || conn.plainEnd !== held + 3) {
+    return `read ${got}, then holds ${conn.plainStart}..${conn.plainEnd}`;
+  }
+  if (!same(conn.plain, expected)) {
+    return "the buffer differs from the move a byte at a time";
+  }
+  if (!same(join([buf, readClient(conn)]), stream)) {
+    return "the stream read differs from the stream sent";
+  }
+  conn.wipe();
+  return allZero(conn.plain) ? "moved" : "bytes are left in the buffer after the wipe";
+};
+
+/** A client whose read position is moved past half the buffer with nothing held: the next record starts at the front, and nothing else is written. */
+const moveOfNothing = (): string => {
+  const pair = openedAes();
+  const conn: TlsRecordClient = pair.client;
+  const at: i32 = 20000;
+  const last: u8[] = [toU8(0xe1), toU8(0xe2), toU8(0xe3)];
+  recordTo(pair, varied(TLS_MAX_PLAINTEXT));
+  const expected: u8[] = movedToFront(conn.plain, at, ZERO, last);
+  conn.plainStart = at;
+  conn.plainEnd = at;
+  recordTo(pair, last);
+  pair.wipe();
+  return conn.plainStart === ZERO && conn.plainEnd === 3 && same(conn.plain, expected) ? "moved" : `holds ${conn.plainStart}..${conn.plainEnd}`;
+};
+
+/** Room made for a record by moving what the caller has not read to the front, for each way the move can overlap itself. */
+const moveChecks = (t: Suite): void => {
+  const most: i32 = TLS_MAX_PLAINTEXT;
+  const one: i32 = 1;
+  t.eqStr("move: 2^14 bytes held, the most that move, from one byte along", moveOnRead(most, one, one), "moved");
+  t.eqStr("move: and from 2^14 bytes along, where they do not overlap", moveOnRead(most, most, most), "moved");
+  // One byte more than is held would be past the end of the buffer, and refused.
+  t.eqStr("move: and up to the last byte of a full buffer, an odd count of them", moveOnRead(most, most, most + 1), "moved");
+  t.eqStr("move: held for longer than the gap before them", moveOnRead(most, toI32(3616), toI32(5000)), "moved");
+  t.eqStr("move: held for shorter than the gap before them", moveOnRead(most, toI32(3616), toI32(15000)), "moved");
+  t.eqStr("move: none held, nothing moved", moveOfNothing(), "moved");
+};
+
 /** Connects under `suite`, echoes a line each way, and closes from the client. */
 const suiteChecks = (t: Suite, name: string, suite: i32): void => {
   const config = new TlsClientConfig("localhost", ["h2"]);
@@ -246,6 +307,7 @@ export const main = (): i32 => {
   suiteChecks(t, "aes256", TLS_AES_256_GCM_SHA384);
   suiteChecks(t, "chacha", TLS_CHACHA20_POLY1305_SHA256);
   sizeChecks(t);
+  moveChecks(t);
 
   // A first share the server does not take: one HelloRetryRequest, then x25519.
   const retryConfig = new TlsClientConfig("localhost", ["http/1.1"]);

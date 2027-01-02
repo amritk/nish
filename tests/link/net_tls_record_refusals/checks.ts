@@ -75,10 +75,12 @@ import {
   filled,
   join,
   keyUpdateMessage,
+  movedToFront,
   openOne,
   protectionFor,
   range,
   readAll,
+  same,
   sealOne,
   varied,
 } from "../net_tls_record_common/bytes";
@@ -224,6 +226,56 @@ const sealKeepsItsInput = (t: Suite, suite: i32): void => {
   const content: string = toHex(filled(600, 0x41));
   t.ok(`seal: suite ${suite} leaves the bytes it was given as they were`, kept && toHex(body) === before);
   t.ok(`seal: suite ${suite} sends them again after a KeyUpdate`, opened[0] === content && opened[1] === content);
+};
+
+/**
+ * A server holding two records of `first` and `second` bytes, with a third of
+ * three bytes waiting for room, whose caller reads `taken`: the held rest moves
+ * to the front of the buffer. "moved" when the whole buffer is what the move a
+ * byte at a time leaves, the stream reads on unbroken, and the buffer is all
+ * zero once it is given back.
+ */
+const moveOnRead = (first: i32, second: i32, taken: i32): string => {
+  const conn = traceOpen();
+  const p = clientWriter();
+  const last: u8[] = [toU8(0xe1), toU8(0xe2), toU8(0xe3)];
+  const stream: u8[] = join([varied(first), varied(second), last]);
+  feed(conn, sealOne(p, TLS_CONTENT_APPLICATION_DATA, varied(first), ZERO));
+  feed(conn, sealOne(p, TLS_CONTENT_APPLICATION_DATA, varied(second), ZERO));
+  feed(conn, sealOne(p, TLS_CONTENT_APPLICATION_DATA, last, ZERO));
+  const held: i32 = first + second - taken;
+  if (conn.plainStart !== ZERO || conn.plainEnd !== first + second) {
+    return `holds ${conn.plainStart}..${conn.plainEnd} before the read`;
+  }
+  const plain: u8[] = conn.plain;
+  const expected: u8[] = movedToFront(plain, taken, held, last);
+  const buf: u8[] = new Array<u8>(taken);
+  const got: i32 = conn.read(buf, ZERO, taken);
+  if (got !== taken || conn.plainStart !== ZERO || conn.plainEnd !== held + 3) {
+    return `read ${got}, then holds ${conn.plainStart}..${conn.plainEnd}`;
+  }
+  if (!same(plain, expected)) {
+    return "the buffer differs from the move a byte at a time";
+  }
+  if (!same(join([buf, readAll(conn)]), stream)) {
+    return "the stream read differs from the stream sent";
+  }
+  conn.release();
+  return allZero(plain) ? "moved" : "bytes are left in the buffer given back";
+};
+
+/** A server whose read position is moved past half the buffer with nothing held: the next record starts at the front, and nothing else is written. */
+const moveOfNothing = (): string => {
+  const conn = traceOpen();
+  const p = clientWriter();
+  const at: i32 = 20000;
+  const last: u8[] = [toU8(0xe1), toU8(0xe2), toU8(0xe3)];
+  feed(conn, sealOne(p, TLS_CONTENT_APPLICATION_DATA, varied(TLS_MAX_PLAINTEXT), ZERO));
+  const expected: u8[] = movedToFront(conn.plain, at, ZERO, last);
+  conn.plainStart = at;
+  conn.plainEnd = at;
+  feed(conn, sealOne(p, TLS_CONTENT_APPLICATION_DATA, last, ZERO));
+  return conn.plainStart === ZERO && conn.plainEnd === 3 && same(conn.plain, expected) ? "moved" : `holds ${conn.plainStart}..${conn.plainEnd}`;
 };
 
 /**
@@ -544,6 +596,18 @@ export const refusalChecks = (): i32 => {
   const fullReader = traceOpen();
   const fullRecord: u8[] = craft(clientWriter(), varied(TLS_MAX_RECORD - 21));
   t.ok("so is a record that fills the reader's buffer", toI32(fullRecord.length) === TLS_MAX_RECORD && feed(fullReader, fullRecord) === TLS_MAX_RECORD && fullReader.alert === TLS_ALERT_RECORD_OVERFLOW);
+  // Room made for a record by moving what the caller has not read to the front,
+  // for each way the move can overlap itself. No more than 2^14 bytes move:
+  // with more held, the record waits.
+  const mostMoved: i32 = TLS_MAX_PLAINTEXT;
+  const one: i32 = 1;
+  t.eqStr("2^14 bytes held, the most that move, go to the front from one byte along", moveOnRead(mostMoved, one, one), "moved");
+  t.eqStr("and from 2^14 bytes along, where they do not overlap", moveOnRead(mostMoved, mostMoved, mostMoved), "moved");
+  // One byte more than is held would be past the end of the buffer, and refused.
+  t.eqStr("and up to the last byte of a full buffer, an odd count of them", moveOnRead(mostMoved, mostMoved, mostMoved + 1), "moved");
+  t.eqStr("held for longer than the gap before them", moveOnRead(mostMoved, toI32(3616), toI32(5000)), "moved");
+  t.eqStr("held for shorter than the gap before them", moveOnRead(mostMoved, toI32(3616), toI32(15000)), "moved");
+  t.eqStr("and with none held, nothing is moved", moveOfNothing(), "moved");
   const appForged = traceOpen();
   const forgedData: u8[] = sealOne(clientWriter(), TLS_CONTENT_APPLICATION_DATA, ascii("forged"), ZERO);
   forgedData[6] = toU8(toI32(forgedData[6]) ^ 1);
