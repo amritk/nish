@@ -11186,7 +11186,9 @@ Each change alone, with `node bench/http3-fields/run.mjs --rounds 45 --base
 A whole server, HttpArena's entry under `h2load` 1.69.0 with 64 connections of
 64 streams on the same four cores: microseconds of server CPU a request, nine
 interleaved rounds of 4 seconds. "Browser" is the small-answer test with the
-headers a desktop browser sends, a 1.2 KB cookie among them.
+headers a desktop browser sends, a 1.2 KB cookie among them. This table, the
+JSON table and the instruction counts below came from rigs that are not in the
+tree, so they cannot be rerun from `main`; the browser command after them can.
 
 | requests | build | CPU a request | against the base | rounds lower |
 | --- | --- | ---: | ---: | ---: |
@@ -11202,13 +11204,34 @@ headers a desktop browser sends, a 1.2 KB cookie among them.
 A second nine rounds without the lookup-only build gave −8.6% for the browser's
 requests and −5.0% for the small ones, lower in all nine of each, with the base's
 copy at −2.4% and −1.7%. So the copies pay where headers are long and the lookup
-where they are short. In the browser rows the load overruns the server's UDP
-buffer, so they are a saturated server; every request still succeeded.
+where they are short. The browser figure holds for a saturated server that
+`h2load` sends a desktop browser's headers: the load overran the server's UDP
+buffer, and every request still succeeded.
+
+The browser figure can be measured again from `main`, on the interop test server
+instead of HttpArena's entry:
+
+```sh
+node bench/h3-latency.mjs --headers browser --scenario c96m10 --no-nginx \
+  --runs 15 --baseline 1ac302ab7f6619356448a5d04ea07671ccfc1cb6
+```
+
+On 2027-01-02, on an `Intel(R) Xeon(R) Processor @ 2.30GHz` with 4 logical cores,
+with the server alone on one core and `h2load` on the other three, 15 interleaved
+rounds of 5 seconds gave the figures below. These are another machine and another
+server, so compare them only with each other. Here the copy is of the changed
+build.
+
+| build | CPU a request, µs | against the base | rounds lower |
+| --- | ---: | ---: | ---: |
+| base, `1ac302ab7` | 11.79 [11.66-12.83] | | |
+| this change | 10.74 [10.45-11.28] | **−9.7%** [−17.7, −4.0] | 15 of 15 |
+| this change, again | 10.78 [10.51-12.18] | −9.8% [−15.1, −2.2] | 15 of 15 |
 
 **What did not get faster.** Files (`static-h3`) read −0.1% in nine rounds: the
 body is nearly all of that request. A server answering about 15,900 small JSON
 requests a second with fourteen response headers, over 21 rounds, stayed inside
-the noise too:
+the noise:
 
 | JSON answers | CPU a request, µs | p50, µs | p99, µs |
 | --- | ---: | ---: | ---: |
@@ -11217,13 +11240,35 @@ the noise too:
 | lookup only | 31.69 [25.51-35.82] | 1038 [742-1216] | 3223 [2262-4468] |
 | both | 31.24 [25.51-35.79] | 977 [758-1167] | 3340 [2253-5367] |
 
-The p99 median is higher with the change. Round by round it is +12.1%, and the
-base's own copy is +15.0%, so this machine cannot tell them apart.
+Those rounds were too few to settle the p99: with the change it read +12.1%, lower
+in 6 of 21 rounds, and the base's own copy +15.0%, lower in 9 of 21. So the same
+requests ran again at half the rate, about 8,000 a second with the server using
+15% of a core, for 60 rounds of 8 seconds on the 2.30 GHz machine. Brackets here
+are a 95% bootstrap interval of the median ratio:
+
+| 60 rounds | against the base | rounds lower | base's copy | rounds lower |
+| --- | ---: | ---: | ---: | ---: |
+| p99 | −2.2% [−8.9, +3.2] | 34 of 60 | −1.0% [−5.5, +2.7] | 31 of 60 |
+| p50 | −1.7% [−9.5, +4.8] | 32 of 60 | +0.9% [−5.0, +5.2] | 30 of 60 |
+| CPU a request | −5.8% [−8.3, −3.4] | 49 of 60 | +1.3% [−0.5, +3.2] | 23 of 60 |
+
+Latency does not move. CPU does here, and did not clear the noise in the 21
+rounds, which read −3.6%, lower in 12 of 21, with the copy at +2.2%. This rig is
+not in the tree either.
 
 **What costs slightly more.** A request of 220 fields with empty names and empty
-values takes 1,673,619 instructions against 1,672,993 (+0.04%, one cachegrind
-round): one comparison a field. Copying such short fields in bulk as well cost up
-to 0.6%, so fields under three bytes keep the byte loop.
+values takes 1,673,619 instructions against 1,672,993 (+0.04%): one comparison a
+copy, so two a field. The command was `valgrind --tool=cachegrind
+--cache-sim=no` on a program holding a client and the server, ten requests a
+connection: one run of five connections less one run of one, over the 40 requests
+between them. So each figure holds the client's own work and a tenth of a
+handshake.
+
+Counted another way, with callgrind totals that hold two
+handshakes and the client, 220 empty fields read +0.12% and 200 values
+alternating between 3 and 2 bytes +0.14%. So the cost is up to about 0.15% in the
+shapes tried, which is not a bound. Copying such short fields in bulk as well
+cost up to 0.6%, so fields under three bytes keep the byte loop.
 
 ### Measured and not kept: a larger burst for the pacer
 
@@ -11232,6 +11277,7 @@ and Nish's pacer stops there. Letting a proven connection burst further sends
 the same bytes in fewer timer wake-ups and fewer, larger `sendmsg` calls. It was
 built as a pacer whose cap rose once the handshake was confirmed and the
 congestion window had grown past the cap, and fell back after an idle round trip.
+That build was never merged, so nothing here can be rerun from `main`.
 
 - **The gain.** With a cap of 24,000 bytes, HttpArena's static HTTP/3 test went
   from 52.38 to 47.1 µs of server CPU a request (−10.1%; a second copy of the

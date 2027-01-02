@@ -2117,6 +2117,7 @@ packages.
 bash bench/h3-latency/build-tools.sh                # once; a second run skips what is installed
 node bench/h3-latency.mjs --runs 5                  # single, c96 and c96m10, against nginx
 node bench/h3-latency.mjs --runs 9 --size 4096      # a 4 kB body, where the pacer's stall shows
+node bench/h3-latency.mjs --headers browser         # with a desktop browser's request headers
 node bench/h3-latency.mjs --scenario single         # one scenario
 node bench/h3-latency.mjs --baseline main           # also the server built from another rev
 node bench/h3-latency.mjs --json out.json           # every run's figures, for a script
@@ -2125,7 +2126,11 @@ node bench/h3-latency.mjs --json out.json           # every run's figures, for a
 There are three scenarios: `single` is one connection with one request in
 flight (`-c1 -m1`), `c96` is 96 connections (`-c96 -m1`), and `c96m10` is 96
 connections with ten requests in flight on each (`-c96 -m10`). Each target
-serves one file of `--size` bytes, 100 by default. The targets are the
+serves one file of `--size` bytes, 100 by default. h2load sends only its own
+short headers unless `--headers browser` adds what a desktop browser sends, a
+1.2 KB cookie among them.
+
+The targets are the
 interop server built by this checkout, a byte-identical copy of it, nginx
 when `build-tools.sh` installed it, and with `--baseline REV` the server
 built from REV in a worktree under `build/`. The copy is the noise band:

@@ -2485,8 +2485,8 @@ export class Http3Connection {
    * half as long. A section takes the arrays of each class in order and the
    * next takes the same ones again, so a class grows only when one section
    * needs more of its size than any before it, and the total stays bounded by
-   * the field-section cap (`docs/security/http3.md`, H3-2). False, pushing nothing, where a
-   * guard below found the pools not as built (never).
+   * the field-section cap (`docs/security/http3.md`, H3-2). False, pushing nothing, where
+   * the pools are not as built or the copy's windows do not fit (neither happens).
    */
   private copyOf(list: u8[][], d: QpackDecoder, start: i32, length: i32): boolean {
     let j: i32 = 0
