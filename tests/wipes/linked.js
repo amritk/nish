@@ -98,7 +98,8 @@ const linkedIr = async (out, level, objects) => {
   if (saved.length !== 1) {
     throw new Error(`lld saved ${saved.length} optimised modules, want 1`)
   }
-  return must("llvm-dis", [path.join(out, saved[0]), "-o", "-"])
+  // With no pass named, `opt -S` only prints the module; CI has no `llvm-dis`.
+  return must("opt", ["-S", path.join(out, saved[0]), "-o", "-"])
 }
 
 /**
@@ -142,7 +143,7 @@ export const runLinkedWipeCheck = async ({ only, has, check, skip, nish, root, b
   if (only && !NAME.includes(only) && !PROGRAM.includes(only)) {
     return
   }
-  const lacks = ["clang", "ld.lld", "llvm-dis"].filter((tool) => !has(tool))
+  const lacks = ["clang", "ld.lld", "opt"].filter((tool) => !has(tool))
   if (process.platform !== "linux" || lacks.length > 0) {
     skip(`tls: the wipes in a linked program need Linux${lacks.length > 0 ? `; no ${lacks.join(", ")}` : ""}`)
     return
