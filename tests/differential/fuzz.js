@@ -663,7 +663,13 @@ const DECLARED = []
  * stays, held to fabricated pairs, for the next release that adds a scope the
  * same way.
  */
-const DECLARED_CHECKS = []
+const DECLARED_CHECKS = [
+  {
+    changelog: "Keep a payload read out of a Result as long as the value that holds it",
+    why: "a function that no pointer parameter reaches and that answers a scalar keeps nothing it allocated, whatever it stored it in, so it marks the arena and gives its memory back",
+    explains: (reference, candidate) => onlyAddsArenaScopes(reference, candidate),
+  },
+]
 
 /** How many times each runtime panic is called, and each check block opened, in an IR text. */
 const panicCounts = (ir) => {
