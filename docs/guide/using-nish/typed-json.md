@@ -837,6 +837,80 @@ of them may be (NL2903), and `jsonDecode` refuses a `coerce` class and
 A `coerce` class gives no `unknown`, and the option itself is `true` or
 `false` (NL2901).
 
+## Decoding into a table
+
+`jsonDecodeTable` reads the same JSON with the same checks as `jsonDecode`, and
+writes a `JsonTable<T>` instead of objects: one array of `i32` words, in which
+a string read from the input is its place there. Use it for a
+large document that another program will read a small part of, such as a page
+that views it from JavaScript:
+
+<!-- nish:ok -->
+```ts
+import { JsonLimits } from "nish/json-tokenizer";
+import { JSON_DECODE_OK, JsonDecoder, JsonTable, jsonDecodeTable } from "nish/json-typed";
+
+class Item {
+  sku: string = "";
+  count: i32 = 0;
+}
+
+class Order {
+  id: string = "";
+  items: Item[] = [];
+}
+
+const bytesOf = (text: string): u8[] => {
+  const out = new Array<u8>(toI32(text.length));
+  for (let i: i32 = 0; i < toI32(out.length) && i < toI32(text.length); i += 1) {
+    out[i] = toU8(text.charCodeAt(i));
+  }
+  return out;
+};
+
+export const main = (): i32 => {
+  const src = bytesOf(`{"id":"A7","items":[{"sku":"pen","count":3}]}`);
+  const d = new JsonDecoder(src, 0, toI32(src.length), new JsonLimits());
+  const table = new JsonTable<Order>();
+  const code = jsonDecodeTable(d, table);
+  if (code !== JSON_DECODE_OK) {
+    console.log(`error ${code} at ${d.errorAt}`);
+    return 1;
+  }
+  console.log(`${table.used} words`);
+  return 0;
+};
+```
+
+The words are `table.words`, up to `table.used`, and their meaning is the
+[JSON table format](https://github.com/amritk/nish/blob/main/docs/json-views.md). Nish has no reader for a table yet:
+decode into objects with `jsonDecode` when this program uses the values.
+
+- **The input stays part of the table.** A string read from it is an offset into
+  `table.source`, so keep those bytes, unchanged, for as long as the table. A
+  string that is its field's default is not in them: its slot holds a number and
+  the length -1, or offset 0 and length 0 for the default `""` of a field that
+  is not `| null`.
+- **A `coerce` class** is decoded with `jsonDecodeTableCoerce(c, table)`, which
+  repairs and logs what `jsonDecodeCoerce` does.
+- **Memory.** `table.maxWords` is the most words a table may take. Set it
+  before you decode a body you do not trust: past it the answer is
+  `JSON_DECODE_TABLE_LIMIT`. While it runs, the decoder can use as many words
+  again, and up to eight times as many more for a body that gives a map key
+  twice or whose maps have more keys between them than `maxMapKeys`.
+- **A table can be decoded into again**, and reuses its words.
+
+The compiler refuses two kinds of table (NL2919):
+
+- **A root that has no row**: a tagged union, a `JsonRaw` or a `JsonNumber`.
+  Wrap the union in a class with one field.
+- **An optional field whose default needs a constructor to run**: `new C(...)`
+  with arguments, or `new C()` of a class the compiler cannot write down
+  without running it. The error names the field or the constructor in the way.
+  A constructor that assigns a number or calls a function is refused, and so are
+  `n: i32 = LIMIT` and `d: D | null = new D()`. The usual fix is to leave the
+  constructor out and start each field as a literal, `n: i32 = 7`.
+
 ## Limits
 
 A body from the network is as large and as deep as its sender likes, so every
@@ -883,6 +957,7 @@ starts both again.
 | `JSON_DECODE_MAP_LIMIT` | -25 | more keys than `d.maxMapKeys`, over every map in the input | the first key past it |
 | `JSON_DECODE_TAG` | -26 | a [tagged union](#tagged-unions)'s tag that is missing, is not a string, or names no variant; or, decoding one variant's class by itself, a tag that is not that variant's (one that is missing is `JSON_DECODE_MISSING` there) | the tag's value, or the object's `{` when it is missing |
 | `JSON_DECODE_CONSTRAINT` | -27 | a value that breaks one of its field's [`constraints`](#checking-values-as-they-are-read-constraints); `d.failedKeyword` says which. Also a `multipleOf` that `maxMultipleOfSteps` left no steps to check | the value |
+| `JSON_DECODE_TABLE_LIMIT` | -28 | a [table](#decoding-into-a-table) of more words than `maxWords`, or JSON too long for its offsets; `jsonDecodeTable` and `jsonDecodeTableCoerce` answer it over any other code, and `d.failed` does not hold it | wherever the decoding left it |
 | `JSON_DECODE_REF_EXTERNAL` | -40 | a [`$ref`](#following-a-ref) that does not start with `#` | not set |
 | `JSON_DECODE_REF_POINTER` | -41 | a `$ref` that does not name one entry of the table, or is badly escaped | not set |
 | `JSON_DECODE_REF_MISSING` | -42 | a `$ref` to an entry the table does not have | not set |
@@ -942,7 +1017,7 @@ hand.
 
 ## Under Node
 
-`jsonDecode`, `jsonDecodeCoerce`, `jsonDecodeUnion` and `jsonEncode` need the
-compiler: under Node, where the types are erased, they end the program with an
-error. The rules in full are in
+`jsonDecode`, `jsonDecodeCoerce`, `jsonDecodeUnion`, `jsonDecodeTable`,
+`jsonDecodeTableCoerce` and `jsonEncode` need the compiler: under Node, where
+the types are erased, they end the program with an error. The rules in full are in
 [Typed JSON](../../reference/language/builtins.md#typed-json-nishjson-typed).

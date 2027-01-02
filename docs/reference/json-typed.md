@@ -17,6 +17,7 @@ import {
   JSON_DECODE_REF_EXTERNAL,
   JSON_DECODE_REF_MISSING,
   JSON_DECODE_REF_POINTER,
+  JSON_DECODE_TABLE_LIMIT,
   JSON_DECODE_TAG,
   JSON_DECODE_TYPE,
   JSON_DECODE_UNKNOWN,
@@ -45,8 +46,12 @@ import {
   JsonDecoder,
   JsonNumber,
   JsonRaw,
+  JsonTable,
+  JsonTableWriter,
   jsonDecode,
   jsonDecodeCoerce,
+  jsonDecodeTable,
+  jsonDecodeTableCoerce,
   jsonDecodeUnion,
   jsonEncode,
   jsonEncodeBooleanArray,
@@ -101,6 +106,18 @@ Decodes the JSON object `d` holds, the whole input, into `out`.
 <scalar-card title="json​Decode​Coerce" icon="phosphor/regular/function" href="#jsondecodecoerce">
 
 Decodes the JSON object `c` holds, the whole input, into `out`, converting what a strict read refuses where the value's meaning is plain and giving a field whose value cannot be read its default: `T`'s class must declare `coerce: true` in its `static json` header, and every class it reaches then reads the same way.
+
+</scalar-card>
+
+<scalar-card title="json​Decode​Table" icon="phosphor/regular/function" href="#jsondecodetable">
+
+Decodes the JSON object `d` holds, the whole input, into a table instead of objects: the checks and the answer are `jsonDecode`'s, but each field is written to `out.words` and each string stays where it is in the input, so nothing is made per object or per string.
+
+</scalar-card>
+
+<scalar-card title="json​Decode​Table​Coerce" icon="phosphor/regular/function" href="#jsondecodetablecoerce">
+
+`jsonDecodeTable` for a class whose `static json` header declares `coerce: true`: it repairs what `jsonDecodeCoerce` repairs, and the table's header and repair log say what that was.
 
 </scalar-card>
 
@@ -251,6 +268,18 @@ A JSON number kept as the text it was written in, so that no digit is lost: an i
 <scalar-card title="Json​Raw" icon="phosphor/regular/cube" href="#jsonraw">
 
 Any one JSON value kept as the text it was written in: a field of this class accepts a string, a number, `true`, `false`, `null`, an array or an object, as Go's `json.RawMessage` does.
+
+</scalar-card>
+
+<scalar-card title="Json​Table" icon="phosphor/regular/cube" href="#jsontable">
+
+A JSON object of class `T` decoded to words by `jsonDecodeTable`, laid out as docs/json-views.md says.
+
+</scalar-card>
+
+<scalar-card title="Json​Table​Writer" icon="phosphor/regular/cube" href="#jsontablewriter">
+
+What `jsonDecodeTable` writes a table with: the words, the stack an open list or map keeps its rows on, and what finds a key given twice.
 
 </scalar-card>
 
@@ -751,6 +780,8 @@ JSON_DECODE_TAG           -26   a union's tag missing, not a    the tag's value,
                                 string, or no variant's         the object's `{`
 JSON_DECODE_CONSTRAINT    -27   a value one of its field's      the value: an array's
                                 `constraints` refuses           `[`, a map's `{`
+JSON_DECODE_TABLE_LIMIT   -28   a table past its `maxWords`,    as the decoding left it
+                                or a string of 512 MiB in it
 JSON_TOK_ERR_*        -1 to -13 text that is not JSON, or past  the tokenizer's
                                 a JsonLimits limit
 ```
@@ -823,6 +854,20 @@ writer method of its type, so the text is what `JSON.stringify` writes for
 the same object; the writer's own sticky code reports a full buffer. A
 presence field is left out. The keys come back in the order they were
 written when the object is decoded from text whose keys are in that order.
+
+</scalar-detail>
+
+<scalar-detail title="A table instead of objects">
+
+`jsonDecodeTable(d, out)` reads what
+`jsonDecode` reads, through the same readers and with the same answer, and
+writes it to a `JsonTable<T>`: `i32` words in which a record is a row, a
+field is a slot at a place fixed by the class, and a string is where its
+text lies in the input. Nothing is made per object or per string, and the
+JavaScript views of docs/json-views.md read the words in place. A `coerce`
+class is read with `jsonDecodeTableCoerce(c, out)`, and its repairs are in
+the table. A field with `constraints` that read its string or its items
+still makes that one value, to check it.
 
 </scalar-detail>
 
@@ -917,6 +962,79 @@ The object to decode into: a declared class, whose fields,
 
 `JSON_DECODE_OK`: a coerce decoding always finishes; `c.stopped`
   says whether it read the whole input.
+
+</scalar-field>
+
+### jsonDecodeTable
+
+Decodes the JSON object `d` holds, the whole input, into a table instead of
+objects: the checks and the answer are `jsonDecode`'s, but each field
+is written to `out.words` and each string stays where it is in the input,
+so nothing is made per object or per string. The JavaScript views
+docs/json-views.md describes read the table. The compiler writes the code
+from `T`'s fields at every call, as for `jsonDecode`; under Node this body
+ends the program with a panic. A call inside a `using a = arena()` block is
+refused (NL2424).
+
+```ts
+const jsonDecodeTable: <T>(
+  d: JsonDecoder,
+  out: JsonTable<T>,
+) => i32
+```
+
+<scalar-field name="d" type="JsonDecoder" required>
+
+The decoder over the input, new or just `reset`; its `failed` and
+  `errorAt` say what went wrong.
+
+</scalar-field>
+
+<scalar-field name="out" type="JsonTable&lt;T&gt;" required>
+
+The table to write, whose words are reused. It names `T`: a
+  class `jsonDecode` accepts, without `coerce`.
+
+</scalar-field>
+
+<scalar-field name="returns" type="i32">
+
+`d.failed`: `JSON_DECODE_OK`, or the first error's code; or
+  `JSON_DECODE_TABLE_LIMIT` when the table did not fit, whatever `d` found.
+
+</scalar-field>
+
+### jsonDecodeTableCoerce
+
+`jsonDecodeTable` for a class whose `static json` header declares
+`coerce: true`: it repairs what `jsonDecodeCoerce` repairs, and the table's
+header and repair log say what that was. A call inside a `using a = arena()`
+block is refused (NL2424).
+
+```ts
+const jsonDecodeTableCoerce: <T>(
+  c: JsonCoerceDecoder,
+  out: JsonTable<T>,
+) => i32
+```
+
+<scalar-field name="c" type="JsonCoerceDecoder" required>
+
+The coerce decoder over the input, new or just `reset`.
+
+</scalar-field>
+
+<scalar-field name="out" type="JsonTable&lt;T&gt;" required>
+
+The table to write, whose words are reused. It names `T`: a
+  class `jsonDecodeCoerce` accepts.
+
+</scalar-field>
+
+<scalar-field name="returns" type="i32">
+
+`JSON_DECODE_OK`, with `c.stopped` saying whether it read the whole
+  input; or `JSON_DECODE_TABLE_LIMIT` when the table did not fit.
 
 </scalar-field>
 
@@ -1667,6 +1785,64 @@ class JsonRaw
 | `setBytes(src: u8[], off: i32, len: i32): boolean` | Sets the text to `src[off, off + len)` when those bytes are one JSON value, blanks around it allowed, under the default `JsonLimits`; any other bytes leave the value as it was. The value's bytes are copied without the blanks. |
 | `text(): string` | The value's text. |
 
+### JsonTable
+
+A JSON object of class `T` decoded to words by `jsonDecodeTable`, laid out
+as docs/json-views.md says. It holds `words`, `used` and the JSON the
+strings are read from, and is read from JavaScript, not from Nish code.
+
+Decoding into one again reuses its words, so a table that is still being
+read must not be decoded into.
+
+```ts
+class JsonTable<T>
+```
+
+| Member | |
+| --- | --- |
+| `new JsonTable<T>()` | An empty table. Its maps are indexed under a key derived from the program's random key, so the key the table carries does not tell what the program's own maps are keyed with. |
+| `maxWords: i32` | The most words the table may take, 268435456 (1 GiB) unless set lower; past it the decoding answers `JSON_DECODE_TABLE_LIMIT`. The decoder keeps as many again beside it for the lists and maps that are open, and while it decodes a body that gives a map key twice or has more keys than `maxMapKeys`, at most eight times as many for the keys. |
+| `readonly of: T \| null` | Always null: it ties a table to its class, so a `JsonTable<A>` is not a `JsonTable<B>`. |
+| `source: u8[]` | The JSON it was decoded from, which its strings point into. |
+| `used: i32` | How many of `words` the table takes. |
+| `words: i32[]` | The table's words, `words[0, used)`; the rest is room. |
+
+### JsonTableWriter
+
+What `jsonDecodeTable` writes a table with: the words, the stack an open
+list or map keeps its rows on, and what finds a key given twice. The code
+the compiler writes is its only caller; read the table from `JsonTable`.
+
+Every write is checked and none panics. A table that does not fit sets
+`full`, which stays set and makes the answer `JSON_DECODE_TABLE_LIMIT`.
+
+A key given twice is found when its map closes, not when it is read, so a
+map costs one hash a key. What decides the answer is then the order the
+problems come in, so the decoding runs once more with `exact` set, where
+every key is looked up as it is read. There is never a third run: the
+second one finds each problem where `jsonDecode` does.
+
+```ts
+class JsonTableWriter
+```
+
+| Member | |
+| --- | --- |
+| `new JsonTableWriter(key0: u64, key1: u64)` | A writer whose maps are indexed under the 128-bit key `key0`, `key1`. |
+| `full: boolean` | Whether the table, or one string in it, did not fit. |
+| `maxWords: i32` | The most words the table, or the stack beside it, may take. |
+| `source: u8[]` | The input the string slots point into. |
+| `spanAt: i32` | Where the string `span` was last given starts. |
+| `spanWord: i32` | Its length and marks: the second word of its slot. |
+| `used: i32` | How many of `words` the table takes. |
+| `words: i32[]` | The table's words; those from `used` on are room. |
+| `get(at: i32): i32` | One word; past the table, 0. |
+| `numberSpan(d: JsonDecoder): void` | The next value's number text: what `JsonDecoder.number` reads, with nothing copied. |
+| `rawSpan(d: JsonDecoder): void` | The next value's text, whatever it is: what `JsonDecoder.raw` reads, with nothing copied. |
+| `span(from: i32, to: i32, escaped: boolean): void` | Sets `spanAt` and `spanWord` to the string slot of `source[from, to)`. |
+| `stringSpan(d: JsonDecoder): void` | The next value's string, into `spanAt` and `spanWord`: what `JsonDecoder.string` reads, with nothing copied. |
+| `textSpan(d: JsonDecoder): void` | The current key or string: the bytes between its quotes, marked when they hold an escape. |
+
 ## Limits
 
 <scalar-grid cols="2">
@@ -1795,6 +1971,16 @@ A `#` ref that is not, once percent-decoded, the table's prefix and then
 exactly one entry name: a pointer to elsewhere in the document, one more
 than one level deeper, one with a `%` not followed by two hex digits, one
 that holds a NUL (raw or `%00`), or one whose `~` is not `~0` or `~1`.
+
+</scalar-card>
+
+<scalar-card title="-28" icon="phosphor/regular/hash">
+
+`JSON_DECODE_TABLE_LIMIT: i32`
+
+A table that does not fit its `maxWords`, or a string, key or raw text of
+512 MiB or more in it: only `jsonDecodeTable` and `jsonDecodeTableCoerce`
+answer it, whatever else the input holds.
 
 </scalar-card>
 

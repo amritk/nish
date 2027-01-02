@@ -568,7 +568,7 @@ export const PAR_FROM: i32 = 7
 export enum MapCall {
   /** An ordinary instantiation. */
   None = 0,
-  /** `hashKey<K>` from `std/collections.ts`: every call is the key's hash, lowered in place. */
+  /** `hashKey<K>` from `std/collections.ts` and `std/json-typed.ts`: every call is the key's hash, lowered in place. */
   HashKey = 1,
   /** `sameKey<K>`: every call is SameValueZero on two keys, lowered in place. */
   SameKey = 2,
@@ -580,7 +580,7 @@ export enum MapCall {
   StoredKey = 5,
 }
 
-// Typed JSON: what an instantiation of `nish/json-typed`'s two templates is to
+// Typed JSON: what an instantiation of one of `nish/json-typed`'s templates is to
 // the emitter (`jsonRouteRole` in `src/features/json/typed.ts` decides, and
 // `src/features/json/emit.ts` lowers every call in place from the class's fields).
 
@@ -596,6 +596,16 @@ export const JSON_ENCODE: i32 = 2
  * variants' fields.
  */
 export const JSON_DECODE_UNION: i32 = 3
+/**
+ * `jsonDecodeTable<T>` and `jsonDecodeTableCoerce<T>`: every call checks what
+ * `jsonDecode<T>` does and writes the values into a `JsonTable<T>`, with code
+ * written from `T`'s fields that makes no object.
+ */
+export const JSON_DECODE_TABLE: i32 = 4
+
+/** Whether `route` is a call that reads JSON through a decoder. */
+export const jsonRouteDecodes = (route: i32): boolean =>
+  route === JSON_DECODE || route === JSON_DECODE_UNION || route === JSON_DECODE_TABLE
 
 // WP32 S5: what a call is to a fused lookup (docs/wp32-map.md §9.1). The
 // checker decides (`src/features/collections/fusion.ts`), and the attribute pass and the emitter
@@ -1307,6 +1317,12 @@ export class FieldInfo {
    */
   jsonPresence: FieldInfo | null
   /**
+   * Why `jsonDecodeTable` cannot write the `new C(...)` a `json.optional` field
+   * is initialized with, or `""`. Asked where the class is declared, since the
+   * classes its defaults name resolve only there.
+   */
+  jsonNoRow: string
+  /**
    * The number of element slots an array field holds inside its object, or -1
    * for a field laid out as it always was. Decided once the whole program is
    * checked (`src/analysis/inline-arrays.ts`): an inline field is the array header and
@@ -1451,6 +1467,7 @@ export class FieldInfo {
     this.wireName = name
     this.jsonOptional = false
     this.jsonPresence = null
+    this.jsonNoRow = ""
     this.jsonOffWire = false
     this.jsonRef = false
     this.jsonConstraints = []

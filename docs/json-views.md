@@ -7,9 +7,9 @@ copies the words out, keeps the JSON bytes it passed in, and reads both
 through view classes the compiler generates.
 
 This page fixes the format. The decoder writes it, the views read it, and a
-view's edits stay inside it, so a change to any of the three starts here. No
-release writes a table yet: until one does, this is the contract those three
-parts are built to. What a class may hold is
+view's edits stay inside it, so a change to any of the three starts here.
+`jsonDecodeTable` writes it, and `jsonDecodeTableCoerce` does for a `coerce`
+class; nothing reads it yet. What a class may hold is
 [Typed JSON](LANGUAGE.md#typed-json-nishjson-typed)'s to say.
 
 The words are a copy, and none of them is a pointer into the module's memory.
@@ -44,7 +44,7 @@ bytes while it uses the document.
 | 0 to 2 | | Zero: rows 0 and 1 above. |
 | 3 | layout hash | Which build of the class wrote the table. |
 | 4 to 7 | map key | The 128-bit key of [every map's hash index](#a-maps-hash-index) in this table, lowest word first. |
-| 8 | root | The root record's row; 0 when `code` is not `JSON_DECODE_OK`, and there is nothing to read. |
+| 8 | root | The root record's row; 0 when `code` is not `JSON_DECODE_OK`, and there is nothing to read, whatever words follow the header. |
 | 9 | `code` | What the decode answered: `JSON_DECODE_OK`, or why a strict decode failed. Under `coerce` it is `JSON_DECODE_OK`, or `JSON_DECODE_TABLE_LIMIT` past [a limit](#limits). |
 | 10 | `errorAt` | The decoder's own `errorAt`. A strict decode's is the byte offset of its failure. Under `coerce` it is that of the first problem, a repair or a stop. -1 when there was none. |
 | 11 | `stopped` | Under `coerce`, the code that reading stopped at; `JSON_DECODE_OK` when it read the whole input. |
@@ -59,13 +59,16 @@ The first row the decoder writes is at 14. Words 11 to 13 are `stopped`,
 **The layout hash** is a 32-bit FNV-1a over the root class. For each field it
 takes in all that a reader's words rest on:
 
-- its name, and its key on the wire;
+- its name, and its key on the wire, or that it has none: a presence field, a
+  `rest` field and the one field of an `unwrap` class are never a key in the JSON;
 - its kind, its exact type (an array's item type and a map's value type
   included), and whether it is nullable;
 - the place of its slot in the record, and of its bit if it has one;
 - its default string, if it has one;
 - an enum's members and their values, and a union's variants and their tags,
-  in the order their indexes count.
+  in the order their indexes count;
+- a tag field's own text on the wire, which a class has whether or not a union
+  holds it.
 
 The walk takes a class's fields in declaration order, and goes into the classes
 a field reaches before it takes the next field: a union's variants in the order
@@ -153,9 +156,11 @@ the entry's number plus one, counted from the first entry, and 0 is empty.
 
 The hash is the one a `Map<string, V>` uses
 ([`src/features/collections/emit.ts`](../src/features/collections/emit.ts)):
-SipHash-1-3 under the program's own random key, its two halves XORed to 32
-bits and a result of 0 moved to 1, over the key's unescaped UTF-8 bytes. Two
-spellings of one key, one with an escape, therefore find the same entry. The views compute the hash in
+SipHash-1-3, its two halves XORed to 32 bits and a result of 0 moved to 1, over
+the key's unescaped UTF-8 bytes. Two spellings of one key, one with an escape,
+therefore find the same entry. Its 128-bit key is four hashes of fixed strings
+under the program's own random key, so it changes from run to run as that does,
+and the program's own key never leaves it. The views compute the hash in
 JavaScript with pairs of 32-bit numbers, from the key in the header.
 
 The key is there because whoever wrote the document chose its map keys. Under
@@ -165,6 +170,13 @@ the decoder's check for a repeated key, would become a scan
 help: its low bits depend only on the seed's low bits. The page may hold the
 key, because the page supplied its random bits. `toObject` and `toJSON` never
 write it.
+
+**A table tells whoever receives it the key**, and every table of one process
+has the same one. A server that sends a table to the peer that wrote the
+document therefore lets that peer choose colliding map keys for the documents
+it sends next. Send such a peer the JSON, not the table. Where it must have the
+table, `maxMapKeys` on the decoder is what bounds the work: the keys of one
+document are at most that many, so the most a lookup passes over is too.
 
 ## Options
 
@@ -191,8 +203,9 @@ it.
 
 ## Defaults that are not in the JSON
 
-A record's defaults are written first and its fields over them, so a key that
-is missing, or a value that a repair gave up on, leaves the default in place.
+A key that is missing, or a value that a repair gave up on, has its field's
+default in its slot. The decoder writes it there when it knows the field needs
+it, so a document that gives every key writes no default.
 
 Numbers, `boolean`s, enum members, `new C()`, `[]` and `new Map()` are ordinary
 slots. A string default, such as `"string"`, is nowhere in the page's bytes, so
@@ -200,7 +213,16 @@ the compiler numbers every such text the root class reaches, from 0. The slot
 holds that number as an index into the document's side array, which starts as a
 copy of those texts. The `null` of a `new JsonRaw()` and the `0` of a
 `new JsonNumber()` are texts of this kind, for a field and for the items or
-values of one.
+values of one: a list or a map of either always takes a number, for the item a
+repair gives up on.
+
+`new C()` is a record of `C`'s own defaults. `new C(1)` is not in the table: what
+a constructor makes of an argument is known only by running it, so
+`jsonDecodeTable` refuses an `optional` field with such a default (NL2919). It
+refuses one of `new C()` too where the compiler cannot tell what `C` holds
+without running it: a field that starts as a computed value, such as
+`n: i32 = LIMIT`, or a constructor that assigns a number or calls a function,
+for example.
 
 The numbers follow the walk the [layout hash](#the-header) takes. Each field
 with such a text takes the next number, and equal texts in two fields take two.
@@ -250,10 +272,12 @@ slot that held the row into the side array.
 - **Both stop with a `RangeError` at the 65th open object or array,** where
   `jsonEncode` stops (`JSON_WRITER_MAX_DEPTH` in
   [`std/json.ts`](../std/json.ts)). An edit can make a value hold itself, and
-  this is what ends that walk. It also refuses a document that decoded from
-  deeper than 64 levels, which the decoder allows up to its own limit of 128 by
-  default; the views still read one. As in `jsonEncode`, what is open inside a
-  raw text does not count.
+  this is what ends that walk. Depth is counted on the value written, not on
+  the document it came from: the decoder reads 128 levels by default, so a value
+  with 65 of them in its fields decodes, its views read it, and only these two
+  refuse it, while a document that is deep only in a key the class skips is
+  written whole. As in `jsonEncode`, what is open inside a raw text does not
+  count.
 
 ## Limits
 
@@ -263,9 +287,10 @@ slot that held the row into the side array.
 | the end of the JSON in the decoder's array | byte 2147483583, 2 GiB less 65 bytes: the tokenizer's own limit |
 
 Past the first, or when the table does not fit its words, the decode answers
-`JSON_DECODE_TABLE_LIMIT`, a code that comes with the decoder that writes the
-table. A `coerce` decode answers it too, since a table cut short is not a
-repaired document. Past the second, the tokenizer refuses the input before a
+`JSON_DECODE_TABLE_LIMIT` (-28). A `coerce` decode answers it too, since a table
+cut short is not a repaired document. How many words a table may take is
+`JsonTable.maxWords`; with fewer than the header's 14 there is no header, and the
+code is only the one the call answers. Past the second, the tokenizer refuses the input before a
 byte is read, with `JSON_TOK_ERR_WINDOW`
 ([`std/json-tokenizer.ts`](../std/json-tokenizer.ts)), as in any typed decode.
 

@@ -239,9 +239,10 @@ const isInterfaceType = (ctx: CheckContext, type: i32): boolean => {
 
 /**
  * WP32: the `MapCall` role of an instantiation of `template`: `hashKey`,
- * `sameKey` and `storedKey` in `std/collections.ts`, and `reserve` and
- * `getOrInsert` in `std/map.ts`, are lowered in place by the emitter
- * (`src/features/collections/emit.ts`), and every other template is what it says.
+ * `sameKey` and `storedKey` in `std/collections.ts`, `reserve` and
+ * `getOrInsert` in `std/map.ts`, and the `hashKey` of `std/json-typed.ts`, are
+ * lowered in place by the emitter (`src/features/collections/emit.ts`), and
+ * every other template is what it says.
  */
 const mapIntrinsicRole = (template: TemplateInfo): MapCall => {
   if (template.owner === null && template.home.program.isMapExtras()) {
@@ -250,6 +251,10 @@ const mapIntrinsicRole = (template: TemplateInfo): MapCall => {
       return MapCall.Reserve
     }
     return template.sourceName === "getOrInsert" ? MapCall.GetOrInsert : MapCall.None
+  }
+  if (template.owner === null && template.home.program.isJsonTyped()) {
+    // The table decoder asks for the string hash by the same name, to derive a table's own map key.
+    return template.sourceName === "hashKey" ? MapCall.HashKey : MapCall.None
   }
   if (template.owner !== null || !template.home.program.isCollections()) {
     return MapCall.None
@@ -1111,6 +1116,10 @@ const reachForeignSymbols = (ctx: CheckContext, held: StructInfo): void => {
  * meets a layout another module defines, which an earlier request may have
  * registered layout-only along with every struct its fields reach (#613).
  * `walked` stops the second walk at a cycle.
+ *
+ * `nish/json-typed` always walks again, because the code it writes reads every
+ * type under `T`, and a `JsonTable<T>` annotation may have registered `T` before
+ * the asker's own registry held the types its fields name.
  */
 const reachForeignMember = (
   ctx: CheckContext,
@@ -1122,7 +1131,8 @@ const reachForeignMember = (
   if (!walked.add(info.symbol)) {
     return
   }
-  if (reachForeignLayout(ctx, info, symbols) || (symbols && info.origin !== ctx.program.source)) {
+  const again = symbols || ctx.program.isJsonTyped()
+  if (reachForeignLayout(ctx, info, symbols) || (again && info.origin !== ctx.program.source)) {
     pending.push(info)
   }
 }
@@ -1458,7 +1468,7 @@ const instantiate = (
   // The definition is the declaring module's; this module links against it.
   // WP32 S5: except `nish/map`'s two, which are lowered at every call and
   // never called, so there is nothing to link against or declare.
-  // Typed JSON: so are `nish/json-typed`'s two (`src/features/json/emit.ts`).
+  // Typed JSON: so are `nish/json-typed`'s routes (`src/features/json/emit.ts`).
   if (
     sig !== null &&
     home !== ctx &&

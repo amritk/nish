@@ -1,0 +1,1 @@
+`jsonDecodeTableCoerce` decodes `Note`, which is not a `coerce` class, through `JsonCoerceDecoder`: a coerced decode repairs every value it reads, so every class one decode reaches is a `coerce` class or none is, and a union is coerced only as a `| null` field of one

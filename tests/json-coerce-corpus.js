@@ -128,6 +128,12 @@ const CASES = new Map([
     },
   ],
   [
+    "json_table",
+    {
+      skip: "most of its classes hold a union or are also decoded with `jsonDecodeTable`, which refuses a coerce class, and its `coerce` twins of them are compared with `jsonDecodeCoerce` by the program itself",
+    },
+  ],
+  [
     "json_tagged_union",
     {
       keep: new Map([

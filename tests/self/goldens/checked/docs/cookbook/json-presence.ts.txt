@@ -3,6 +3,7 @@
 entry: docs/cookbook/json-presence.ts
 module std/json-typed.ts [package nish]
 import hexCodeValue from "nish/atoms/hex" -> function @nish.hexCodeValue
+import equalBytes from "nish/bytes" -> function @nish.equalBytes
 import JsonWriter from "nish/json" -> struct JsonWriter
 import JSON_DEFAULT_MAX_NUMBER_BYTES from "nish/json-tokenizer" -> const JSON_DEFAULT_MAX_NUMBER_BYTES
 import JSON_TOK_ARRAY_BEGIN from "nish/json-tokenizer" -> const JSON_TOK_ARRAY_BEGIN
@@ -21,6 +22,10 @@ import JsonHeldPatterns from "nish/json-tokenizer" -> struct JsonHeldPatterns
 import JsonLimits from "nish/json-tokenizer" -> struct JsonLimits
 import JsonTokenizer from "nish/json-tokenizer" -> struct JsonTokenizer
 import jsonNumberCanonical from "nish/json-number" -> function @nish.jsonNumberCanonical
+import bitmask from "nish:simd" -> builtin bitmask
+import ge from "nish:simd" -> builtin ge
+import loadU8x16 from "nish:simd" -> builtin loadU8x16
+import splatU8x16 from "nish:simd" -> builtin splatU8x16
 import Map from "nish/collections" -> generic class Map
 const JSON_DECODE_OK: i32 = 0 [exported]
 const JSON_DECODE_TYPE: i32 = -20 [exported]
@@ -31,6 +36,7 @@ const JSON_DECODE_MISSING: i32 = -24 [exported]
 const JSON_DECODE_MAP_LIMIT: i32 = -25 [exported]
 const JSON_DECODE_TAG: i32 = -26 [exported]
 const JSON_DECODE_CONSTRAINT: i32 = -27 [exported]
+const JSON_DECODE_TABLE_LIMIT: i32 = -28 [exported]
 const JSON_KEYWORD_MINIMUM: i32 = 1 [exported]
 const JSON_KEYWORD_MAXIMUM: i32 = 2 [exported]
 const JSON_KEYWORD_EXCLUSIVE_MINIMUM: i32 = 3 [exported]
@@ -60,6 +66,13 @@ const JSON_TYPED_ERASED: string = "nish/json-typed: jsonDecode, jsonDecodeUnion 
 const JSON_NUMERIC_NONE: i32 = 0
 const JSON_NUMERIC_DIGITS: i32 = 1
 const JSON_NUMERIC_OTHER: i32 = 2
+const JSON_TABLE_HEADER: i32 = 14
+const JSON_TABLE_MAX_WORDS: i32 = 268435456
+const JSON_TABLE_MAX_KEYS: i32 = 67108864
+const JSON_TABLE_LENGTH: i32 = 536870911
+const JSON_TABLE_ESCAPED: i32 = 536870912
+const JSON_TABLE_NON_ASCII: i32 = 1073741824
+const JSON_TABLE_SCAN_ENTRIES: i32 = 8
 const JSON_REF_MAX_HOPS: i32 = 32 [exported]
 const JSON_REF_PERCENT: i32 = 37
 const JSON_REF_SLASH: i32 = 47
@@ -215,6 +228,86 @@ struct JsonCoerceDecoder (class) size=64 align=8 exported
   method f64ArrayOrNull -> @nish.JsonCoerceDecoder.f64ArrayOrNull
   method booleanArrayOrNull -> @nish.JsonCoerceDecoder.booleanArrayOrNull
   method stringArrayOrNull -> @nish.JsonCoerceDecoder.stringArrayOrNull
+  method stringSpan -> @nish.JsonCoerceDecoder.stringSpan
+  method numberSpan -> @nish.JsonCoerceDecoder.numberSpan
+  method repairsKept -> @nish.JsonCoerceDecoder.repairsKept
+struct JsonTableWriter (class) size=120 align=8 exported
+  field words: i32[] index=0 offset=0 initialized
+  field source: u8[] index=1 offset=8 initialized
+  field stack: i32[] index=2 offset=16 initialized
+  field seen: i32[] index=3 offset=24 initialized
+  field key0: u64 index=4 offset=32
+  field key1: u64 index=5 offset=40
+  field unescaper: JsonTokenizer | null index=6 offset=48 initialized
+  field keyA: u8[] index=7 offset=56 initialized
+  field keyB: u8[] index=8 offset=64 initialized
+  field used: i32 index=9 offset=72 initialized
+  field maxWords: i32 index=10 offset=76
+  field spanAt: i32 index=11 offset=80 initialized
+  field spanWord: i32 index=12 offset=84 initialized
+  field from: i32 index=13 offset=88 initialized
+  field to: i32 index=14 offset=92 initialized
+  field top: i32 index=15 offset=96 initialized
+  field high: i32 index=16 offset=100 initialized
+  field maps: i32 index=17 offset=104 initialized
+  field seenCount: i32 index=18 offset=108 initialized
+  field full: boolean index=19 offset=112 initialized
+  field exact: boolean index=20 offset=113 initialized
+  field recheck: boolean index=21 offset=114 initialized
+  constructor -> @nish.JsonTableWriter.constructor
+  method room -> @nish.JsonTableWriter.room
+  method set -> @nish.JsonTableWriter.set
+  method get -> @nish.JsonTableWriter.get
+  method flag -> @nish.JsonTableWriter.flag
+  method alloc -> @nish.JsonTableWriter.alloc
+  method mark -> @nish.JsonTableWriter.mark
+  method push -> @nish.JsonTableWriter.push
+  method unload -> @nish.JsonTableWriter.unload
+  method pushed -> @nish.JsonTableWriter.pushed
+  method closeList -> @nish.JsonTableWriter.closeList
+  method openMap -> @nish.JsonTableWriter.openMap
+  method hasKey -> @nish.JsonTableWriter.hasKey
+  method entry -> @nish.JsonTableWriter.entry
+  method restLost -> @nish.JsonTableWriter.restLost
+  method closeMap -> @nish.JsonTableWriter.closeMap
+  method scan -> @nish.JsonTableWriter.scan
+  method index -> @nish.JsonTableWriter.index
+  method at -> @nish.JsonTableWriter.at
+  method seenGet -> @nish.JsonTableWriter.seenGet
+  method seenPlace -> @nish.JsonTableWriter.seenPlace
+  method remember -> @nish.JsonTableWriter.remember
+  method seenPut -> @nish.JsonTableWriter.seenPut
+  method widen -> @nish.JsonTableWriter.widen
+  method tokenizerAt -> @nish.JsonTableWriter.tokenizerAt
+  method unescape -> @nish.JsonTableWriter.unescape
+  method same -> @nish.JsonTableWriter.same
+  method hash -> @nish.JsonTableWriter.hash
+  method span -> @nish.JsonTableWriter.span
+  method stringSpan -> @nish.JsonTableWriter.stringSpan
+  method textSpan -> @nish.JsonTableWriter.textSpan
+  method rawSpan -> @nish.JsonTableWriter.rawSpan
+  method numberSpan -> @nish.JsonTableWriter.numberSpan
+  method nextHigh -> @nish.JsonTableWriter.nextHigh
+  method text -> @nish.JsonTableWriter.text
+  method numberAt -> @nish.JsonTableWriter.numberAt
+  method count -> @nish.JsonTableWriter.count
+  method listI32 -> @nish.JsonTableWriter.listI32
+  method listU32 -> @nish.JsonTableWriter.listU32
+  method listBoolean -> @nish.JsonTableWriter.listBoolean
+  method pair -> @nish.JsonTableWriter.pair
+  method listI64 -> @nish.JsonTableWriter.listI64
+  method listU64 -> @nish.JsonTableWriter.listU64
+  method listString -> @nish.JsonTableWriter.listString
+  method begin -> @nish.JsonTableWriter.begin
+  method start -> @nish.JsonTableWriter.start
+  method twice -> @nish.JsonTableWriter.twice
+  method recount -> @nish.JsonTableWriter.recount
+  method again -> @nish.JsonTableWriter.again
+  method againCoerce -> @nish.JsonTableWriter.againCoerce
+  method size -> @nish.JsonTableWriter.size
+  method seal -> @nish.JsonTableWriter.seal
+  method sealCoerce -> @nish.JsonTableWriter.sealCoerce
+  method head -> @nish.JsonTableWriter.head
 function jsonTypedZeroBytes(n: i32): u8[] -> @nish.jsonTypedZeroBytes
   facts: effect=write willReturn=true hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
   calls: nish_array_grow
@@ -567,14 +660,14 @@ function JsonDecoder.text(this: JsonDecoder): string -> @nish.JsonDecoder.text [
   local +1:11 n: i32 (const)
   callee +1:20 JsonTokenizer.stringLength -> @nish.JsonTokenizer.stringLength
   local +5:11 start: i32 (const)
-  local +6:11 end: i32 (const)
-  local +7:11 src: u8[] (const)
-  local +13:13 to: i32 (const)
-  local +15:15 from: i32 (const)
-  local +26:11 bytes: u8[] (const)
-  callee +26:25 jsonTypedZeroBytes -> @nish.jsonTypedZeroBytes
-  local +27:11 at: i32 (const)
-  callee +28:5 JsonTokenizer.stringInto -> @nish.JsonTokenizer.stringInto
+  local +5:30 end: i32 (const)
+  local +6:11 src: u8[] (const)
+  local +12:13 to: i32 (const)
+  local +14:15 from: i32 (const)
+  local +25:11 bytes: u8[] (const)
+  callee +25:25 jsonTypedZeroBytes -> @nish.jsonTypedZeroBytes
+  local +26:11 at: i32 (const)
+  callee +27:5 JsonTokenizer.stringInto -> @nish.JsonTokenizer.stringInto
 function JsonDecoder.unknownField(this: JsonDecoder): void -> @nish.JsonDecoder.unknownField [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.JsonDecoder.unknownFieldAs
@@ -1549,6 +1642,694 @@ function JsonCoerceDecoder.stringArrayOrNull(this: JsonCoerceDecoder, xs: string
   callee +4:14 JsonCoerceDecoder.stringArray -> @nish.JsonCoerceDecoder.stringArray
   local +6:11 fresh: string[] (const)
   callee +7:12 JsonCoerceDecoder.stringArray -> @nish.JsonCoerceDecoder.stringArray
+function JsonCoerceDecoder.stringSpan(this: JsonCoerceDecoder, w: JsonTableWriter): void -> @nish.JsonCoerceDecoder.stringSpan [exported method]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via nish.JsonDecoder.take
+  calls: nish.JsonCoerceDecoder.repair nish.JsonDecoder.take nish.JsonDecoder.wrongType nish.JsonTableWriter.span nish.JsonTableWriter.textSpan
+  pointer this: size=64 writesThrough=true captured=false passedTo=nish.JsonCoerceDecoder.repair#0
+  pointer w: size=120 writesThrough=true captured=false passedTo=nish.JsonTableWriter.textSpan#0 nish.JsonTableWriter.span#0
+  stackSites=0 stackLocals=0
+  local +0:11 d: JsonDecoder (const)
+  local +1:11 k: i32 (const)
+  callee +1:20 JsonDecoder.take -> @nish.JsonDecoder.take
+  callee +3:7 JsonTableWriter.textSpan -> @nish.JsonTableWriter.textSpan
+  callee +5:7 JsonCoerceDecoder.repair -> @nish.JsonCoerceDecoder.repair
+  callee +6:7 JsonTableWriter.span -> @nish.JsonTableWriter.span
+  callee +8:7 JsonDecoder.wrongType -> @nish.JsonDecoder.wrongType
+function JsonCoerceDecoder.numberSpan(this: JsonCoerceDecoder, w: JsonTableWriter): void -> @nish.JsonCoerceDecoder.numberSpan [exported method]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via nish.JsonDecoder.take
+  calls: nish.JsonCoerceDecoder.repair nish.JsonCoerceDecoder.stringEnd nish.JsonCoerceDecoder.stringFrom nish.JsonCoerceDecoder.stringShape nish.JsonDecoder.take nish.JsonDecoder.wrongType nish.JsonTableWriter.span
+  pointer this: size=64 writesThrough=true captured=false passedTo=nish.JsonCoerceDecoder.stringShape#0 nish.JsonCoerceDecoder.repair#0 nish.JsonCoerceDecoder.stringFrom#0 nish.JsonCoerceDecoder.stringEnd#0
+  pointer w: size=120 writesThrough=true captured=false passedTo=nish.JsonTableWriter.span#0 nish.JsonTableWriter.span#0
+  stackSites=0 stackLocals=0
+  local +0:11 d: JsonDecoder (const)
+  local +1:11 k: i32 (const)
+  callee +1:20 JsonDecoder.take -> @nish.JsonDecoder.take
+  callee +3:7 JsonTableWriter.span -> @nish.JsonTableWriter.span
+  callee +4:41 JsonCoerceDecoder.stringShape -> @nish.JsonCoerceDecoder.stringShape
+  callee +5:7 JsonCoerceDecoder.repair -> @nish.JsonCoerceDecoder.repair
+  callee +6:7 JsonTableWriter.span -> @nish.JsonTableWriter.span
+  callee +6:14 JsonCoerceDecoder.stringFrom -> @nish.JsonCoerceDecoder.stringFrom
+  callee +6:33 JsonCoerceDecoder.stringEnd -> @nish.JsonCoerceDecoder.stringEnd
+  callee +8:7 JsonDecoder.wrongType -> @nish.JsonDecoder.wrongType
+function JsonCoerceDecoder.repairsKept(this: JsonCoerceDecoder): i32 -> @nish.JsonCoerceDecoder.repairsKept [exported method]
+  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  pointer this: size=64 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+function JsonTableWriter.constructor(this: JsonTableWriter, key0: u64, key1: u64): void -> @nish.JsonTableWriter.constructor [exported constructor]
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=true sharedWrite=false
+  escaping: key0 key1
+  calls: nish_alloc_struct
+  pointer this: size=120 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+function JsonTableWriter.room(this: JsonTableWriter, xs: i32[], need: i64): i32[] -> @nish.JsonTableWriter.room [exported method]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:7
+  escaping: need xs
+  pointer this: size=120 writesThrough=true captured=false
+  pointer xs: size=0 writesThrough=true captured=true
+  stackSites=0 stackLocals=0
+  local -6:11 have: i64 (const)
+  local -2:11 most: i32 (const)
+  local +4:11 words: i32 (const)
+  local +5:9 size: i64 (let)
+  local +7:13 twice: i64 (const)
+  local +18:11 length: i32 (const)
+  local +22:11 next: i32[] (const)
+  local +23:14 i: i32 (let)
+function JsonTableWriter.set(this: JsonTableWriter, at: i32, v: i32): void -> @nish.JsonTableWriter.set [exported method]
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:7
+  escaping: at v
+  pointer this: size=120 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  local -2:11 words: i32[] (const)
+function JsonTableWriter.get(this: JsonTableWriter, at: i32): i32 -> @nish.JsonTableWriter.get [exported method]
+  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  escaping: at
+  pointer this: size=120 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  local +0:11 words: i32[] (const)
+function JsonTableWriter.flag(this: JsonTableWriter, at: i32, mask: i32, on: boolean): void -> @nish.JsonTableWriter.flag [exported method]
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via nish.JsonTableWriter.set
+  escaping: at
+  calls: nish.JsonTableWriter.get nish.JsonTableWriter.set
+  pointer this: size=120 writesThrough=false captured=false passedTo=nish.JsonTableWriter.set#0 nish.JsonTableWriter.get#0
+  stackSites=0 stackLocals=0
+  callee +0:7 JsonTableWriter.set -> @nish.JsonTableWriter.set
+  callee +0:20 JsonTableWriter.get -> @nish.JsonTableWriter.get
+function JsonTableWriter.alloc(this: JsonTableWriter, n: i32): i32 -> @nish.JsonTableWriter.alloc [exported method]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:7
+  calls: nish.JsonTableWriter.room
+  pointer this: size=120 writesThrough=true captured=false passedTo=nish.JsonTableWriter.room#0
+  stackSites=0 stackLocals=0
+  local -8:11 at: i32 (const)
+  local -7:11 wide: i64 (const)
+  local -6:11 end: i64 (const)
+  local -2:11 words: i32[] (const)
+  callee -2:26 JsonTableWriter.room -> @nish.JsonTableWriter.room
+  local +5:14 i: i32 (let)
+function JsonTableWriter.mark(this: JsonTableWriter): i32 -> @nish.JsonTableWriter.mark [exported method]
+  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  pointer this: size=120 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+function JsonTableWriter.push(this: JsonTableWriter, v: i32): void -> @nish.JsonTableWriter.push [exported method]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:7
+  escaping: v
+  calls: nish.JsonTableWriter.room
+  pointer this: size=120 writesThrough=true captured=false passedTo=nish.JsonTableWriter.room#0
+  stackSites=0 stackLocals=0
+  local -6:11 at: i32 (const)
+  local -2:11 stack: i32[] (const)
+  callee -2:26 JsonTableWriter.room -> @nish.JsonTableWriter.room
+function JsonTableWriter.unload(this: JsonTableWriter, base: i32, to: i32): void -> @nish.JsonTableWriter.unload [exported method]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:7
+  escaping: base to
+  pointer this: size=120 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local -8:11 stack: i32[] (const)
+  local -8:20 words: i32[] (const)
+  local -7:11 end: i32 (const)
+  local -6:9 o: i32 (let)
+  local -4:11 i: i32 (let)
+function JsonTableWriter.pushed(this: JsonTableWriter, base: i32): i32 -> @nish.JsonTableWriter.pushed [exported method]
+  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  pointer this: size=120 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  local +0:11 end: i32 (const)
+function JsonTableWriter.closeList(this: JsonTableWriter, base: i32, pairs: boolean, nullable: boolean): i32 -> @nish.JsonTableWriter.closeList [exported method]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:7
+  escaping: base
+  calls: nish.JsonTableWriter.alloc nish.JsonTableWriter.pushed nish.JsonTableWriter.set nish.JsonTableWriter.unload
+  pointer this: size=120 writesThrough=true captured=false passedTo=nish.JsonTableWriter.pushed#0 nish.JsonTableWriter.alloc#0 nish.JsonTableWriter.set#0 nish.JsonTableWriter.unload#0
+  stackSites=0 stackLocals=0
+  local -7:11 n: i32 (const)
+  callee -7:20 JsonTableWriter.pushed -> @nish.JsonTableWriter.pushed
+  local -3:11 head: i32 (const)
+  local -2:11 row: i32 (const)
+  callee -2:53 JsonTableWriter.alloc -> @nish.JsonTableWriter.alloc
+  callee +3:5 JsonTableWriter.set -> @nish.JsonTableWriter.set
+  callee +4:5 JsonTableWriter.unload -> @nish.JsonTableWriter.unload
+function JsonTableWriter.openMap(this: JsonTableWriter): i32 -> @nish.JsonTableWriter.openMap [exported method]
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:5
+  pointer this: size=120 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local -2:11 maps: i32 (const)
+  local -1:11 map: i32 (const)
+function JsonTableWriter.hasKey(this: JsonTableWriter, map: i32, at: i32, word: i32): boolean -> @nish.JsonTableWriter.hasKey [exported method]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via nish.JsonTableWriter.seenPlace
+  escaping: at map word
+  calls: nish.JsonTableWriter.hash nish.JsonTableWriter.seenGet nish.JsonTableWriter.seenPlace
+  pointer this: size=120 writesThrough=true captured=false passedTo=nish.JsonTableWriter.seenPlace#0 nish.JsonTableWriter.hash#0 nish.JsonTableWriter.seenGet#0
+  stackSites=0 stackLocals=0
+  local +0:11 place: i64 (const)
+  callee +0:24 JsonTableWriter.seenPlace -> @nish.JsonTableWriter.seenPlace
+  callee +0:54 JsonTableWriter.hash -> @nish.JsonTableWriter.hash
+  callee +1:33 JsonTableWriter.seenGet -> @nish.JsonTableWriter.seenGet
+function JsonTableWriter.entry(this: JsonTableWriter, map: i32, at: i32, word: i32): void -> @nish.JsonTableWriter.entry [exported method]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via nish.JsonTableWriter.push
+  escaping: at map word
+  calls: nish.JsonTableWriter.push nish.JsonTableWriter.remember
+  pointer this: size=120 writesThrough=true captured=false passedTo=nish.JsonTableWriter.push#0 nish.JsonTableWriter.push#0 nish.JsonTableWriter.remember#0
+  stackSites=0 stackLocals=0
+  callee +0:5 JsonTableWriter.push -> @nish.JsonTableWriter.push
+  callee +1:5 JsonTableWriter.push -> @nish.JsonTableWriter.push
+  callee +3:7 JsonTableWriter.remember -> @nish.JsonTableWriter.remember
+function JsonTableWriter.restLost(this: JsonTableWriter, base: i32, at: i32, word: i32): void -> @nish.JsonTableWriter.restLost [exported method]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:9
+  escaping: at base word
+  calls: nish.JsonTableWriter.hash nish.JsonTableWriter.same
+  pointer this: size=120 writesThrough=true captured=false passedTo=nish.JsonTableWriter.hash#0 nish.JsonTableWriter.hash#0 nish.JsonTableWriter.same#0
+  stackSites=0 stackLocals=0
+  local -10:11 stack: i32[] (const)
+  local -10:20 end: i32 (const)
+  local -8:11 hash: i32 (const)
+  callee -8:23 JsonTableWriter.hash -> @nish.JsonTableWriter.hash
+  local -7:14 i: i32 (let)
+  local -3:13 key: i32 (const)
+  local -2:13 marks: i32 (const)
+  callee -1:11 JsonTableWriter.hash -> @nish.JsonTableWriter.hash
+  callee -1:48 JsonTableWriter.same -> @nish.JsonTableWriter.same
+function JsonTableWriter.closeMap(this: JsonTableWriter, base: i32, width: i32): i32 -> @nish.JsonTableWriter.closeMap [exported method]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:7
+  escaping: base width
+  calls: nish.JsonTableWriter.alloc nish.JsonTableWriter.index nish.JsonTableWriter.pushed nish.JsonTableWriter.scan nish.JsonTableWriter.set nish.JsonTableWriter.unload
+  pointer this: size=120 writesThrough=true captured=false passedTo=nish.JsonTableWriter.pushed#0 nish.JsonTableWriter.alloc#0 nish.JsonTableWriter.set#0 nish.JsonTableWriter.set#0 nish.JsonTableWriter.unload#0 nish.JsonTableWriter.scan#0 nish.JsonTableWriter.index#0
+  stackSites=0 stackLocals=0
+  local -17:11 words: i32 (const)
+  callee -17:24 JsonTableWriter.pushed -> @nish.JsonTableWriter.pushed
+  local -13:11 count: i32 (const)
+  local -12:9 size: i32 (let)
+  local -5:11 row: i32 (const)
+  callee -2:11 JsonTableWriter.alloc -> @nish.JsonTableWriter.alloc
+  callee +3:5 JsonTableWriter.set -> @nish.JsonTableWriter.set
+  callee +4:5 JsonTableWriter.set -> @nish.JsonTableWriter.set
+  callee +5:5 JsonTableWriter.unload -> @nish.JsonTableWriter.unload
+  callee +7:7 JsonTableWriter.scan -> @nish.JsonTableWriter.scan
+  callee +9:7 JsonTableWriter.index -> @nish.JsonTableWriter.index
+function JsonTableWriter.scan(this: JsonTableWriter, at: i32, count: i32, width: i32): void -> @nish.JsonTableWriter.scan [exported method]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:11
+  calls: nish.JsonTableWriter.at nish.JsonTableWriter.same
+  pointer this: size=120 writesThrough=true captured=false passedTo=nish.JsonTableWriter.at#0 nish.JsonTableWriter.at#0 nish.JsonTableWriter.same#0 nish.JsonTableWriter.at#0 nish.JsonTableWriter.at#0
+  stackSites=0 stackLocals=0
+  local -8:11 step: i64 (const)
+  local -7:14 i: i32 (let)
+  local -6:13 a: i64 (const)
+  local -5:13 place: i32 (const)
+  callee -5:26 JsonTableWriter.at -> @nish.JsonTableWriter.at
+  local -4:13 word: i32 (const)
+  callee -4:25 JsonTableWriter.at -> @nish.JsonTableWriter.at
+  local -3:16 j: i32 (let)
+  local -2:15 b: i64 (const)
+  callee -1:13 JsonTableWriter.same -> @nish.JsonTableWriter.same
+  callee -1:36 JsonTableWriter.at -> @nish.JsonTableWriter.at
+  callee -1:48 JsonTableWriter.at -> @nish.JsonTableWriter.at
+function JsonTableWriter.index(this: JsonTableWriter, at: i32, count: i32, width: i32, size: i32): void -> @nish.JsonTableWriter.index [exported method]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:11
+  calls: nish.JsonTableWriter.at nish.JsonTableWriter.hash nish.JsonTableWriter.same nish.JsonTableWriter.set
+  pointer this: size=120 writesThrough=true captured=false passedTo=nish.JsonTableWriter.at#0 nish.JsonTableWriter.at#0 nish.JsonTableWriter.hash#0 nish.JsonTableWriter.at#0 nish.JsonTableWriter.same#0 nish.JsonTableWriter.at#0 nish.JsonTableWriter.at#0 nish.JsonTableWriter.set#0
+  stackSites=0 stackLocals=0
+  local -17:11 step: i64 (const)
+  local -16:11 base: i64 (const)
+  local -15:11 mask: i32 (const)
+  local -14:14 i: i32 (let)
+  local -13:13 a: i64 (const)
+  local -12:13 key: i32 (const)
+  callee -12:24 JsonTableWriter.at -> @nish.JsonTableWriter.at
+  local -11:13 word: i32 (const)
+  callee -11:25 JsonTableWriter.at -> @nish.JsonTableWriter.at
+  local -10:11 place: i32 (let)
+  callee -10:24 JsonTableWriter.hash -> @nish.JsonTableWriter.hash
+  local -8:16 tries: i32 (let)
+  local -7:15 taken: i32 (const)
+  callee -7:28 JsonTableWriter.at -> @nish.JsonTableWriter.at
+  local -3:15 b: i64 (const)
+  callee -2:13 JsonTableWriter.same -> @nish.JsonTableWriter.same
+  callee -2:34 JsonTableWriter.at -> @nish.JsonTableWriter.at
+  callee -2:46 JsonTableWriter.at -> @nish.JsonTableWriter.at
+  local +5:13 free: i64 (const)
+  callee +7:9 JsonTableWriter.set -> @nish.JsonTableWriter.set
+function JsonTableWriter.at(this: JsonTableWriter, at: i64): i32 -> @nish.JsonTableWriter.at [exported method]
+  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  calls: nish.JsonTableWriter.get
+  pointer this: size=120 writesThrough=false captured=false passedTo=nish.JsonTableWriter.get#0
+  stackSites=0 stackLocals=0
+  callee +0:12 JsonTableWriter.get -> @nish.JsonTableWriter.get
+function JsonTableWriter.seenGet(this: JsonTableWriter, at: i64): i32 -> @nish.JsonTableWriter.seenGet [exported method]
+  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  pointer this: size=120 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  local +0:11 seen: i32[] (const)
+  local +4:11 i: i32 (const)
+function JsonTableWriter.seenPlace(this: JsonTableWriter, map: i32, at: i32, word: i32, hash: i32): i64 -> @nish.JsonTableWriter.seenPlace [exported method]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via nish.JsonTableWriter.same
+  escaping: at word
+  calls: nish.JsonTableWriter.same nish.JsonTableWriter.seenGet
+  pointer this: size=120 writesThrough=true captured=false passedTo=nish.JsonTableWriter.seenGet#0 nish.JsonTableWriter.seenGet#0 nish.JsonTableWriter.same#0 nish.JsonTableWriter.seenGet#0 nish.JsonTableWriter.seenGet#0
+  stackSites=0 stackLocals=0
+  local +0:11 places: i32 (const)
+  local +4:11 mask: i32 (const)
+  local +5:9 place: i32 (let)
+  local +6:14 tries: i32 (let)
+  local +7:13 p: i64 (const)
+  local +8:13 owner: i32 (const)
+  callee +8:26 JsonTableWriter.seenGet -> @nish.JsonTableWriter.seenGet
+  callee +14:9 JsonTableWriter.seenGet -> @nish.JsonTableWriter.seenGet
+  callee +15:9 JsonTableWriter.same -> @nish.JsonTableWriter.same
+  callee +15:29 JsonTableWriter.seenGet -> @nish.JsonTableWriter.seenGet
+  callee +15:57 JsonTableWriter.seenGet -> @nish.JsonTableWriter.seenGet
+function JsonTableWriter.remember(this: JsonTableWriter, map: i32, at: i32, word: i32): void -> @nish.JsonTableWriter.remember [exported method]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:7
+  escaping: at map word
+  calls: nish.JsonTableWriter.hash nish.JsonTableWriter.seenPlace nish.JsonTableWriter.seenPut nish.JsonTableWriter.widen
+  pointer this: size=120 writesThrough=true captured=false passedTo=nish.JsonTableWriter.widen#0 nish.JsonTableWriter.hash#0 nish.JsonTableWriter.seenPlace#0 nish.JsonTableWriter.seenPut#0
+  stackSites=0 stackLocals=0
+  local -8:11 places: i64 (const)
+  callee -6:7 JsonTableWriter.widen -> @nish.JsonTableWriter.widen
+  local -4:11 hash: i32 (const)
+  callee -4:23 JsonTableWriter.hash -> @nish.JsonTableWriter.hash
+  local -3:11 p: i64 (const)
+  callee -3:20 JsonTableWriter.seenPlace -> @nish.JsonTableWriter.seenPlace
+  local -2:11 seen: i32[] (const)
+  callee +3:5 JsonTableWriter.seenPut -> @nish.JsonTableWriter.seenPut
+  local +4:11 count: i32 (const)
+function JsonTableWriter.seenPut(this: JsonTableWriter, seen: i32[], p: i64, map: i32, at: i32, word: i32, hash: i32): void -> @nish.JsonTableWriter.seenPut [exported method]
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:7
+  escaping: at hash map word
+  pointer this: size=120 writesThrough=false captured=false
+  pointer seen: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local -2:11 i: i32 (const)
+function JsonTableWriter.widen(this: JsonTableWriter, places: i64): void -> @nish.JsonTableWriter.widen [exported method]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:7
+  calls: nish.JsonTableWriter.seenPut
+  pointer this: size=120 writesThrough=true captured=false passedTo=nish.JsonTableWriter.seenPut#0
+  stackSites=0 stackLocals=0
+  local -2:11 next: i64 (const)
+  local +3:11 old: i32[] (const)
+  local +4:11 size: i32 (const)
+  local +8:11 length: i32 (const)
+  local +12:11 fresh: i32[] (const)
+  local +13:11 mask: i32 (const)
+  local +14:14 i: i32 (let)
+  local +18:11 place: i32 (let)
+  local +19:16 tries: i32 (let)
+  local +20:15 p: i32 (const)
+  callee +26:7 JsonTableWriter.seenPut -> @nish.JsonTableWriter.seenPut
+function JsonTableWriter.tokenizerAt(this: JsonTableWriter, at: i32, n: i32): JsonTokenizer -> @nish.JsonTableWriter.tokenizerAt [exported method]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=120
+  sharedWrite: +0:5
+  escaping: at n
+  calls: nish.JsonLimits.constructor nish.JsonTokenizer.constructor nish.JsonTokenizer.reset nish_alloc_struct
+  pointer this: size=120 writesThrough=true captured=false
+  stackSites=1 stackLocals=1
+  local -10:11 held: JsonTokenizer | null (const)
+  callee -8:7 JsonTokenizer.reset -> @nish.JsonTokenizer.reset
+  local -4:11 limits: JsonLimits (const)
+  callee -4:32 new JsonLimits -> @nish.JsonLimits.constructor
+  local -1:11 made: JsonTokenizer (const)
+  callee -1:33 new JsonTokenizer -> @nish.JsonTokenizer.constructor
+function JsonTableWriter.unescape(this: JsonTableWriter, out: u8[], at: i32, word: i32): i32 -> @nish.JsonTableWriter.unescape [exported method]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:7
+  calls: nish.JsonTableWriter.tokenizerAt nish.JsonTokenizer.next nish.JsonTokenizer.stringInto nish_array_grow
+  pointer this: size=120 writesThrough=true captured=false passedTo=nish.JsonTableWriter.tokenizerAt#0
+  pointer out: size=0 writesThrough=true captured=false passedTo=nish.JsonTokenizer.stringInto#1
+  stackSites=0 stackLocals=0
+  local -2:11 n: i32 (const)
+  local +5:11 tok: JsonTokenizer (const)
+  callee +5:32 JsonTableWriter.tokenizerAt -> @nish.JsonTableWriter.tokenizerAt
+  callee +6:5 JsonTokenizer.next -> @nish.JsonTokenizer.next
+  local +7:11 wrote: i32 (const)
+  callee +7:24 JsonTokenizer.stringInto -> @nish.JsonTokenizer.stringInto
+function JsonTableWriter.same(this: JsonTableWriter, a: i32, aWord: i32, b: i32, bWord: i32): boolean -> @nish.JsonTableWriter.same [exported method]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via nish.JsonTableWriter.unescape
+  escaping: a aWord b bWord
+  calls: nish.JsonTableWriter.unescape nish.equalBytes
+  pointer this: size=120 writesThrough=true captured=false passedTo=nish.JsonTableWriter.unescape#0 nish.JsonTableWriter.unescape#0
+  stackSites=0 stackLocals=0
+  local +0:9 n: i32 (let)
+  local +1:9 m: i32 (let)
+  callee +3:25 equalBytes -> @nish.equalBytes
+  local +5:9 x: u8[] (let)
+  local +6:9 y: u8[] (let)
+  local +7:9 i: i32 (let)
+  local +8:9 j: i32 (let)
+  callee +10:11 JsonTableWriter.unescape -> @nish.JsonTableWriter.unescape
+  callee +15:11 JsonTableWriter.unescape -> @nish.JsonTableWriter.unescape
+  callee +19:23 equalBytes -> @nish.equalBytes
+function JsonTableWriter.hash(this: JsonTableWriter, map: i32, at: i32, word: i32): i32 -> @nish.JsonTableWriter.hash [exported method]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via nish.JsonTableWriter.unescape
+  escaping: at map word
+  calls: nish.JsonTableWriter.unescape nish.hashBytes
+  pointer this: size=120 writesThrough=true captured=false passedTo=nish.JsonTableWriter.unescape#0
+  stackSites=0 stackLocals=0
+  local +0:9 bytes: u8[] (let)
+  local +1:9 from: i32 (let)
+  local +2:9 n: i32 (let)
+  callee +4:11 JsonTableWriter.unescape -> @nish.JsonTableWriter.unescape
+  callee +8:12 hashBytes -> @nish.hashBytes
+function JsonTableWriter.span(this: JsonTableWriter, from: i32, to: i32, escaped: boolean): void -> @nish.JsonTableWriter.span [exported method]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:5
+  escaping: from
+  calls: nish.JsonTableWriter.nextHigh
+  pointer this: size=120 writesThrough=true captured=false passedTo=nish.JsonTableWriter.nextHigh#0
+  stackSites=0 stackLocals=0
+  local -1:11 n: i64 (const)
+  callee +9:19 JsonTableWriter.nextHigh -> @nish.JsonTableWriter.nextHigh
+function JsonTableWriter.stringSpan(this: JsonTableWriter, d: JsonDecoder): void -> @nish.JsonTableWriter.stringSpan [exported method]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via nish.JsonDecoder.take
+  calls: nish.JsonDecoder.take nish.JsonDecoder.wrongType nish.JsonTableWriter.textSpan
+  pointer this: size=120 writesThrough=true captured=false passedTo=nish.JsonTableWriter.textSpan#0
+  pointer d: size=32 writesThrough=true captured=false passedTo=nish.JsonDecoder.take#0 nish.JsonTableWriter.textSpan#1 nish.JsonDecoder.wrongType#0
+  stackSites=0 stackLocals=0
+  local +0:11 k: i32 (const)
+  callee +0:20 JsonDecoder.take -> @nish.JsonDecoder.take
+  callee +2:7 JsonTableWriter.textSpan -> @nish.JsonTableWriter.textSpan
+  callee +4:7 JsonDecoder.wrongType -> @nish.JsonDecoder.wrongType
+function JsonTableWriter.textSpan(this: JsonTableWriter, d: JsonDecoder): void -> @nish.JsonTableWriter.textSpan [exported method]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via nish.JsonTableWriter.span
+  calls: nish.JsonTableWriter.span nish.JsonTokenizer.stringLength
+  pointer this: size=120 writesThrough=true captured=false passedTo=nish.JsonTableWriter.span#0
+  pointer d: size=32 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  local +0:11 tok: JsonTokenizer (const)
+  local +1:11 start: i32 (const)
+  local +2:11 end: i32 (const)
+  local +4:13 from: i32 (const)
+  local +5:13 to: i32 (const)
+  callee +8:7 JsonTableWriter.span -> @nish.JsonTableWriter.span
+  callee +8:33 JsonTokenizer.stringLength -> @nish.JsonTokenizer.stringLength
+function JsonTableWriter.rawSpan(this: JsonTableWriter, d: JsonDecoder): void -> @nish.JsonTableWriter.rawSpan [exported method]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via nish.JsonDecoder.take
+  calls: nish.JsonDecoder.fail nish.JsonDecoder.take nish.JsonTableWriter.span nish.JsonTokenizer.skipValue
+  pointer this: size=120 writesThrough=true captured=false passedTo=nish.JsonTableWriter.span#0
+  pointer d: size=32 writesThrough=true captured=false passedTo=nish.JsonDecoder.take#0 nish.JsonDecoder.fail#0
+  stackSites=0 stackLocals=0
+  callee +0:9 JsonDecoder.take -> @nish.JsonDecoder.take
+  local +3:11 tok: JsonTokenizer (const)
+  local +4:11 start: i32 (const)
+  local +5:11 last: i32 (const)
+  callee +5:23 JsonTokenizer.skipValue -> @nish.JsonTokenizer.skipValue
+  callee +7:7 JsonDecoder.fail -> @nish.JsonDecoder.fail
+  callee +10:5 JsonTableWriter.span -> @nish.JsonTableWriter.span
+function JsonTableWriter.numberSpan(this: JsonTableWriter, d: JsonDecoder): void -> @nish.JsonTableWriter.numberSpan [exported method]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via nish.JsonDecoder.take
+  calls: nish.JsonDecoder.take nish.JsonDecoder.wrongType nish.JsonTableWriter.span
+  pointer this: size=120 writesThrough=true captured=false passedTo=nish.JsonTableWriter.span#0
+  pointer d: size=32 writesThrough=true captured=false passedTo=nish.JsonDecoder.take#0 nish.JsonDecoder.wrongType#0
+  stackSites=0 stackLocals=0
+  local +0:11 k: i32 (const)
+  callee +0:20 JsonDecoder.take -> @nish.JsonDecoder.take
+  callee +2:7 JsonTableWriter.span -> @nish.JsonTableWriter.span
+  callee +4:7 JsonDecoder.wrongType -> @nish.JsonDecoder.wrongType
+function JsonTableWriter.nextHigh(this: JsonTableWriter, from: i32): i32 -> @nish.JsonTableWriter.nextHigh [exported method]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
+  escaping: from
+  calls: nish_panic_index
+  pointer this: size=120 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  local +0:11 src: u8[] (const)
+  local +2:11 to: i32 (const)
+  local +3:9 i: i32 (let)
+function JsonTableWriter.text(this: JsonTableWriter, at: i32, word: i32): string -> @nish.JsonTableWriter.text [exported method]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via nish.JsonTableWriter.unescape
+  escaping: at word
+  calls: nish.JsonTableWriter.unescape nish_panic_slice nish_str_new
+  pointer this: size=120 writesThrough=true captured=false passedTo=nish.JsonTableWriter.unescape#0
+  stackSites=0 stackLocals=0
+  local +0:13 n: i32 (const)
+  callee +0:22 JsonTableWriter.unescape -> @nish.JsonTableWriter.unescape
+  local +3:11 src: u8[] (const)
+  local +4:11 end: i64 (const)
+  local +8:11 to: i32 (const)
+function JsonTableWriter.numberAt(this: JsonTableWriter, at: i32, word: i32): JsonNumber -> @nish.JsonTableWriter.numberAt [exported method]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=16
+  sharedWrite: via nish.JsonNumber.setText
+  escaping: at word
+  calls: nish.JsonNumber.constructor nish.JsonNumber.setText nish.JsonTableWriter.text nish_alloc_struct
+  pointer this: size=120 writesThrough=true captured=false passedTo=nish.JsonTableWriter.text#0
+  stackSites=0 stackLocals=0
+  local +0:11 n: JsonNumber (const)
+  callee +0:27 new JsonNumber -> @nish.JsonNumber.constructor
+  callee +1:5 JsonNumber.setText -> @nish.JsonNumber.setText
+  callee +1:15 JsonTableWriter.text -> @nish.JsonTableWriter.text
+function JsonTableWriter.count(this: JsonTableWriter, row: i32): i32 -> @nish.JsonTableWriter.count [exported method]
+  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  escaping: row
+  calls: nish.JsonTableWriter.get
+  pointer this: size=120 writesThrough=false captured=false passedTo=nish.JsonTableWriter.get#0
+  stackSites=0 stackLocals=0
+  callee +0:12 JsonTableWriter.get -> @nish.JsonTableWriter.get
+function JsonTableWriter.listI32(this: JsonTableWriter, row: i32): i32[] -> @nish.JsonTableWriter.listI32 [exported method]
+  facts: effect=write willReturn=true hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
+  escaping: row
+  calls: nish.JsonTableWriter.at nish.JsonTableWriter.count nish_array_grow
+  pointer this: size=120 writesThrough=false captured=false passedTo=nish.JsonTableWriter.count#0 nish.JsonTableWriter.at#0
+  stackSites=0 stackLocals=0
+  local +0:11 xs: i32[] (const)
+  local +1:11 n: i32 (const)
+  callee +1:20 JsonTableWriter.count -> @nish.JsonTableWriter.count
+  local +2:14 i: i32 (let)
+  callee +3:15 JsonTableWriter.at -> @nish.JsonTableWriter.at
+function JsonTableWriter.listU32(this: JsonTableWriter, row: i32): u32[] -> @nish.JsonTableWriter.listU32 [exported method]
+  facts: effect=write willReturn=true hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
+  escaping: row
+  calls: nish.JsonTableWriter.at nish.JsonTableWriter.count nish_array_grow
+  pointer this: size=120 writesThrough=false captured=false passedTo=nish.JsonTableWriter.count#0 nish.JsonTableWriter.at#0
+  stackSites=0 stackLocals=0
+  local +0:11 xs: u32[] (const)
+  local +1:11 n: i32 (const)
+  callee +1:20 JsonTableWriter.count -> @nish.JsonTableWriter.count
+  local +2:14 i: i32 (let)
+  callee +3:21 JsonTableWriter.at -> @nish.JsonTableWriter.at
+function JsonTableWriter.listBoolean(this: JsonTableWriter, row: i32): boolean[] -> @nish.JsonTableWriter.listBoolean [exported method]
+  facts: effect=write willReturn=true hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
+  escaping: row
+  calls: nish.JsonTableWriter.at nish.JsonTableWriter.count nish_array_grow
+  pointer this: size=120 writesThrough=false captured=false passedTo=nish.JsonTableWriter.count#0 nish.JsonTableWriter.at#0
+  stackSites=0 stackLocals=0
+  local +0:11 xs: boolean[] (const)
+  local +1:11 n: i32 (const)
+  callee +1:20 JsonTableWriter.count -> @nish.JsonTableWriter.count
+  local +2:14 i: i32 (let)
+  callee +3:15 JsonTableWriter.at -> @nish.JsonTableWriter.at
+function JsonTableWriter.pair(this: JsonTableWriter, row: i32, i: i32): u64 -> @nish.JsonTableWriter.pair [exported method]
+  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  calls: nish.JsonTableWriter.at
+  pointer this: size=120 writesThrough=false captured=false passedTo=nish.JsonTableWriter.at#0 nish.JsonTableWriter.at#0
+  stackSites=0 stackLocals=0
+  local +0:11 p: i64 (const)
+  callee +1:24 JsonTableWriter.at -> @nish.JsonTableWriter.at
+  callee +1:52 JsonTableWriter.at -> @nish.JsonTableWriter.at
+function JsonTableWriter.listI64(this: JsonTableWriter, row: i32): i64[] -> @nish.JsonTableWriter.listI64 [exported method]
+  facts: effect=write willReturn=true hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
+  escaping: row
+  calls: nish.JsonTableWriter.count nish.JsonTableWriter.pair nish_array_grow
+  pointer this: size=120 writesThrough=false captured=false passedTo=nish.JsonTableWriter.count#0 nish.JsonTableWriter.pair#0
+  stackSites=0 stackLocals=0
+  local +0:11 xs: i64[] (const)
+  local +1:11 n: i32 (const)
+  callee +1:20 JsonTableWriter.count -> @nish.JsonTableWriter.count
+  local +2:14 i: i32 (let)
+  callee +3:21 JsonTableWriter.pair -> @nish.JsonTableWriter.pair
+function JsonTableWriter.listU64(this: JsonTableWriter, row: i32): u64[] -> @nish.JsonTableWriter.listU64 [exported method]
+  facts: effect=write willReturn=true hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
+  escaping: row
+  calls: nish.JsonTableWriter.count nish.JsonTableWriter.pair nish_array_grow
+  pointer this: size=120 writesThrough=false captured=false passedTo=nish.JsonTableWriter.count#0 nish.JsonTableWriter.pair#0
+  stackSites=0 stackLocals=0
+  local +0:11 xs: u64[] (const)
+  local +1:11 n: i32 (const)
+  callee +1:20 JsonTableWriter.count -> @nish.JsonTableWriter.count
+  local +2:14 i: i32 (let)
+  callee +3:15 JsonTableWriter.pair -> @nish.JsonTableWriter.pair
+function JsonTableWriter.listString(this: JsonTableWriter, row: i32): string[] -> @nish.JsonTableWriter.listString [exported method]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via nish.JsonTableWriter.text
+  escaping: row
+  calls: nish.JsonTableWriter.at nish.JsonTableWriter.count nish.JsonTableWriter.text nish_array_grow
+  pointer this: size=120 writesThrough=true captured=false passedTo=nish.JsonTableWriter.count#0 nish.JsonTableWriter.text#0 nish.JsonTableWriter.at#0 nish.JsonTableWriter.at#0
+  stackSites=0 stackLocals=0
+  local +0:11 xs: string[] (const)
+  local +1:11 n: i32 (const)
+  callee +1:20 JsonTableWriter.count -> @nish.JsonTableWriter.count
+  local +2:14 i: i32 (let)
+  local +3:13 p: i64 (const)
+  callee +4:15 JsonTableWriter.text -> @nish.JsonTableWriter.text
+  callee +4:25 JsonTableWriter.at -> @nish.JsonTableWriter.at
+  callee +4:37 JsonTableWriter.at -> @nish.JsonTableWriter.at
+function JsonTableWriter.begin(this: JsonTableWriter, d: JsonDecoder, to: i32, maxWords: i32): void -> @nish.JsonTableWriter.begin [exported method]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:5
+  escaping: maxWords to
+  calls: nish.JsonTableWriter.room nish.JsonTableWriter.start
+  pointer this: size=120 writesThrough=true captured=false passedTo=nish.JsonTableWriter.room#0 nish.JsonTableWriter.start#0
+  pointer d: size=32 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  local +5:11 failed: boolean (const)
+  local +12:11 bytes: i64 (const)
+  local +13:11 first: i64 (const)
+  local +14:11 most: i64 (const)
+  callee +23:18 JsonTableWriter.room -> @nish.JsonTableWriter.room
+  callee +25:5 JsonTableWriter.start -> @nish.JsonTableWriter.start
+function JsonTableWriter.start(this: JsonTableWriter): void -> @nish.JsonTableWriter.start [exported method]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:5
+  calls: nish.JsonTableWriter.alloc
+  pointer this: size=120 writesThrough=true captured=false passedTo=nish.JsonTableWriter.alloc#0
+  stackSites=0 stackLocals=0
+  callee +6:5 JsonTableWriter.alloc -> @nish.JsonTableWriter.alloc
+function JsonTableWriter.twice(this: JsonTableWriter): boolean -> @nish.JsonTableWriter.twice [exported method]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:5
+  calls: nish.JsonTableWriter.start
+  pointer this: size=120 writesThrough=true captured=false passedTo=nish.JsonTableWriter.start#0
+  stackSites=0 stackLocals=0
+  callee +2:5 JsonTableWriter.start -> @nish.JsonTableWriter.start
+function JsonTableWriter.recount(this: JsonTableWriter, failed: i32): void -> @nish.JsonTableWriter.recount [exported method]
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:7
+  pointer this: size=120 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+function JsonTableWriter.again(this: JsonTableWriter, d: JsonDecoder): boolean -> @nish.JsonTableWriter.again [exported method]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:5
+  calls: nish.JsonDecoder.finish nish.JsonDecoder.reset nish.JsonTableWriter.recount nish.JsonTableWriter.size nish.JsonTableWriter.twice
+  pointer this: size=120 writesThrough=true captured=false passedTo=nish.JsonTableWriter.recount#0 nish.JsonTableWriter.twice#0 nish.JsonTableWriter.size#0
+  pointer d: size=32 writesThrough=true captured=false passedTo=nish.JsonDecoder.finish#0 nish.JsonDecoder.reset#0
+  stackSites=0 stackLocals=0
+  callee -6:5 JsonDecoder.finish -> @nish.JsonDecoder.finish
+  callee -5:5 JsonTableWriter.recount -> @nish.JsonTableWriter.recount
+  callee -4:10 JsonTableWriter.twice -> @nish.JsonTableWriter.twice
+  callee +1:5 JsonDecoder.reset -> @nish.JsonDecoder.reset
+  callee +1:37 JsonTableWriter.size -> @nish.JsonTableWriter.size
+function JsonTableWriter.againCoerce(this: JsonTableWriter, c: JsonCoerceDecoder): boolean -> @nish.JsonTableWriter.againCoerce [exported method]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:5
+  calls: nish.JsonCoerceDecoder.coerceBegin nish.JsonCoerceDecoder.coerceFinish nish.JsonCoerceDecoder.reset nish.JsonTableWriter.recount nish.JsonTableWriter.size nish.JsonTableWriter.twice
+  pointer this: size=120 writesThrough=true captured=false passedTo=nish.JsonTableWriter.recount#0 nish.JsonTableWriter.twice#0 nish.JsonTableWriter.size#0
+  pointer c: size=64 writesThrough=true captured=false passedTo=nish.JsonCoerceDecoder.coerceFinish#0 nish.JsonCoerceDecoder.reset#0 nish.JsonCoerceDecoder.coerceBegin#0
+  stackSites=0 stackLocals=0
+  callee -6:5 JsonCoerceDecoder.coerceFinish -> @nish.JsonCoerceDecoder.coerceFinish
+  callee -5:5 JsonTableWriter.recount -> @nish.JsonTableWriter.recount
+  callee -4:10 JsonTableWriter.twice -> @nish.JsonTableWriter.twice
+  callee +1:5 JsonCoerceDecoder.reset -> @nish.JsonCoerceDecoder.reset
+  callee +1:37 JsonTableWriter.size -> @nish.JsonTableWriter.size
+  callee +2:5 JsonCoerceDecoder.coerceBegin -> @nish.JsonCoerceDecoder.coerceBegin
+function JsonTableWriter.size(this: JsonTableWriter): i32 -> @nish.JsonTableWriter.size [exported method]
+  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  pointer this: size=120 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  local +0:11 from: i32 (const)
+  local +0:19 to: i32 (const)
+function JsonTableWriter.seal(this: JsonTableWriter, d: JsonDecoder, layout: i32, root: i32): i32 -> @nish.JsonTableWriter.seal [exported method]
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via nish.JsonTableWriter.head
+  escaping: layout root
+  calls: nish.JsonTableWriter.head
+  pointer this: size=120 writesThrough=true captured=false passedTo=nish.JsonTableWriter.head#0
+  pointer d: size=32 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  callee +0:12 JsonTableWriter.head -> @nish.JsonTableWriter.head
+function JsonTableWriter.sealCoerce(this: JsonTableWriter, c: JsonCoerceDecoder, layout: i32, root: i32): i32 -> @nish.JsonTableWriter.sealCoerce [exported method]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via nish.JsonTableWriter.push
+  escaping: layout root
+  calls: nish.JsonCoerceDecoder.repairAction nish.JsonCoerceDecoder.repairAt nish.JsonCoerceDecoder.repairCode nish.JsonCoerceDecoder.repairKeyword nish.JsonCoerceDecoder.repairsKept nish.JsonTableWriter.closeList nish.JsonTableWriter.head nish.JsonTableWriter.push nish.JsonTableWriter.set
+  pointer this: size=120 writesThrough=true captured=false passedTo=nish.JsonTableWriter.push#0 nish.JsonTableWriter.push#0 nish.JsonTableWriter.push#0 nish.JsonTableWriter.push#0 nish.JsonTableWriter.closeList#0 nish.JsonTableWriter.set#0 nish.JsonTableWriter.head#0 nish.JsonTableWriter.set#0 nish.JsonTableWriter.set#0 nish.JsonTableWriter.set#0
+  pointer c: size=64 writesThrough=false captured=false passedTo=nish.JsonCoerceDecoder.repairsKept#0 nish.JsonCoerceDecoder.repairAt#0 nish.JsonCoerceDecoder.repairCode#0 nish.JsonCoerceDecoder.repairKeyword#0 nish.JsonCoerceDecoder.repairAction#0
+  stackSites=0 stackLocals=0
+  local +0:11 kept: i32 (const)
+  callee +0:23 JsonCoerceDecoder.repairsKept -> @nish.JsonCoerceDecoder.repairsKept
+  local +1:11 base: i32 (const)
+  local +2:14 i: i32 (let)
+  callee +3:7 JsonTableWriter.push -> @nish.JsonTableWriter.push
+  callee +3:17 JsonCoerceDecoder.repairAt -> @nish.JsonCoerceDecoder.repairAt
+  callee +4:7 JsonTableWriter.push -> @nish.JsonTableWriter.push
+  callee +4:17 JsonCoerceDecoder.repairCode -> @nish.JsonCoerceDecoder.repairCode
+  callee +5:7 JsonTableWriter.push -> @nish.JsonTableWriter.push
+  callee +5:17 JsonCoerceDecoder.repairKeyword -> @nish.JsonCoerceDecoder.repairKeyword
+  callee +6:7 JsonTableWriter.push -> @nish.JsonTableWriter.push
+  callee +6:17 JsonCoerceDecoder.repairAction -> @nish.JsonCoerceDecoder.repairAction
+  local +8:11 log: i32 (const)
+  callee +8:22 JsonTableWriter.closeList -> @nish.JsonTableWriter.closeList
+  callee +10:7 JsonTableWriter.set -> @nish.JsonTableWriter.set
+  local +12:11 code: i32 (const)
+  callee +12:23 JsonTableWriter.head -> @nish.JsonTableWriter.head
+  callee +13:5 JsonTableWriter.set -> @nish.JsonTableWriter.set
+  callee +14:5 JsonTableWriter.set -> @nish.JsonTableWriter.set
+  callee +15:5 JsonTableWriter.set -> @nish.JsonTableWriter.set
+function JsonTableWriter.head(this: JsonTableWriter, layout: i32, root: i32, failed: i32, errorAt: i32): i32 -> @nish.JsonTableWriter.head [exported method]
+  facts: effect=write willReturn=true hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:7
+  escaping: errorAt failed layout root
+  calls: nish.JsonTableWriter.set nish.lowWord
+  pointer this: size=120 writesThrough=true captured=false passedTo=nish.JsonTableWriter.set#0 nish.JsonTableWriter.set#0 nish.JsonTableWriter.set#0 nish.JsonTableWriter.set#0 nish.JsonTableWriter.set#0 nish.JsonTableWriter.set#0 nish.JsonTableWriter.set#0 nish.JsonTableWriter.set#0 nish.JsonTableWriter.set#0
+  stackSites=0 stackLocals=0
+  local -8:11 code: i32 (const)
+  local -5:16 i: i32 (let)
+  callee -4:9 JsonTableWriter.set -> @nish.JsonTableWriter.set
+  callee +2:5 JsonTableWriter.set -> @nish.JsonTableWriter.set
+  callee +3:5 JsonTableWriter.set -> @nish.JsonTableWriter.set
+  callee +3:17 lowWord -> @nish.lowWord
+  callee +4:5 JsonTableWriter.set -> @nish.JsonTableWriter.set
+  callee +4:17 lowWord -> @nish.lowWord
+  callee +5:5 JsonTableWriter.set -> @nish.JsonTableWriter.set
+  callee +5:17 lowWord -> @nish.lowWord
+  callee +6:5 JsonTableWriter.set -> @nish.JsonTableWriter.set
+  callee +6:17 lowWord -> @nish.lowWord
+  callee +7:5 JsonTableWriter.set -> @nish.JsonTableWriter.set
+  callee +8:5 JsonTableWriter.set -> @nish.JsonTableWriter.set
+  callee +9:5 JsonTableWriter.set -> @nish.JsonTableWriter.set
+function lowWord(v: u64): i32 -> @nish.lowWord
+  facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  stackSites=0 stackLocals=0
+function hashBytes(key0: u64, key1: u64, map: i32, bytes: u8[], from: i32, n: i32): i32 -> @nish.hashBytes
+  facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  escaping: from n
+  calls: nish.lowWord
+  pointer bytes: size=0 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  local +0:7 v0: u64 (let)
+  local +1:7 v1: u64 (let)
+  local +2:7 v2: u64 (let)
+  local +3:7 v3: u64 (let)
+  local +4:7 at: i32 (let)
+  local +5:7 left: i32 (let)
+  local +7:7 after: i32 (let)
+  local +8:7 salted: boolean (let)
+  local +10:9 m: u64 (let)
+  local +15:13 take: i32 (const)
+  local +16:16 k: i32 (let)
+  local +50:9 h: u64 (const)
+  local +51:9 folded: i32 (const)
+  callee +51:23 lowWord -> @nish.lowWord
 function jsonEncodeStringOrNull(w: JsonWriter, s: string | null): void -> @nish.jsonEncodeStringOrNull [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.JsonWriter.nullValue
@@ -1748,6 +2529,563 @@ function hexCodeValue(code: i32): i32 -> @nish.hexCodeValue [exported]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: code
   stackSites=0 stackLocals=0
+module std/bytes.ts [package nish]
+import bitmask from "nish:simd" -> builtin bitmask
+import eq from "nish:simd" -> builtin eq
+import loadU8x16 from "nish:simd" -> builtin loadU8x16
+import splatU8x16 from "nish:simd" -> builtin splatU8x16
+const BYTES_SPACE: i32 = 32
+const BYTES_TAB: i32 = 9
+const BYTES_NEWLINE: i32 = 10
+const BYTES_CARRIAGE_RETURN: i32 = 13
+const BYTES_DIGIT_ZERO: i32 = 48
+const BYTES_DIGIT_NINE: i32 = 57
+const BYTES_QUOTE: i32 = 34
+const BYTES_BACKSLASH: i32 = 92
+const BYTES_NON_ASCII: i32 = 128
+const BYTES_CONTINUATION_TOP: i32 = 191
+const BYTES_DIGIT_PAIRS: readonly u8[] = [48, 48, 48, 49, 48, 50, 48, 51, 48, 52, 48, 53, 48, 54, 48, 55, 48, 56, 48, 57, 49, 48, 49, 49, 49, 50, 49, 51, 49, 52, 49, 53, 49, 54, 49, 55, 49, 56, 49, 57, 50, 48, 50, 49, 50, 50, 50, 51, 50, 52, 50, 53, 50, 54, 50, 55, 50, 56, 50, 57, 51, 48, 51, 49, 51, 50, 51, 51, 51, 52, 51, 53, 51, 54, 51, 55, 51, 56, 51, 57, 52, 48, 52, 49, 52, 50, 52, 51, 52, 52, 52, 53, 52, 54, 52, 55, 52, 56, 52, 57, 53, 48, 53, 49, 53, 50, 53, 51, 53, 52, 53, 53, 53, 54, 53, 55, 53, 56, 53, 57, 54, 48, 54, 49, 54, 50, 54, 51, 54, 52, 54, 53, 54, 54, 54, 55, 54, 56, 54, 57, 55, 48, 55, 49, 55, 50, 55, 51, 55, 52, 55, 53, 55, 54, 55, 55, 55, 56, 55, 57, 56, 48, 56, 49, 56, 50, 56, 51, 56, 52, 56, 53, 56, 54, 56, 55, 56, 56, 56, 57, 57, 48, 57, 49, 57, 50, 57, 51, 57, 52, 57, 53, 57, 54, 57, 55, 57, 56, 57, 57]
+const BYTES_MINUS: i32 = 45
+const BYTES_POW10: readonly u32[] = [0, 10, 100, 1000, 10000, 100000, 1000000, 10000000, 100000000, 1000000000]
+function bytesWindow(what: string, b: readonly u8[], off: i32, len: i32): void -> @nish.bytesWindow
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
+  calls: nish_panic
+  pointer b: size=0 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 size: i32 (const)
+function getU16LE(b: u8[], off: i32): u16 -> @nish.getU16LE [exported]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
+  escaping: off
+  calls: nish.bytesWindow
+  pointer b: size=0 writesThrough=false captured=false passedTo=nish.bytesWindow#1
+  stackSites=0 stackLocals=0
+  callee +0:3 bytesWindow -> @nish.bytesWindow
+function getU16BE(b: u8[], off: i32): u16 -> @nish.getU16BE [exported]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
+  escaping: off
+  calls: nish.bytesWindow
+  pointer b: size=0 writesThrough=false captured=false passedTo=nish.bytesWindow#1
+  stackSites=0 stackLocals=0
+  callee +0:3 bytesWindow -> @nish.bytesWindow
+function getU32LE(b: u8[], off: i32): u32 -> @nish.getU32LE [exported]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
+  escaping: off
+  calls: nish.bytesWindow
+  pointer b: size=0 writesThrough=false captured=false passedTo=nish.bytesWindow#1
+  stackSites=0 stackLocals=0
+  callee +0:3 bytesWindow -> @nish.bytesWindow
+function getU32BE(b: u8[], off: i32): u32 -> @nish.getU32BE [exported]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
+  escaping: off
+  calls: nish.bytesWindow
+  pointer b: size=0 writesThrough=false captured=false passedTo=nish.bytesWindow#1
+  stackSites=0 stackLocals=0
+  callee +0:3 bytesWindow -> @nish.bytesWindow
+function getU64LE(b: u8[], off: i32): u64 -> @nish.getU64LE [exported]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
+  escaping: off
+  calls: nish.bytesWindow
+  pointer b: size=0 writesThrough=false captured=false passedTo=nish.bytesWindow#1
+  stackSites=0 stackLocals=0
+  callee +0:3 bytesWindow -> @nish.bytesWindow
+function getU64BE(b: u8[], off: i32): u64 -> @nish.getU64BE [exported]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
+  escaping: off
+  calls: nish.bytesWindow
+  pointer b: size=0 writesThrough=false captured=false passedTo=nish.bytesWindow#1
+  stackSites=0 stackLocals=0
+  callee +0:3 bytesWindow -> @nish.bytesWindow
+function getI32LE(b: u8[], off: i32): i32 -> @nish.getI32LE [exported]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
+  escaping: off
+  calls: nish.bytesWindow nish.getU32LE
+  pointer b: size=0 writesThrough=false captured=false passedTo=nish.bytesWindow#1 nish.getU32LE#0
+  stackSites=0 stackLocals=0
+  callee +0:3 bytesWindow -> @nish.bytesWindow
+  callee +1:16 getU32LE -> @nish.getU32LE
+function getI32BE(b: u8[], off: i32): i32 -> @nish.getI32BE [exported]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
+  escaping: off
+  calls: nish.bytesWindow nish.getU32BE
+  pointer b: size=0 writesThrough=false captured=false passedTo=nish.bytesWindow#1 nish.getU32BE#0
+  stackSites=0 stackLocals=0
+  callee +0:3 bytesWindow -> @nish.bytesWindow
+  callee +1:16 getU32BE -> @nish.getU32BE
+function getI64LE(b: u8[], off: i32): i64 -> @nish.getI64LE [exported]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
+  escaping: off
+  calls: nish.bytesWindow nish.getU64LE
+  pointer b: size=0 writesThrough=false captured=false passedTo=nish.bytesWindow#1 nish.getU64LE#0
+  stackSites=0 stackLocals=0
+  callee +0:3 bytesWindow -> @nish.bytesWindow
+  callee +1:16 getU64LE -> @nish.getU64LE
+function getI64BE(b: u8[], off: i32): i64 -> @nish.getI64BE [exported]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
+  escaping: off
+  calls: nish.bytesWindow nish.getU64BE
+  pointer b: size=0 writesThrough=false captured=false passedTo=nish.bytesWindow#1 nish.getU64BE#0
+  stackSites=0 stackLocals=0
+  callee +0:3 bytesWindow -> @nish.bytesWindow
+  callee +1:16 getU64BE -> @nish.getU64BE
+function getF64LE(b: u8[], off: i32): f64 -> @nish.getF64LE [exported]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
+  escaping: off
+  calls: nish.bytesWindow nish.getU64LE
+  pointer b: size=0 writesThrough=false captured=false passedTo=nish.bytesWindow#1 nish.getU64LE#0
+  stackSites=0 stackLocals=0
+  callee +0:3 bytesWindow -> @nish.bytesWindow
+  callee +1:26 getU64LE -> @nish.getU64LE
+function getF64BE(b: u8[], off: i32): f64 -> @nish.getF64BE [exported]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
+  escaping: off
+  calls: nish.bytesWindow nish.getU64BE
+  pointer b: size=0 writesThrough=false captured=false passedTo=nish.bytesWindow#1 nish.getU64BE#0
+  stackSites=0 stackLocals=0
+  callee +0:3 bytesWindow -> @nish.bytesWindow
+  callee +1:26 getU64BE -> @nish.getU64BE
+function getF32LE(b: u8[], off: i32): f32 -> @nish.getF32LE [exported]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
+  escaping: off
+  calls: nish.bytesWindow nish.getI32LE
+  pointer b: size=0 writesThrough=false captured=false passedTo=nish.bytesWindow#1 nish.getI32LE#0
+  stackSites=0 stackLocals=0
+  callee +0:3 bytesWindow -> @nish.bytesWindow
+  callee +1:20 getI32LE -> @nish.getI32LE
+function getF32BE(b: u8[], off: i32): f32 -> @nish.getF32BE [exported]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
+  escaping: off
+  calls: nish.bytesWindow nish.getI32BE
+  pointer b: size=0 writesThrough=false captured=false passedTo=nish.bytesWindow#1 nish.getI32BE#0
+  stackSites=0 stackLocals=0
+  callee +0:3 bytesWindow -> @nish.bytesWindow
+  callee +1:20 getI32BE -> @nish.getI32BE
+function setU16LE(b: u8[], off: i32, v: u16): void -> @nish.setU16LE [exported]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:3
+  escaping: off
+  calls: nish.bytesWindow
+  pointer b: size=0 writesThrough=true captured=false passedTo=nish.bytesWindow#1
+  stackSites=0 stackLocals=0
+  callee -1:3 bytesWindow -> @nish.bytesWindow
+function setU16BE(b: u8[], off: i32, v: u16): void -> @nish.setU16BE [exported]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:3
+  escaping: off
+  calls: nish.bytesWindow
+  pointer b: size=0 writesThrough=true captured=false passedTo=nish.bytesWindow#1
+  stackSites=0 stackLocals=0
+  callee -1:3 bytesWindow -> @nish.bytesWindow
+function setU32LE(b: u8[], off: i32, v: u32): void -> @nish.setU32LE [exported]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:3
+  escaping: off
+  calls: nish.bytesWindow
+  pointer b: size=0 writesThrough=true captured=false passedTo=nish.bytesWindow#1
+  stackSites=0 stackLocals=0
+  callee -1:3 bytesWindow -> @nish.bytesWindow
+function setU32BE(b: u8[], off: i32, v: u32): void -> @nish.setU32BE [exported]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:3
+  escaping: off
+  calls: nish.bytesWindow
+  pointer b: size=0 writesThrough=true captured=false passedTo=nish.bytesWindow#1
+  stackSites=0 stackLocals=0
+  callee -1:3 bytesWindow -> @nish.bytesWindow
+function setU64LE(b: u8[], off: i32, v: u64): void -> @nish.setU64LE [exported]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:3
+  escaping: off
+  calls: nish.bytesWindow
+  pointer b: size=0 writesThrough=true captured=false passedTo=nish.bytesWindow#1
+  stackSites=0 stackLocals=0
+  callee -1:3 bytesWindow -> @nish.bytesWindow
+function setU64BE(b: u8[], off: i32, v: u64): void -> @nish.setU64BE [exported]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:3
+  escaping: off
+  calls: nish.bytesWindow
+  pointer b: size=0 writesThrough=true captured=false passedTo=nish.bytesWindow#1
+  stackSites=0 stackLocals=0
+  callee -1:3 bytesWindow -> @nish.bytesWindow
+function setI32LE(b: u8[], off: i32, v: i32): void -> @nish.setI32LE [exported]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:3
+  escaping: off
+  calls: nish.bytesWindow
+  pointer b: size=0 writesThrough=true captured=false passedTo=nish.bytesWindow#1
+  stackSites=0 stackLocals=0
+  callee -2:3 bytesWindow -> @nish.bytesWindow
+  local -1:9 u: u32 (const)
+function setI32BE(b: u8[], off: i32, v: i32): void -> @nish.setI32BE [exported]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:3
+  escaping: off
+  calls: nish.bytesWindow
+  pointer b: size=0 writesThrough=true captured=false passedTo=nish.bytesWindow#1
+  stackSites=0 stackLocals=0
+  callee -2:3 bytesWindow -> @nish.bytesWindow
+  local -1:9 u: u32 (const)
+function setI64LE(b: u8[], off: i32, v: i64): void -> @nish.setI64LE [exported]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:3
+  escaping: off
+  calls: nish.bytesWindow
+  pointer b: size=0 writesThrough=true captured=false passedTo=nish.bytesWindow#1
+  stackSites=0 stackLocals=0
+  callee -2:3 bytesWindow -> @nish.bytesWindow
+  local -1:9 u: u64 (const)
+function setI64BE(b: u8[], off: i32, v: i64): void -> @nish.setI64BE [exported]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:3
+  escaping: off
+  calls: nish.bytesWindow
+  pointer b: size=0 writesThrough=true captured=false passedTo=nish.bytesWindow#1
+  stackSites=0 stackLocals=0
+  callee -2:3 bytesWindow -> @nish.bytesWindow
+  local -1:9 u: u64 (const)
+function setF64LE(b: u8[], off: i32, v: f64): void -> @nish.setF64LE [exported]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:3
+  escaping: off
+  calls: nish.bytesWindow
+  pointer b: size=0 writesThrough=true captured=false passedTo=nish.bytesWindow#1
+  stackSites=0 stackLocals=0
+  callee -2:3 bytesWindow -> @nish.bytesWindow
+  local -1:9 u: u64 (const)
+function setF64BE(b: u8[], off: i32, v: f64): void -> @nish.setF64BE [exported]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:3
+  escaping: off
+  calls: nish.bytesWindow
+  pointer b: size=0 writesThrough=true captured=false passedTo=nish.bytesWindow#1
+  stackSites=0 stackLocals=0
+  callee -2:3 bytesWindow -> @nish.bytesWindow
+  local -1:9 u: u64 (const)
+function setF32LE(b: u8[], off: i32, v: f32): void -> @nish.setF32LE [exported]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:3
+  escaping: off
+  calls: nish.bytesWindow
+  pointer b: size=0 writesThrough=true captured=false passedTo=nish.bytesWindow#1
+  stackSites=0 stackLocals=0
+  callee -2:3 bytesWindow -> @nish.bytesWindow
+  local -1:9 u: u32 (const)
+function setF32BE(b: u8[], off: i32, v: f32): void -> @nish.setF32BE [exported]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:3
+  escaping: off
+  calls: nish.bytesWindow
+  pointer b: size=0 writesThrough=true captured=false passedTo=nish.bytesWindow#1
+  stackSites=0 stackLocals=0
+  callee -2:3 bytesWindow -> @nish.bytesWindow
+  local -1:9 u: u32 (const)
+function bytesRunEnd(b: u8[], to: i32): i32 -> @nish.bytesRunEnd
+  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  escaping: to
+  pointer b: size=0 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 n: i32 (const)
+function bytesRunStart(from: i32, end: i32): i32 -> @nish.bytesRunStart
+  facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  escaping: end from
+  stackSites=0 stackLocals=0
+function skipBlank(b: u8[], from: i32, to: i32): i32 -> @nish.skipBlank [exported]
+  facts: effect=read willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  escaping: from to
+  calls: nish.bytesRunEnd nish.bytesRunStart nish.skipBlankWalk
+  pointer b: size=0 writesThrough=false captured=false passedTo=nish.bytesRunEnd#0 nish.skipBlankWalk#0
+  stackSites=0 stackLocals=0
+  local +0:9 end: i32 (const)
+  callee +0:20 bytesRunEnd -> @nish.bytesRunEnd
+  callee +1:10 skipBlankWalk -> @nish.skipBlankWalk
+  callee +1:27 bytesRunStart -> @nish.bytesRunStart
+function skipDigits(b: u8[], from: i32, to: i32): i32 -> @nish.skipDigits [exported]
+  facts: effect=read willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  escaping: from to
+  calls: nish.bytesRunEnd nish.bytesRunStart nish.skipDigitsWalk
+  pointer b: size=0 writesThrough=false captured=false passedTo=nish.bytesRunEnd#0 nish.skipDigitsWalk#0
+  stackSites=0 stackLocals=0
+  local +0:9 end: i32 (const)
+  callee +0:20 bytesRunEnd -> @nish.bytesRunEnd
+  callee +1:10 skipDigitsWalk -> @nish.skipDigitsWalk
+  callee +1:28 bytesRunStart -> @nish.bytesRunStart
+function skipJsonText(b: u8[], from: i32, to: i32): i32 -> @nish.skipJsonText [exported]
+  facts: effect=read willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  escaping: from to
+  calls: nish.bytesRunEnd nish.bytesRunStart nish.skipJsonTextWalk
+  pointer b: size=0 writesThrough=false captured=false passedTo=nish.bytesRunEnd#0 nish.skipJsonTextWalk#0
+  stackSites=0 stackLocals=0
+  local +0:9 end: i32 (const)
+  callee +0:20 bytesRunEnd -> @nish.bytesRunEnd
+  callee +1:10 skipJsonTextWalk -> @nish.skipJsonTextWalk
+  callee +1:30 bytesRunStart -> @nish.bytesRunStart
+function skipJsonPlain(b: u8[], from: i32, to: i32): i32 -> @nish.skipJsonPlain [exported]
+  facts: effect=read willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  escaping: from to
+  calls: nish.bytesRunEnd nish.bytesRunStart nish.skipJsonPlainWalk
+  pointer b: size=0 writesThrough=false captured=false passedTo=nish.bytesRunEnd#0 nish.skipJsonPlainWalk#0
+  stackSites=0 stackLocals=0
+  local +0:9 end: i32 (const)
+  callee +0:20 bytesRunEnd -> @nish.bytesRunEnd
+  callee +1:10 skipJsonPlainWalk -> @nish.skipJsonPlainWalk
+  callee +1:31 bytesRunStart -> @nish.bytesRunStart
+function copyBytes(dst: u8[], at: i32, src: readonly u8[], from: i32, count: i32): void -> @nish.copyBytes [exported]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via nish.copyBytesWalk
+  escaping: at count from
+  calls: nish.copyBytesWalk nish_panic
+  pointer dst: size=0 writesThrough=true captured=false passedTo=nish.copyBytesWalk#0
+  pointer src: size=0 writesThrough=false captured=false passedTo=nish.copyBytesWalk#2
+  stackSites=0 stackLocals=0
+  callee +0:3 copyBytesWalk -> @nish.copyBytesWalk
+function tryCopyBytes(dst: u8[], at: i32, src: readonly u8[], from: i32, count: i32): boolean -> @nish.tryCopyBytes [exported]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via nish.copyBytesWalk
+  escaping: at count from
+  calls: nish.copyBytesWalk
+  pointer dst: size=0 writesThrough=true captured=false passedTo=nish.copyBytesWalk#0
+  pointer src: size=0 writesThrough=false captured=false passedTo=nish.copyBytesWalk#2
+  stackSites=0 stackLocals=0
+  callee +0:3 copyBytesWalk -> @nish.copyBytesWalk
+function skipBlankWalk(b: u8[], from: i32, to: i32): i32 -> @nish.skipBlankWalk
+  facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  escaping: from
+  pointer b: size=0 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  local +0:7 i: i32 (let)
+  local +2:11 c: i32 (const)
+function skipDigitsWalk(b: u8[], from: i32, to: i32): i32 -> @nish.skipDigitsWalk
+  facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  escaping: from
+  pointer b: size=0 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  local +0:7 i: i32 (let)
+  local +2:11 c: i32 (const)
+function bytesUtf8End(b: u8[], i: i32, to: i32): i32 -> @nish.bytesUtf8End
+  facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  escaping: i
+  pointer b: size=0 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 lead: i32 (const)
+  local +1:7 low: i32 (let)
+  local +2:7 high: i32 (let)
+  local +3:7 n: i32 (let)
+  local +30:7 j: i32 (let)
+  local +31:7 k: i32 (let)
+  local +36:11 c: i32 (const)
+  local +37:11 lowest: i32 (const)
+  local +38:11 highest: i32 (const)
+function skipJsonTextWalk(b: u8[], from: i32, to: i32): i32 -> @nish.skipJsonTextWalk
+  facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  escaping: from to
+  calls: nish.bytesUtf8End
+  pointer b: size=0 writesThrough=false captured=false passedTo=nish.bytesUtf8End#0
+  stackSites=0 stackLocals=0
+  local +0:7 i: i32 (let)
+  local +2:11 c: i32 (const)
+  local +4:13 end: i32 (const)
+  callee +4:24 bytesUtf8End -> @nish.bytesUtf8End
+function skipJsonPlainWalk(b: u8[], from: i32, to: i32): i32 -> @nish.skipJsonPlainWalk
+  facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  escaping: from
+  pointer b: size=0 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  local +0:7 i: i32 (let)
+  local +2:11 c: i32 (const)
+function copyBytesWalk(dst: u8[], at: i32, src: readonly u8[], from: i32, count: i32): void -> @nish.copyBytesWalk
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:7
+  escaping: at count from
+  pointer dst: size=0 writesThrough=true captured=false
+  pointer src: size=0 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  local -7:9 dstLength: i32 (const)
+  local -6:9 srcLength: i32 (const)
+  local -4:9 d: i32 (let)
+  local -3:9 s: i32 (let)
+  local -2:9 k: i32 (let)
+  local +9:7 d: i32 (let)
+  local +10:7 s: i32 (let)
+  local +11:7 k: i32 (let)
+function tryGetU32LE(b: u8[], off: i32): Result<u32, string> -> @nish.tryGetU32LE [exported]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false returnDeref=16
+  escaping: off
+  calls: nish.bytesRangeError nish_alloc_struct
+  pointer b: size=0 writesThrough=false captured=false passedTo=nish.bytesRangeError#2
+  stackSites=0 stackLocals=0
+  local +0:11 b3: u32 (const)
+  local +1:11 b2: u32 (const)
+  local +2:11 b1: u32 (const)
+  local +3:11 b0: u32 (const)
+  callee +6:14 bytesRangeError -> @nish.bytesRangeError
+function tryGetU64LE(b: u8[], off: i32): Result<u64, string> -> @nish.tryGetU64LE [exported]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false returnDeref=24
+  escaping: off
+  calls: nish.bytesRangeError nish_alloc_struct
+  pointer b: size=0 writesThrough=false captured=false passedTo=nish.bytesRangeError#2
+  stackSites=0 stackLocals=0
+  local +0:11 b7: u64 (const)
+  local +1:11 b6: u64 (const)
+  local +2:11 b5: u64 (const)
+  local +3:11 b4: u64 (const)
+  local +4:11 b3: u64 (const)
+  local +5:11 b2: u64 (const)
+  local +6:11 b1: u64 (const)
+  local +7:11 b0: u64 (const)
+  callee +15:14 bytesRangeError -> @nish.bytesRangeError
+function tryGetI32LE(b: u8[], off: i32): Result<i32, string> -> @nish.tryGetI32LE [exported]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false returnDeref=16
+  escaping: off
+  calls: nish.tryGetU32LE nish_alloc_struct
+  pointer b: size=0 writesThrough=false captured=false passedTo=nish.tryGetU32LE#0
+  stackSites=0 stackLocals=0
+  local +0:9 v: Result<u32, string> (const)
+  callee +0:34 tryGetU32LE -> @nish.tryGetU32LE
+function tryGetI64LE(b: u8[], off: i32): Result<i64, string> -> @nish.tryGetI64LE [exported]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false returnDeref=24
+  escaping: off
+  calls: nish.tryGetU64LE nish_alloc_struct
+  pointer b: size=0 writesThrough=false captured=false passedTo=nish.tryGetU64LE#0
+  stackSites=0 stackLocals=0
+  local +0:9 v: Result<u64, string> (const)
+  callee +0:34 tryGetU64LE -> @nish.tryGetU64LE
+function trySetU32LE(b: u8[], off: i32, v: u32): boolean -> @nish.trySetU32LE [exported]
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:5
+  escaping: off
+  pointer b: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+function trySetU64LE(b: u8[], off: i32, v: u64): boolean -> @nish.trySetU64LE [exported]
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:5
+  escaping: off
+  pointer b: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+function trySetI32LE(b: u8[], off: i32, v: i32): boolean -> @nish.trySetI32LE [exported]
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via nish.trySetU32LE
+  escaping: off
+  calls: nish.trySetU32LE
+  pointer b: size=0 writesThrough=true captured=false passedTo=nish.trySetU32LE#0
+  stackSites=0 stackLocals=0
+  callee +0:68 trySetU32LE -> @nish.trySetU32LE
+function trySetI64LE(b: u8[], off: i32, v: i64): boolean -> @nish.trySetI64LE [exported]
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via nish.trySetU64LE
+  escaping: off
+  calls: nish.trySetU64LE
+  pointer b: size=0 writesThrough=true captured=false passedTo=nish.trySetU64LE#0
+  stackSites=0 stackLocals=0
+  callee +0:68 trySetU64LE -> @nish.trySetU64LE
+function bytesRangeError(off: i32, width: i32, b: u8[]): string -> @nish.bytesRangeError
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
+  calls: nish_str_concat nish_str_from_i32 nish_str_from_i64
+  pointer b: size=0 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+function bytesDigitCount32(m: u32): integer<0, 10> -> @nish.bytesDigitCount32
+  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  calls: llvm.ctlz.i32
+  stackSites=0 stackLocals=0
+  local +0:9 t: i32 (const)
+  local +2:11 d: i32 (const)
+function bytesPutDigits32(dst: u8[], end: i32, m: u32): void -> @nish.bytesPutDigits32
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:5
+  escaping: end m
+  pointer dst: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local -9:7 rest: u32 (let)
+  local -8:7 k: i32 (let)
+  local -6:11 pair: i32 (const)
+  local -1:11 p: i32 (const)
+  local +4:9 last: i32 (const)
+  local +8:11 p: i32 (const)
+function bytesSpanEnd(dst: u8[], at: i32, width: i32): i32 -> @nish.bytesSpanEnd
+  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  pointer dst: size=0 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 room: i32 (const)
+  local +4:9 gap: i32 (const)
+function putDecimalI32(dst: u8[], at: i32, v: i32): i32 -> @nish.putDecimalI32 [exported]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:5
+  escaping: at
+  calls: nish.bytesDigitCount32 nish.bytesPutDigits32 nish.bytesSpanEnd
+  pointer dst: size=0 writesThrough=true captured=false passedTo=nish.bytesSpanEnd#0 nish.bytesPutDigits32#0
+  stackSites=0 stackLocals=0
+  local -9:9 one: u32 (const)
+  local -8:9 m: u32 (const)
+  local -7:9 sign: integer<0, 1> (const)
+  local -6:9 digits: integer<0, 10> (const)
+  callee -6:34 bytesDigitCount32 -> @nish.bytesDigitCount32
+  local -5:9 end: i32 (const)
+  callee -5:20 bytesSpanEnd -> @nish.bytesSpanEnd
+  callee +2:3 bytesPutDigits32 -> @nish.bytesPutDigits32
+function putDecimalI64(dst: u8[], at: i32, v: i64): i32 -> @nish.putDecimalI64 [exported]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:5
+  escaping: at
+  calls: nish.bytesPutDigits32 nish.bytesSpanEnd nish.putDecimalI32
+  pointer dst: size=0 writesThrough=true captured=false passedTo=nish.putDecimalI32#0 nish.bytesSpanEnd#0 nish.bytesPutDigits32#0
+  stackSites=0 stackLocals=0
+  callee -24:12 putDecimalI32 -> @nish.putDecimalI32
+  local -20:9 ten: u64 (const)
+  local -19:9 hundred: u64 (const)
+  local -17:7 rest: u64 (let)
+  local -14:7 count: i32 (let)
+  local -13:7 bound: u64 (let)
+  local -6:9 sign: integer<0, 1> (const)
+  local -5:9 end: i32 (const)
+  callee -5:20 bytesSpanEnd -> @nish.bytesSpanEnd
+  local +3:7 left: i32 (let)
+  local +4:7 k: i32 (let)
+  local +6:11 pair: i32 (const)
+  local +8:11 p: i32 (const)
+  callee +14:3 bytesPutDigits32 -> @nish.bytesPutDigits32
+function indexOfByte(b: u8[], byte: u8, from: i32, to: i32): i32 -> @nish.indexOfByte [exported]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
+  escaping: from
+  calls: llvm.cttz.i32 nish_panic_index
+  pointer b: size=0 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  local +0:7 i: i32 (let)
+  local +1:9 needle: u8x16 (const)
+  local +6:11 bits: i32 (const)
+function rangesInside(a: readonly u8[], aFrom: i32, b: readonly u8[], bFrom: i32, count: i32): boolean -> @nish.rangesInside
+  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  pointer a: size=0 writesThrough=false captured=false
+  pointer b: size=0 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+function orderWalk(a: readonly u8[], aFrom: i32, b: readonly u8[], bFrom: i32, count: i32): i32 -> @nish.orderWalk
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
+  escaping: aFrom bFrom count
+  calls: nish_panic_index
+  pointer a: size=0 writesThrough=false captured=false
+  pointer b: size=0 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  local +0:7 ai: i32 (let)
+  local +1:7 bi: i32 (let)
+  local +2:7 left: i32 (let)
+  local +13:11 x: u8 (const)
+  local +14:11 y: u8 (const)
+function equalBytes(a: readonly u8[], aFrom: i32, b: readonly u8[], bFrom: i32, count: i32): boolean -> @nish.equalBytes [exported]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
+  escaping: aFrom bFrom count
+  calls: nish.orderWalk nish.rangesInside
+  pointer a: size=0 writesThrough=false captured=false passedTo=nish.rangesInside#0 nish.orderWalk#0
+  pointer b: size=0 writesThrough=false captured=false passedTo=nish.rangesInside#2 nish.orderWalk#2
+  stackSites=0 stackLocals=0
+  callee +0:3 rangesInside -> @nish.rangesInside
+  callee +0:46 orderWalk -> @nish.orderWalk
+function compareBytes(a: readonly u8[], aFrom: i32, b: readonly u8[], bFrom: i32, count: i32): Result<i32, string> -> @nish.compareBytes [exported]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false returnDeref=16
+  escaping: aFrom bFrom count
+  calls: nish.orderWalk nish.rangesInside nish_alloc_struct nish_str_concat nish_str_from_i32 nish_str_from_i64
+  pointer a: size=0 writesThrough=false captured=false passedTo=nish.rangesInside#0 nish.orderWalk#0
+  pointer b: size=0 writesThrough=false captured=false passedTo=nish.rangesInside#2 nish.orderWalk#2
+  stackSites=0 stackLocals=0
+  callee +0:7 rangesInside -> @nish.rangesInside
+  callee +1:15 orderWalk -> @nish.orderWalk
 module std/json.ts [package nish]
 import hexCodeValue from "nish/atoms/hex" -> function @nish.hexCodeValue
 import putDecimalI32 from "nish/bytes" -> function @nish.putDecimalI32
@@ -2638,563 +3976,6 @@ function jsonStringifyString(s: string): string -> @nish.jsonStringifyString [ex
   callee +19:48 jsonHexByte -> @nish.jsonHexByte
   local +20:13 low: string (const)
   callee +20:47 jsonHexByte -> @nish.jsonHexByte
-module std/bytes.ts [package nish]
-import bitmask from "nish:simd" -> builtin bitmask
-import eq from "nish:simd" -> builtin eq
-import loadU8x16 from "nish:simd" -> builtin loadU8x16
-import splatU8x16 from "nish:simd" -> builtin splatU8x16
-const BYTES_SPACE: i32 = 32
-const BYTES_TAB: i32 = 9
-const BYTES_NEWLINE: i32 = 10
-const BYTES_CARRIAGE_RETURN: i32 = 13
-const BYTES_DIGIT_ZERO: i32 = 48
-const BYTES_DIGIT_NINE: i32 = 57
-const BYTES_QUOTE: i32 = 34
-const BYTES_BACKSLASH: i32 = 92
-const BYTES_NON_ASCII: i32 = 128
-const BYTES_CONTINUATION_TOP: i32 = 191
-const BYTES_DIGIT_PAIRS: readonly u8[] = [48, 48, 48, 49, 48, 50, 48, 51, 48, 52, 48, 53, 48, 54, 48, 55, 48, 56, 48, 57, 49, 48, 49, 49, 49, 50, 49, 51, 49, 52, 49, 53, 49, 54, 49, 55, 49, 56, 49, 57, 50, 48, 50, 49, 50, 50, 50, 51, 50, 52, 50, 53, 50, 54, 50, 55, 50, 56, 50, 57, 51, 48, 51, 49, 51, 50, 51, 51, 51, 52, 51, 53, 51, 54, 51, 55, 51, 56, 51, 57, 52, 48, 52, 49, 52, 50, 52, 51, 52, 52, 52, 53, 52, 54, 52, 55, 52, 56, 52, 57, 53, 48, 53, 49, 53, 50, 53, 51, 53, 52, 53, 53, 53, 54, 53, 55, 53, 56, 53, 57, 54, 48, 54, 49, 54, 50, 54, 51, 54, 52, 54, 53, 54, 54, 54, 55, 54, 56, 54, 57, 55, 48, 55, 49, 55, 50, 55, 51, 55, 52, 55, 53, 55, 54, 55, 55, 55, 56, 55, 57, 56, 48, 56, 49, 56, 50, 56, 51, 56, 52, 56, 53, 56, 54, 56, 55, 56, 56, 56, 57, 57, 48, 57, 49, 57, 50, 57, 51, 57, 52, 57, 53, 57, 54, 57, 55, 57, 56, 57, 57]
-const BYTES_MINUS: i32 = 45
-const BYTES_POW10: readonly u32[] = [0, 10, 100, 1000, 10000, 100000, 1000000, 10000000, 100000000, 1000000000]
-function bytesWindow(what: string, b: readonly u8[], off: i32, len: i32): void -> @nish.bytesWindow
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
-  calls: nish_panic
-  pointer b: size=0 writesThrough=false captured=false
-  stackSites=0 stackLocals=0
-  local +0:9 size: i32 (const)
-function getU16LE(b: u8[], off: i32): u16 -> @nish.getU16LE [exported]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
-  escaping: off
-  calls: nish.bytesWindow
-  pointer b: size=0 writesThrough=false captured=false passedTo=nish.bytesWindow#1
-  stackSites=0 stackLocals=0
-  callee +0:3 bytesWindow -> @nish.bytesWindow
-function getU16BE(b: u8[], off: i32): u16 -> @nish.getU16BE [exported]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
-  escaping: off
-  calls: nish.bytesWindow
-  pointer b: size=0 writesThrough=false captured=false passedTo=nish.bytesWindow#1
-  stackSites=0 stackLocals=0
-  callee +0:3 bytesWindow -> @nish.bytesWindow
-function getU32LE(b: u8[], off: i32): u32 -> @nish.getU32LE [exported]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
-  escaping: off
-  calls: nish.bytesWindow
-  pointer b: size=0 writesThrough=false captured=false passedTo=nish.bytesWindow#1
-  stackSites=0 stackLocals=0
-  callee +0:3 bytesWindow -> @nish.bytesWindow
-function getU32BE(b: u8[], off: i32): u32 -> @nish.getU32BE [exported]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
-  escaping: off
-  calls: nish.bytesWindow
-  pointer b: size=0 writesThrough=false captured=false passedTo=nish.bytesWindow#1
-  stackSites=0 stackLocals=0
-  callee +0:3 bytesWindow -> @nish.bytesWindow
-function getU64LE(b: u8[], off: i32): u64 -> @nish.getU64LE [exported]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
-  escaping: off
-  calls: nish.bytesWindow
-  pointer b: size=0 writesThrough=false captured=false passedTo=nish.bytesWindow#1
-  stackSites=0 stackLocals=0
-  callee +0:3 bytesWindow -> @nish.bytesWindow
-function getU64BE(b: u8[], off: i32): u64 -> @nish.getU64BE [exported]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
-  escaping: off
-  calls: nish.bytesWindow
-  pointer b: size=0 writesThrough=false captured=false passedTo=nish.bytesWindow#1
-  stackSites=0 stackLocals=0
-  callee +0:3 bytesWindow -> @nish.bytesWindow
-function getI32LE(b: u8[], off: i32): i32 -> @nish.getI32LE [exported]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
-  escaping: off
-  calls: nish.bytesWindow nish.getU32LE
-  pointer b: size=0 writesThrough=false captured=false passedTo=nish.bytesWindow#1 nish.getU32LE#0
-  stackSites=0 stackLocals=0
-  callee +0:3 bytesWindow -> @nish.bytesWindow
-  callee +1:16 getU32LE -> @nish.getU32LE
-function getI32BE(b: u8[], off: i32): i32 -> @nish.getI32BE [exported]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
-  escaping: off
-  calls: nish.bytesWindow nish.getU32BE
-  pointer b: size=0 writesThrough=false captured=false passedTo=nish.bytesWindow#1 nish.getU32BE#0
-  stackSites=0 stackLocals=0
-  callee +0:3 bytesWindow -> @nish.bytesWindow
-  callee +1:16 getU32BE -> @nish.getU32BE
-function getI64LE(b: u8[], off: i32): i64 -> @nish.getI64LE [exported]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
-  escaping: off
-  calls: nish.bytesWindow nish.getU64LE
-  pointer b: size=0 writesThrough=false captured=false passedTo=nish.bytesWindow#1 nish.getU64LE#0
-  stackSites=0 stackLocals=0
-  callee +0:3 bytesWindow -> @nish.bytesWindow
-  callee +1:16 getU64LE -> @nish.getU64LE
-function getI64BE(b: u8[], off: i32): i64 -> @nish.getI64BE [exported]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
-  escaping: off
-  calls: nish.bytesWindow nish.getU64BE
-  pointer b: size=0 writesThrough=false captured=false passedTo=nish.bytesWindow#1 nish.getU64BE#0
-  stackSites=0 stackLocals=0
-  callee +0:3 bytesWindow -> @nish.bytesWindow
-  callee +1:16 getU64BE -> @nish.getU64BE
-function getF64LE(b: u8[], off: i32): f64 -> @nish.getF64LE [exported]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
-  escaping: off
-  calls: nish.bytesWindow nish.getU64LE
-  pointer b: size=0 writesThrough=false captured=false passedTo=nish.bytesWindow#1 nish.getU64LE#0
-  stackSites=0 stackLocals=0
-  callee +0:3 bytesWindow -> @nish.bytesWindow
-  callee +1:26 getU64LE -> @nish.getU64LE
-function getF64BE(b: u8[], off: i32): f64 -> @nish.getF64BE [exported]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
-  escaping: off
-  calls: nish.bytesWindow nish.getU64BE
-  pointer b: size=0 writesThrough=false captured=false passedTo=nish.bytesWindow#1 nish.getU64BE#0
-  stackSites=0 stackLocals=0
-  callee +0:3 bytesWindow -> @nish.bytesWindow
-  callee +1:26 getU64BE -> @nish.getU64BE
-function getF32LE(b: u8[], off: i32): f32 -> @nish.getF32LE [exported]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
-  escaping: off
-  calls: nish.bytesWindow nish.getI32LE
-  pointer b: size=0 writesThrough=false captured=false passedTo=nish.bytesWindow#1 nish.getI32LE#0
-  stackSites=0 stackLocals=0
-  callee +0:3 bytesWindow -> @nish.bytesWindow
-  callee +1:20 getI32LE -> @nish.getI32LE
-function getF32BE(b: u8[], off: i32): f32 -> @nish.getF32BE [exported]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
-  escaping: off
-  calls: nish.bytesWindow nish.getI32BE
-  pointer b: size=0 writesThrough=false captured=false passedTo=nish.bytesWindow#1 nish.getI32BE#0
-  stackSites=0 stackLocals=0
-  callee +0:3 bytesWindow -> @nish.bytesWindow
-  callee +1:20 getI32BE -> @nish.getI32BE
-function setU16LE(b: u8[], off: i32, v: u16): void -> @nish.setU16LE [exported]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: +0:3
-  escaping: off
-  calls: nish.bytesWindow
-  pointer b: size=0 writesThrough=true captured=false passedTo=nish.bytesWindow#1
-  stackSites=0 stackLocals=0
-  callee -1:3 bytesWindow -> @nish.bytesWindow
-function setU16BE(b: u8[], off: i32, v: u16): void -> @nish.setU16BE [exported]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: +0:3
-  escaping: off
-  calls: nish.bytesWindow
-  pointer b: size=0 writesThrough=true captured=false passedTo=nish.bytesWindow#1
-  stackSites=0 stackLocals=0
-  callee -1:3 bytesWindow -> @nish.bytesWindow
-function setU32LE(b: u8[], off: i32, v: u32): void -> @nish.setU32LE [exported]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: +0:3
-  escaping: off
-  calls: nish.bytesWindow
-  pointer b: size=0 writesThrough=true captured=false passedTo=nish.bytesWindow#1
-  stackSites=0 stackLocals=0
-  callee -1:3 bytesWindow -> @nish.bytesWindow
-function setU32BE(b: u8[], off: i32, v: u32): void -> @nish.setU32BE [exported]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: +0:3
-  escaping: off
-  calls: nish.bytesWindow
-  pointer b: size=0 writesThrough=true captured=false passedTo=nish.bytesWindow#1
-  stackSites=0 stackLocals=0
-  callee -1:3 bytesWindow -> @nish.bytesWindow
-function setU64LE(b: u8[], off: i32, v: u64): void -> @nish.setU64LE [exported]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: +0:3
-  escaping: off
-  calls: nish.bytesWindow
-  pointer b: size=0 writesThrough=true captured=false passedTo=nish.bytesWindow#1
-  stackSites=0 stackLocals=0
-  callee -1:3 bytesWindow -> @nish.bytesWindow
-function setU64BE(b: u8[], off: i32, v: u64): void -> @nish.setU64BE [exported]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: +0:3
-  escaping: off
-  calls: nish.bytesWindow
-  pointer b: size=0 writesThrough=true captured=false passedTo=nish.bytesWindow#1
-  stackSites=0 stackLocals=0
-  callee -1:3 bytesWindow -> @nish.bytesWindow
-function setI32LE(b: u8[], off: i32, v: i32): void -> @nish.setI32LE [exported]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: +0:3
-  escaping: off
-  calls: nish.bytesWindow
-  pointer b: size=0 writesThrough=true captured=false passedTo=nish.bytesWindow#1
-  stackSites=0 stackLocals=0
-  callee -2:3 bytesWindow -> @nish.bytesWindow
-  local -1:9 u: u32 (const)
-function setI32BE(b: u8[], off: i32, v: i32): void -> @nish.setI32BE [exported]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: +0:3
-  escaping: off
-  calls: nish.bytesWindow
-  pointer b: size=0 writesThrough=true captured=false passedTo=nish.bytesWindow#1
-  stackSites=0 stackLocals=0
-  callee -2:3 bytesWindow -> @nish.bytesWindow
-  local -1:9 u: u32 (const)
-function setI64LE(b: u8[], off: i32, v: i64): void -> @nish.setI64LE [exported]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: +0:3
-  escaping: off
-  calls: nish.bytesWindow
-  pointer b: size=0 writesThrough=true captured=false passedTo=nish.bytesWindow#1
-  stackSites=0 stackLocals=0
-  callee -2:3 bytesWindow -> @nish.bytesWindow
-  local -1:9 u: u64 (const)
-function setI64BE(b: u8[], off: i32, v: i64): void -> @nish.setI64BE [exported]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: +0:3
-  escaping: off
-  calls: nish.bytesWindow
-  pointer b: size=0 writesThrough=true captured=false passedTo=nish.bytesWindow#1
-  stackSites=0 stackLocals=0
-  callee -2:3 bytesWindow -> @nish.bytesWindow
-  local -1:9 u: u64 (const)
-function setF64LE(b: u8[], off: i32, v: f64): void -> @nish.setF64LE [exported]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: +0:3
-  escaping: off
-  calls: nish.bytesWindow
-  pointer b: size=0 writesThrough=true captured=false passedTo=nish.bytesWindow#1
-  stackSites=0 stackLocals=0
-  callee -2:3 bytesWindow -> @nish.bytesWindow
-  local -1:9 u: u64 (const)
-function setF64BE(b: u8[], off: i32, v: f64): void -> @nish.setF64BE [exported]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: +0:3
-  escaping: off
-  calls: nish.bytesWindow
-  pointer b: size=0 writesThrough=true captured=false passedTo=nish.bytesWindow#1
-  stackSites=0 stackLocals=0
-  callee -2:3 bytesWindow -> @nish.bytesWindow
-  local -1:9 u: u64 (const)
-function setF32LE(b: u8[], off: i32, v: f32): void -> @nish.setF32LE [exported]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: +0:3
-  escaping: off
-  calls: nish.bytesWindow
-  pointer b: size=0 writesThrough=true captured=false passedTo=nish.bytesWindow#1
-  stackSites=0 stackLocals=0
-  callee -2:3 bytesWindow -> @nish.bytesWindow
-  local -1:9 u: u32 (const)
-function setF32BE(b: u8[], off: i32, v: f32): void -> @nish.setF32BE [exported]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: +0:3
-  escaping: off
-  calls: nish.bytesWindow
-  pointer b: size=0 writesThrough=true captured=false passedTo=nish.bytesWindow#1
-  stackSites=0 stackLocals=0
-  callee -2:3 bytesWindow -> @nish.bytesWindow
-  local -1:9 u: u32 (const)
-function bytesRunEnd(b: u8[], to: i32): i32 -> @nish.bytesRunEnd
-  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
-  escaping: to
-  pointer b: size=0 writesThrough=false captured=false
-  stackSites=0 stackLocals=0
-  local +0:9 n: i32 (const)
-function bytesRunStart(from: i32, end: i32): i32 -> @nish.bytesRunStart
-  facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
-  escaping: end from
-  stackSites=0 stackLocals=0
-function skipBlank(b: u8[], from: i32, to: i32): i32 -> @nish.skipBlank [exported]
-  facts: effect=read willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
-  escaping: from to
-  calls: nish.bytesRunEnd nish.bytesRunStart nish.skipBlankWalk
-  pointer b: size=0 writesThrough=false captured=false passedTo=nish.bytesRunEnd#0 nish.skipBlankWalk#0
-  stackSites=0 stackLocals=0
-  local +0:9 end: i32 (const)
-  callee +0:20 bytesRunEnd -> @nish.bytesRunEnd
-  callee +1:10 skipBlankWalk -> @nish.skipBlankWalk
-  callee +1:27 bytesRunStart -> @nish.bytesRunStart
-function skipDigits(b: u8[], from: i32, to: i32): i32 -> @nish.skipDigits [exported]
-  facts: effect=read willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
-  escaping: from to
-  calls: nish.bytesRunEnd nish.bytesRunStart nish.skipDigitsWalk
-  pointer b: size=0 writesThrough=false captured=false passedTo=nish.bytesRunEnd#0 nish.skipDigitsWalk#0
-  stackSites=0 stackLocals=0
-  local +0:9 end: i32 (const)
-  callee +0:20 bytesRunEnd -> @nish.bytesRunEnd
-  callee +1:10 skipDigitsWalk -> @nish.skipDigitsWalk
-  callee +1:28 bytesRunStart -> @nish.bytesRunStart
-function skipJsonText(b: u8[], from: i32, to: i32): i32 -> @nish.skipJsonText [exported]
-  facts: effect=read willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
-  escaping: from to
-  calls: nish.bytesRunEnd nish.bytesRunStart nish.skipJsonTextWalk
-  pointer b: size=0 writesThrough=false captured=false passedTo=nish.bytesRunEnd#0 nish.skipJsonTextWalk#0
-  stackSites=0 stackLocals=0
-  local +0:9 end: i32 (const)
-  callee +0:20 bytesRunEnd -> @nish.bytesRunEnd
-  callee +1:10 skipJsonTextWalk -> @nish.skipJsonTextWalk
-  callee +1:30 bytesRunStart -> @nish.bytesRunStart
-function skipJsonPlain(b: u8[], from: i32, to: i32): i32 -> @nish.skipJsonPlain [exported]
-  facts: effect=read willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
-  escaping: from to
-  calls: nish.bytesRunEnd nish.bytesRunStart nish.skipJsonPlainWalk
-  pointer b: size=0 writesThrough=false captured=false passedTo=nish.bytesRunEnd#0 nish.skipJsonPlainWalk#0
-  stackSites=0 stackLocals=0
-  local +0:9 end: i32 (const)
-  callee +0:20 bytesRunEnd -> @nish.bytesRunEnd
-  callee +1:10 skipJsonPlainWalk -> @nish.skipJsonPlainWalk
-  callee +1:31 bytesRunStart -> @nish.bytesRunStart
-function copyBytes(dst: u8[], at: i32, src: readonly u8[], from: i32, count: i32): void -> @nish.copyBytes [exported]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: via nish.copyBytesWalk
-  escaping: at count from
-  calls: nish.copyBytesWalk nish_panic
-  pointer dst: size=0 writesThrough=true captured=false passedTo=nish.copyBytesWalk#0
-  pointer src: size=0 writesThrough=false captured=false passedTo=nish.copyBytesWalk#2
-  stackSites=0 stackLocals=0
-  callee +0:3 copyBytesWalk -> @nish.copyBytesWalk
-function tryCopyBytes(dst: u8[], at: i32, src: readonly u8[], from: i32, count: i32): boolean -> @nish.tryCopyBytes [exported]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: via nish.copyBytesWalk
-  escaping: at count from
-  calls: nish.copyBytesWalk
-  pointer dst: size=0 writesThrough=true captured=false passedTo=nish.copyBytesWalk#0
-  pointer src: size=0 writesThrough=false captured=false passedTo=nish.copyBytesWalk#2
-  stackSites=0 stackLocals=0
-  callee +0:3 copyBytesWalk -> @nish.copyBytesWalk
-function skipBlankWalk(b: u8[], from: i32, to: i32): i32 -> @nish.skipBlankWalk
-  facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
-  escaping: from
-  pointer b: size=0 writesThrough=false captured=false
-  stackSites=0 stackLocals=0
-  local +0:7 i: i32 (let)
-  local +2:11 c: i32 (const)
-function skipDigitsWalk(b: u8[], from: i32, to: i32): i32 -> @nish.skipDigitsWalk
-  facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
-  escaping: from
-  pointer b: size=0 writesThrough=false captured=false
-  stackSites=0 stackLocals=0
-  local +0:7 i: i32 (let)
-  local +2:11 c: i32 (const)
-function bytesUtf8End(b: u8[], i: i32, to: i32): i32 -> @nish.bytesUtf8End
-  facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
-  escaping: i
-  pointer b: size=0 writesThrough=false captured=false
-  stackSites=0 stackLocals=0
-  local +0:9 lead: i32 (const)
-  local +1:7 low: i32 (let)
-  local +2:7 high: i32 (let)
-  local +3:7 n: i32 (let)
-  local +30:7 j: i32 (let)
-  local +31:7 k: i32 (let)
-  local +36:11 c: i32 (const)
-  local +37:11 lowest: i32 (const)
-  local +38:11 highest: i32 (const)
-function skipJsonTextWalk(b: u8[], from: i32, to: i32): i32 -> @nish.skipJsonTextWalk
-  facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
-  escaping: from to
-  calls: nish.bytesUtf8End
-  pointer b: size=0 writesThrough=false captured=false passedTo=nish.bytesUtf8End#0
-  stackSites=0 stackLocals=0
-  local +0:7 i: i32 (let)
-  local +2:11 c: i32 (const)
-  local +4:13 end: i32 (const)
-  callee +4:24 bytesUtf8End -> @nish.bytesUtf8End
-function skipJsonPlainWalk(b: u8[], from: i32, to: i32): i32 -> @nish.skipJsonPlainWalk
-  facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
-  escaping: from
-  pointer b: size=0 writesThrough=false captured=false
-  stackSites=0 stackLocals=0
-  local +0:7 i: i32 (let)
-  local +2:11 c: i32 (const)
-function copyBytesWalk(dst: u8[], at: i32, src: readonly u8[], from: i32, count: i32): void -> @nish.copyBytesWalk
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: +0:7
-  escaping: at count from
-  pointer dst: size=0 writesThrough=true captured=false
-  pointer src: size=0 writesThrough=false captured=false
-  stackSites=0 stackLocals=0
-  local -7:9 dstLength: i32 (const)
-  local -6:9 srcLength: i32 (const)
-  local -4:9 d: i32 (let)
-  local -3:9 s: i32 (let)
-  local -2:9 k: i32 (let)
-  local +9:7 d: i32 (let)
-  local +10:7 s: i32 (let)
-  local +11:7 k: i32 (let)
-function tryGetU32LE(b: u8[], off: i32): Result<u32, string> -> @nish.tryGetU32LE [exported]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false returnDeref=16
-  escaping: off
-  calls: nish.bytesRangeError nish_alloc_struct
-  pointer b: size=0 writesThrough=false captured=false passedTo=nish.bytesRangeError#2
-  stackSites=0 stackLocals=0
-  local +0:11 b3: u32 (const)
-  local +1:11 b2: u32 (const)
-  local +2:11 b1: u32 (const)
-  local +3:11 b0: u32 (const)
-  callee +6:14 bytesRangeError -> @nish.bytesRangeError
-function tryGetU64LE(b: u8[], off: i32): Result<u64, string> -> @nish.tryGetU64LE [exported]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false returnDeref=24
-  escaping: off
-  calls: nish.bytesRangeError nish_alloc_struct
-  pointer b: size=0 writesThrough=false captured=false passedTo=nish.bytesRangeError#2
-  stackSites=0 stackLocals=0
-  local +0:11 b7: u64 (const)
-  local +1:11 b6: u64 (const)
-  local +2:11 b5: u64 (const)
-  local +3:11 b4: u64 (const)
-  local +4:11 b3: u64 (const)
-  local +5:11 b2: u64 (const)
-  local +6:11 b1: u64 (const)
-  local +7:11 b0: u64 (const)
-  callee +15:14 bytesRangeError -> @nish.bytesRangeError
-function tryGetI32LE(b: u8[], off: i32): Result<i32, string> -> @nish.tryGetI32LE [exported]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false returnDeref=16
-  escaping: off
-  calls: nish.tryGetU32LE nish_alloc_struct
-  pointer b: size=0 writesThrough=false captured=false passedTo=nish.tryGetU32LE#0
-  stackSites=0 stackLocals=0
-  local +0:9 v: Result<u32, string> (const)
-  callee +0:34 tryGetU32LE -> @nish.tryGetU32LE
-function tryGetI64LE(b: u8[], off: i32): Result<i64, string> -> @nish.tryGetI64LE [exported]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false returnDeref=24
-  escaping: off
-  calls: nish.tryGetU64LE nish_alloc_struct
-  pointer b: size=0 writesThrough=false captured=false passedTo=nish.tryGetU64LE#0
-  stackSites=0 stackLocals=0
-  local +0:9 v: Result<u64, string> (const)
-  callee +0:34 tryGetU64LE -> @nish.tryGetU64LE
-function trySetU32LE(b: u8[], off: i32, v: u32): boolean -> @nish.trySetU32LE [exported]
-  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: +0:5
-  escaping: off
-  pointer b: size=0 writesThrough=true captured=false
-  stackSites=0 stackLocals=0
-function trySetU64LE(b: u8[], off: i32, v: u64): boolean -> @nish.trySetU64LE [exported]
-  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: +0:5
-  escaping: off
-  pointer b: size=0 writesThrough=true captured=false
-  stackSites=0 stackLocals=0
-function trySetI32LE(b: u8[], off: i32, v: i32): boolean -> @nish.trySetI32LE [exported]
-  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: via nish.trySetU32LE
-  escaping: off
-  calls: nish.trySetU32LE
-  pointer b: size=0 writesThrough=true captured=false passedTo=nish.trySetU32LE#0
-  stackSites=0 stackLocals=0
-  callee +0:68 trySetU32LE -> @nish.trySetU32LE
-function trySetI64LE(b: u8[], off: i32, v: i64): boolean -> @nish.trySetI64LE [exported]
-  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: via nish.trySetU64LE
-  escaping: off
-  calls: nish.trySetU64LE
-  pointer b: size=0 writesThrough=true captured=false passedTo=nish.trySetU64LE#0
-  stackSites=0 stackLocals=0
-  callee +0:68 trySetU64LE -> @nish.trySetU64LE
-function bytesRangeError(off: i32, width: i32, b: u8[]): string -> @nish.bytesRangeError
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
-  calls: nish_str_concat nish_str_from_i32 nish_str_from_i64
-  pointer b: size=0 writesThrough=false captured=false
-  stackSites=0 stackLocals=0
-function bytesDigitCount32(m: u32): integer<0, 10> -> @nish.bytesDigitCount32
-  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
-  calls: llvm.ctlz.i32
-  stackSites=0 stackLocals=0
-  local +0:9 t: i32 (const)
-  local +2:11 d: i32 (const)
-function bytesPutDigits32(dst: u8[], end: i32, m: u32): void -> @nish.bytesPutDigits32
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: +0:5
-  escaping: end m
-  pointer dst: size=0 writesThrough=true captured=false
-  stackSites=0 stackLocals=0
-  local -9:7 rest: u32 (let)
-  local -8:7 k: i32 (let)
-  local -6:11 pair: i32 (const)
-  local -1:11 p: i32 (const)
-  local +4:9 last: i32 (const)
-  local +8:11 p: i32 (const)
-function bytesSpanEnd(dst: u8[], at: i32, width: i32): i32 -> @nish.bytesSpanEnd
-  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
-  pointer dst: size=0 writesThrough=false captured=false
-  stackSites=0 stackLocals=0
-  local +0:9 room: i32 (const)
-  local +4:9 gap: i32 (const)
-function putDecimalI32(dst: u8[], at: i32, v: i32): i32 -> @nish.putDecimalI32 [exported]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: +0:5
-  escaping: at
-  calls: nish.bytesDigitCount32 nish.bytesPutDigits32 nish.bytesSpanEnd
-  pointer dst: size=0 writesThrough=true captured=false passedTo=nish.bytesSpanEnd#0 nish.bytesPutDigits32#0
-  stackSites=0 stackLocals=0
-  local -9:9 one: u32 (const)
-  local -8:9 m: u32 (const)
-  local -7:9 sign: integer<0, 1> (const)
-  local -6:9 digits: integer<0, 10> (const)
-  callee -6:34 bytesDigitCount32 -> @nish.bytesDigitCount32
-  local -5:9 end: i32 (const)
-  callee -5:20 bytesSpanEnd -> @nish.bytesSpanEnd
-  callee +2:3 bytesPutDigits32 -> @nish.bytesPutDigits32
-function putDecimalI64(dst: u8[], at: i32, v: i64): i32 -> @nish.putDecimalI64 [exported]
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: +0:5
-  escaping: at
-  calls: nish.bytesPutDigits32 nish.bytesSpanEnd nish.putDecimalI32
-  pointer dst: size=0 writesThrough=true captured=false passedTo=nish.putDecimalI32#0 nish.bytesSpanEnd#0 nish.bytesPutDigits32#0
-  stackSites=0 stackLocals=0
-  callee -24:12 putDecimalI32 -> @nish.putDecimalI32
-  local -20:9 ten: u64 (const)
-  local -19:9 hundred: u64 (const)
-  local -17:7 rest: u64 (let)
-  local -14:7 count: i32 (let)
-  local -13:7 bound: u64 (let)
-  local -6:9 sign: integer<0, 1> (const)
-  local -5:9 end: i32 (const)
-  callee -5:20 bytesSpanEnd -> @nish.bytesSpanEnd
-  local +3:7 left: i32 (let)
-  local +4:7 k: i32 (let)
-  local +6:11 pair: i32 (const)
-  local +8:11 p: i32 (const)
-  callee +14:3 bytesPutDigits32 -> @nish.bytesPutDigits32
-function indexOfByte(b: u8[], byte: u8, from: i32, to: i32): i32 -> @nish.indexOfByte [exported]
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
-  escaping: from
-  calls: llvm.cttz.i32 nish_panic_index
-  pointer b: size=0 writesThrough=false captured=false
-  stackSites=0 stackLocals=0
-  local +0:7 i: i32 (let)
-  local +1:9 needle: u8x16 (const)
-  local +6:11 bits: i32 (const)
-function rangesInside(a: readonly u8[], aFrom: i32, b: readonly u8[], bFrom: i32, count: i32): boolean -> @nish.rangesInside
-  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
-  pointer a: size=0 writesThrough=false captured=false
-  pointer b: size=0 writesThrough=false captured=false
-  stackSites=0 stackLocals=0
-function orderWalk(a: readonly u8[], aFrom: i32, b: readonly u8[], bFrom: i32, count: i32): i32 -> @nish.orderWalk
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
-  escaping: aFrom bFrom count
-  calls: nish_panic_index
-  pointer a: size=0 writesThrough=false captured=false
-  pointer b: size=0 writesThrough=false captured=false
-  stackSites=0 stackLocals=0
-  local +0:7 ai: i32 (let)
-  local +1:7 bi: i32 (let)
-  local +2:7 left: i32 (let)
-  local +13:11 x: u8 (const)
-  local +14:11 y: u8 (const)
-function equalBytes(a: readonly u8[], aFrom: i32, b: readonly u8[], bFrom: i32, count: i32): boolean -> @nish.equalBytes [exported]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
-  escaping: aFrom bFrom count
-  calls: nish.orderWalk nish.rangesInside
-  pointer a: size=0 writesThrough=false captured=false passedTo=nish.rangesInside#0 nish.orderWalk#0
-  pointer b: size=0 writesThrough=false captured=false passedTo=nish.rangesInside#2 nish.orderWalk#2
-  stackSites=0 stackLocals=0
-  callee +0:3 rangesInside -> @nish.rangesInside
-  callee +0:46 orderWalk -> @nish.orderWalk
-function compareBytes(a: readonly u8[], aFrom: i32, b: readonly u8[], bFrom: i32, count: i32): Result<i32, string> -> @nish.compareBytes [exported]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false returnDeref=16
-  escaping: aFrom bFrom count
-  calls: nish.orderWalk nish.rangesInside nish_alloc_struct nish_str_concat nish_str_from_i32 nish_str_from_i64
-  pointer a: size=0 writesThrough=false captured=false passedTo=nish.rangesInside#0 nish.orderWalk#0
-  pointer b: size=0 writesThrough=false captured=false passedTo=nish.rangesInside#2 nish.orderWalk#2
-  stackSites=0 stackLocals=0
-  callee +0:7 rangesInside -> @nish.rangesInside
-  callee +1:15 orderWalk -> @nish.orderWalk
 module std/molecules/json-escape.ts [package nish]
 import skipJsonPlain from "../bytes" -> function @nish.skipJsonPlain
 import tryCopyBytes from "../bytes" -> function @nish.tryCopyBytes

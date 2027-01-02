@@ -1078,6 +1078,7 @@
     "json_reject_unwrap_same_kind_nested": 0,
     "json_rest": 0,
     "json_s3_no_panic": 0,
+    "json_table": 1,
     "json_tagged_union": 0,
     "json_zero_cost": 0,
     "link_same_name_alias": 0,

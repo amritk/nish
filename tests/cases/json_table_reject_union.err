@@ -1,0 +1,1 @@
+`jsonDecodeTable`'s table is of `A | B`, a tagged union, which a JSON table has no row for: its header names the row of one class, so a union is decoded into a table as a field of a class

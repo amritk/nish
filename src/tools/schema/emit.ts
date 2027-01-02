@@ -325,6 +325,8 @@ const TAKEN_CLASS_NAMES = (): string[] => [
   "JsonNumberString",
   "JsonPatternCache",
   "JsonRaw",
+  "JsonTable",
+  "JsonTableWriter",
   "JsonTokenizer",
   "JsonWriter",
   "Map",
