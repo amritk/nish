@@ -2020,8 +2020,8 @@ frame is held to the native one before the hit and after it. The scoreboard is
 read as well: it says 01 once the ball lands. Five copies show that the checks
 of the hit can fail: one that does not paint the scoreboard again, one that
 paints the wrong number, one that forgets how far the ball has flown, one whose
-ball speeds up along its curve, and one hit by another button and by letting go
-of a key.
+ball speeds up along its curve, and one pressed with another button and with
+the repeat of a key held down.
 
 ## Findings
 

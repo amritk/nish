@@ -396,7 +396,7 @@ const gameChecks = ({ check }, kit, exe, env) => {
     JSON.stringify(still)
   )
 
-  // What the flags cannot press: the right button, and the space key let go of.
+  // What the flags cannot press: the right button, and the repeat of a space key held down.
   const others = kit.mutant(
     "others",
     {
@@ -405,14 +405,15 @@ const gameChecks = ({ check }, kit, exe, env) => {
       target: "ballpark-run.ts",
       edits: [
         ["tap(EVENT_MOUSE, MOUSE_LEFT, x, y)", "tap(EVENT_MOUSE, 3, x, y)"],
-        ["tap(EVENT_KEY, KEY_SPACE, 0, 0)", "gfxPushInput(EVENT_KEY, KEY_SPACE, 0, 0, ACTION_RELEASE, 0, 0)"],
+        ["tap(EVENT_KEY, KEY_SPACE, 0, 0)", "gfxPushInput(EVENT_KEY, KEY_SPACE, 0, 0, ACTION_REPEAT, 0, 0)"],
+        ["  ACTION_RELEASE,\n  EVENT_KEY,", "  ACTION_RELEASE,\n  ACTION_REPEAT,\n  EVENT_KEY,"],
       ],
     },
     env
   )
   for (const [kind, what] of [
     [0, "the right button"],
-    [2, "letting go of the space key"],
+    [2, "the repeat of a held space key"],
   ]) {
     const after = held(
       runCopy(kit, others, [...SMALL, "--frame-ms", "100", "--play", `1,${kind}`, "--frames", "24", "--held"])
@@ -499,7 +500,7 @@ const pictureChecks = ({ check, shown }, kit, exe, env, first) => {
   )
 
   const miscounted = mutant("miscounted", [
-    ["ballparkRepaint(toI32(GAME[RUNS]))", "ballparkRepaint(toI32(GAME[RUNS]) + 6)"],
+    ["ballparkRepaint(toI32(GAME[RUNS]))", "ballparkRepaint(7)"],
   ])
   const seven = runCopy(kit, miscounted, BACK)
   const other = misread(rgbaOf(seven))
