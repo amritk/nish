@@ -64380,6 +64380,7 @@
         "runtime/signals.d.ts",
         "runtime/store-react.d.ts",
         "runtime/store-react.mjs",
+        "runtime/store-signal.d.ts",
         "runtime/store-solid.d.ts",
         "runtime/store-solid.mjs",
         "runtime/store-vue.d.ts",
