@@ -1,0 +1,23 @@
+PASS  with drums: everything is there to be played
+PASS  with drums: ten minutes
+PASS  with drums: the clock loses no frame
+PASS  with drums: the beat stays on the clock
+PASS  with drums: no sound is left out
+PASS  with drums, left: no gap
+PASS  with drums, left: every sample is a number, 1 at most
+PASS  with drums, right: no gap
+PASS  with drums, right: every sample is a number, 1 at most
+PASS  with drums, left: the same as one song
+PASS  with drums, right: the same as one song
+PASS  without drums: everything is there to be played
+PASS  without drums: ten minutes
+PASS  without drums: the clock loses no frame
+PASS  without drums: the beat stays on the clock
+PASS  without drums: no sound is left out
+PASS  without drums, left: no gap
+PASS  without drums, left: every sample is a number, 1 at most
+PASS  without drums, right: no gap
+PASS  without drums, right: every sample is a number, 1 at most
+PASS  without drums, left: no click
+PASS  without drums, right: no click
+nish/sound: ten minutes: 22 passed, 0 failed, 0 skipped
