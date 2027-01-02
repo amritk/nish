@@ -1,0 +1,103 @@
+PASS a new mesh is empty
+PASS a copy is added
+PASS where it was: its corners
+PASS where it was: its normal
+PASS where it was: its picture
+PASS scaled: is added
+PASS scaled: its corners
+PASS scaled: its normal stays square to its surface
+PASS turned: is added
+PASS turned: its corners
+PASS turned: its normal turns and does not move
+PASS mirrored: is added
+PASS mirrored: its corners
+PASS mirrored: its normal
+PASS each copy has its own corners, and a mirrored one runs the other way
+PASS the copies before are as they were
+PASS the shape is as it was
+PASS a box mirrored one way: is added
+PASS a box mirrored one way: its outside is outside
+PASS a box mirrored one way: every normal has length 1
+PASS a box mirrored one way: every normal is square to its face
+PASS a box mirrored two ways: is added
+PASS a box mirrored two ways: its outside is outside
+PASS a box mirrored two ways: every normal has length 1
+PASS a box mirrored two ways: every normal is square to its face
+PASS a box mirrored three ways: is added
+PASS a box mirrored three ways: its outside is outside
+PASS a box mirrored three ways: every normal has length 1
+PASS a box mirrored three ways: every normal is square to its face
+PASS a tiny box: is added
+PASS a tiny box: its outside is outside
+PASS a tiny box: every normal has length 1
+PASS a tiny box: every normal is square to its face
+PASS a leaning box: is added
+PASS a leaning box: its outside is outside
+PASS a leaning box: every normal has length 1
+PASS a leaning box: every normal is square to its face
+PASS a box leaning every way: is added
+PASS a box leaning every way: its outside is outside
+PASS a box leaning every way: every normal has length 1
+PASS a box leaning every way: every normal is square to its face
+PASS a box moved, turned and scaled at once: is added
+PASS a box moved, turned and scaled at once: its outside is outside
+PASS a box moved, turned and scaled at once: every normal has length 1
+PASS a box moved, turned and scaled at once: every normal is square to its face
+PASS colour: low at the foot
+PASS colour: blended in linear light half way up
+PASS colour: high at the top
+PASS colour: red, green and blue, as linear light
+PASS colour: a dark one
+PASS colour: bits above the 24 are ignored
+PASS colour: low at a foot that is not at 0
+PASS colour: half way up from there, and high at the top
+PASS colour: by the height before it is placed
+PASS colour: a level shape is low all over
+PASS picture: 6 times across and 3 down
+PASS arrays: as long as the mesh
+PASS arrays: are new ones each time
+PASS clear: the mesh is empty
+PASS clear: what comes next starts from nothing
+PASS clear: the room is kept
+PASS full: 16384 planes are 65536 vertices
+PASS full: the room grew by doubling
+PASS full: the 65537th vertex is refused
+PASS full: the mesh is as it was
+PASS full: after clear it goes on
+PASS full: the room stops at 65536 vertices
+PASS full: and at the indices gfxMesh holds
+PASS full: one shape may fill it
+PASS full: and no larger one
+PASS refused: an empty shape
+PASS refused: a shape of no indices
+PASS refused: a shape of no vertices
+PASS refused: vertices that are not 8 floats each
+PASS refused: indices that are not three each
+PASS refused: an index of -1
+PASS refused: an index past the vertices
+PASS refused: an empty place
+PASS refused: a place of 15 numbers
+PASS refused: a place with any one number that is NaN or infinite
+PASS refused: a place flat along x
+PASS refused: a place flat along y
+PASS refused: a place flat along z
+PASS refused: a place with two equal columns
+PASS refused: a place flat at any turn
+PASS a place that is only thin will do, at any turn
+PASS a place that is only small will do
+PASS and so will a place that is small one way
+PASS refused: a place that sees in perspective
+PASS refused: a place whose last number is 2
+PASS refused: a corner past an f32
+PASS refused: a corner that is NaN
+PASS refused: a normal that is NaN
+PASS refused: a picture infinitely often across
+PASS refused: a picture NaN times down
+PASS a place of more than 16 numbers will do
+PASS refused: more indices than gfxMesh holds
+PASS refused: more indices than the mesh has left
+PASS a normal of length 0 is kept
+PASS mergeAttributes: 44 bytes a vertex, at 0, 12, 24 and 32
+PASS kept between calls: it grows
+PASS kept between calls: it holds what each call added
+all checks passed
