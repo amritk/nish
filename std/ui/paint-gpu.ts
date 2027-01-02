@@ -191,11 +191,19 @@ class Kept {
  * another sends its glyphs and its pictures again.
  */
 export class GpuPainter {
-  /**
-   * After `draw` or `repaint` gave false: whether the same frame may be one it can
-   * draw once the parts of textures that wait have been written.
-   */
-  isWaiting: boolean = false
+  // The clips beneath the one on top, the opacity on top, and those beneath it.
+  private levels: Level[] = []
+  private opacity: f64 = 1
+  private opacities: f64[] = []
+
+  // Which atlas has each place of the glyphs' texture, and the last frame that used it.
+  private readonly atlases: (GlyphAtlas | null)[] = new Array<GlyphAtlas | null>(8)
+  private readonly used: i32[] = new Array<i32>(8)
+  private readonly drawn: Coverage = new Coverage()
+  private readonly outline: Outline = new Outline()
+  private readonly kept: Kept[] = []
+  private readonly owners: i32[] = []
+
   private width: i32 = 0
   private height: i32 = 0
   // Counts what was drawn, for the atlases and for what was used the longest ago.
@@ -218,25 +226,21 @@ export class GpuPainter {
   // How many clips and opacities are beneath.
   private depth: i32 = 0
   private opacityCount: i32 = 0
-  private levels: Level[] = []
-  private opacity: f64 = 1
-  private opacities: f64[] = []
 
-  // Which atlas has each place of the glyphs' texture, and the last frame that used it.
-  private readonly atlases: (GlyphAtlas | null)[] = new Array<GlyphAtlas | null>(8)
-  private readonly used: i32[] = new Array<i32>(8)
   // Where the next glyph that is in no atlas goes.
   private looseX: i32 = 0
   private looseY: i32 = INK_ROWS
   private looseDown: i32 = 0
-  private readonly drawn: Coverage = new Coverage()
-  private readonly outline: Outline = new Outline()
-
-  private readonly kept: Kept[] = []
-  private readonly owners: i32[] = []
+  // Where the next small picture goes.
   private packX: i32 = 0
   private packY: i32 = 0
   private packDown: i32 = 0
+
+  /**
+   * After `draw` or `repaint` gave false: whether the same frame may be one it can
+   * draw once the parts of textures that wait have been written.
+   */
+  isWaiting: boolean = false
   private isStale: boolean = false
   // Whether a part of a texture went, or was on its way, that no later frame sends again.
   private hasSent: boolean = false
