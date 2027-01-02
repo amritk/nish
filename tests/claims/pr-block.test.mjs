@@ -228,13 +228,14 @@ test("rule 2: an accepted gap, added, edited and deleted, with its reasons", asy
 })
 
 const declaredFile = (...entries) => `const changelog = "a note"\nexport const declared = [\n${entries.join("\n")}\n]\n`
-const entryLine = (why, program = "tests/cases/a.ts") =>
-  `  { program: "${program}", file: "a.ll", changelog, why: "${why}" },`
+const entryLine = (why, program = "tests/cases/a.ts", file = "a.ll") =>
+  `  { program: "${program}", file: "${file}", changelog, why: "${why}" },`
 
 test("rule 3: a declaration spelled out is under OUTPUT CHANGED", async () => {
   const root = makeRepo(TREE, { "tests/nish-cmp/new.js": declaredFile(entryLine("It is shorter.")) })
   const block = await build(root)
-  assertIn(block, "OUTPUT CHANGED", "program tests/cases/a.ts, file a.ll", "It is shorter.", "new.js: 3\n")
+  const entry = "- It is shorter. (tests/nish-cmp/new.js)\n  - programs: tests/cases/a.ts; files: a.ll\n"
+  assertIn(block, "OUTPUT CHANGED", entry, "- tests/nish-cmp/new.js: 3\n")
   assertIn(block, "NOT COVERED", "- tests/nish-cmp/new.js: 1-2, 4\n")
 })
 
@@ -244,8 +245,26 @@ const why = ["It", "is"].join(" ")
 export const declared = ["a", "b"].map((name) => ({ program: name, file: "a.ll", changelog, why }))
 `
   const block = await build(makeRepo(TREE, { "tests/nish-cmp/new.js": text }))
-  assertIn(block, "OUTPUT CHANGED", "program a, file a.ll", "program b, file a.ll")
+  assertIn(block, "OUTPUT CHANGED", "  - programs: a, b; files: a.ll\n")
   assertIn(block, "NOT COVERED", "- tests/nish-cmp/new.js: all 3 lines\n")
+})
+
+test("declarations with the same reason print it once, and every program and file of them", async () => {
+  const entries = [
+    entryLine("Shared.", "one", "a.ll"),
+    entryLine("Shared.", "one", "b.ll"),
+    entryLine("Shared.", "two", "a.ll"),
+    entryLine("Its own.", "two", "b.ll"),
+    entryLine("Shared.", "three", "a.ll"),
+    entryLine("Shared.", "three", "b.ll"),
+  ]
+  const block = await build(makeRepo(TREE, { "tests/nish-cmp/new.js": declaredFile(...entries) }))
+  const shared = `- Shared. (tests/nish-cmp/new.js)
+  - programs: one, three; files: a.ll, b.ll
+  - programs: two; files: a.ll
+`
+  assertIn(block, "OUTPUT CHANGED", shared, "- Its own. (tests/nish-cmp/new.js)\n  - programs: two; files: b.ll\n")
+  assert.equal(block.split("Shared.").length, 2)
 })
 
 test("a declaration the base already has is not shown again", async () => {
@@ -493,6 +512,18 @@ test("git's list, its patch and its counts agree on every kind of change", () =>
   )
 })
 
+test("the lines are counted the way they are listed, where git's answer depends on the context", () => {
+  // git trims a long common tail only when it shows no context, and then pairs
+  // these lines differently: 12 changed lines, where its default says 10.
+  const text = (letters) => [...letters].map((letter) => `${letter.repeat(200)}\n`).join("")
+  const root = makeRepo({ a: text("abcdefghijklbmnopqrs") }, { a: text("bbbbijklbmnopqrs") })
+  const shown = git(root, "diff", "--numstat", "base", "HEAD")
+  assert.equal(shown, "3\t7\ta", "git no longer answers differently, so this case tests nothing")
+  const [{ lines }] = readDiff(root, "base", "HEAD")
+  assert.equal(lines.length, 12)
+  assert.equal(countDiff(root, "base", "HEAD"), 12)
+})
+
 test("the same commits give the same bytes twice, from two directories and under other git settings", async () => {
   const root = makeRepo(
     { ...TREE, ...pick(makeRandom(1)), [CLAIM]: CLAIM_TEXT },
@@ -579,6 +610,8 @@ test("a character that draws nothing or turns the line around is written out", (
   assert.equal(inline("a\u202eb\u200bc\u0000"), "a\\\\u{202e}b\\\\u{200b}c\\\\u{0}")
   assert.deepEqual(fence("a\u2028b\n``x"), ["  ```ts", "  a\\u{2028}b", "  ``x", "  ```"])
   assert.equal(inline("@name #12 _a_b_ *c* [d](e)"), "&#64;name &#35;12 \\_a_b\\_ \\*c\\* \\[d\\](e)")
+  assert.equal(inline("1. one"), "1\\. one")
+  assert.equal(inline("0.9.0"), "0.9.0")
 })
 
 test("a declaration file that prints or patches JSON changes only its own entries", async () => {
@@ -592,7 +625,7 @@ ${declaredFile(entryLine("The rogue.", "rogue"))}`
     "tests/nish-cmp/plain.js": declaredFile(entryLine("The plain one.", "plain")),
   })
   const block = await build(root)
-  assertIn(block, "OUTPUT CHANGED", "program rogue,", "program plain,", "The plain one.")
+  assertIn(block, "OUTPUT CHANGED", "programs: rogue;", "programs: plain;", "The plain one.")
 })
 
 test("a declaration file that cannot be read gives no block", async () => {

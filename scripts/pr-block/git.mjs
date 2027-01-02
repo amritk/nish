@@ -9,6 +9,9 @@ const PLAIN = [
   "core.quotePath=true",
   "core.attributesFile=/dev/null",
   "diff.algorithm=myers",
+  // git pairs lines differently without context, so a count taken with it would
+  // not be the count of the lines that are listed.
+  "diff.context=0",
   "diff.indentHeuristic=true",
   "diff.interHunkContext=0",
   "diff.noprefix=false",

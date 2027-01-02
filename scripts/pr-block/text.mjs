@@ -54,7 +54,7 @@ export const inline = (text) => {
     .replace(/[&<>@#]/g, (c) => ENTITIES.get(c))
     .replace(/(?<![\p{L}\p{N}])_|_(?![\p{L}\p{N}])/gu, "\\_")
     .replace(/^(\s*)([-+=])/, "$1\\$2")
-    .replace(/^(\s*\d+)([.)])/, "$1\\$2")
+    .replace(/^(\s*\d+)([.)])(?=\s|$)/, "$1\\$2")
 }
 
 /** A name from the code, in a code span, or escaped when a code span could not hold it. */

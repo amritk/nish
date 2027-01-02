@@ -90,20 +90,39 @@ const renderClaimsChanged = ({ claimChanges: { claims, survivors }, files }, cou
   ...lineList(takeLines(files, "CLAIMS CHANGED", counter)),
 ]
 
-const renderEntry = (entry) => {
-  const notes = [
-    inline(entry.source),
-    ...(entry.arch === undefined ? [] : [`only on ${inline(entry.arch)}`]),
-    ...(entry.reworded ? ["an entry of the base in new words"] : []),
+const notesOf = ({ source, arch, reworded }) =>
+  [
+    inline(source),
+    ...(arch === undefined ? [] : [`only on ${inline(arch)}`]),
+    ...(reworded ? ["an entry of the base in new words"] : []),
   ].join(", ")
-  const where =
-    entry.undo === undefined
-      ? `program ${inline(entry.program)}, file ${inline(entry.file)}`
-      : "any program, by a rule that undoes the change"
-  return [
-    `- ${where} (${notes}): ${inline(entry.why)}`,
-    ...(entry.undo === undefined ? [] : fence(entry.undo, "js")),
-  ]
+
+const unique = (names) => [...new Set(names)].map(inline).join(", ")
+
+/** The programs and files of entries that say the same, one row for the programs whose files are the same. */
+const renderPlaces = (entries) => {
+  const byProgram = Map.groupBy(entries, (entry) => entry.program)
+  const byFiles = Map.groupBy(byProgram, ([, ofProgram]) => unique(ofProgram.map((entry) => entry.file)))
+  return [...byFiles].map(
+    ([files, programs]) => `  - programs: ${unique(programs.map(([program]) => program))}; files: ${files}`
+  )
+}
+
+/**
+ * The entries with each `why` once. One change of the compiler declares the same
+ * sentence for hundreds of programs, and printed with each it fills the body.
+ */
+const renderEntries = (entries) => {
+  const groups = Map.groupBy(entries, (entry) =>
+    JSON.stringify([entry.source, entry.arch, entry.reworded, entry.why, entry.undo])
+  )
+  return [...groups.values()].flatMap((group) => {
+    const [first] = group
+    const said = `${inline(first.why)} (${notesOf(first)})`
+    return first.undo === undefined
+      ? [`- ${said}`, ...renderPlaces(group)]
+      : [`- any program, by a rule that undoes the change: ${said}`, ...fence(first.undo, "js")]
+  })
 }
 
 const renderOutputChanged = ({ entries, files }, counter) => {
@@ -111,7 +130,7 @@ const renderOutputChanged = ({ entries, files }, counter) => {
   return entries.length === 0
     ? lineList(lines)
     : [
-        ...entries.flatMap(renderEntry),
+        ...renderEntries(entries),
         ...lineList(lines),
         "",
         "These are declared by hand. `nish-cmp` in CI is what refuses a change of output that is not declared.",
