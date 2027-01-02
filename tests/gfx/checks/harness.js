@@ -74,7 +74,11 @@ const ADAPTER_LINES = [
   ],
 ]
 
-/** A root for the compiler in `to`: this checkout's, with `file` edited. Says why not, or "". */
+/**
+ * A root for the compiler in `to`: this checkout's, with `file` edited. Says why not, or "".
+ * Each other file of std/ is a hard link to this checkout's: a copy would read them all, and
+ * tests/suite/std-reads.js holds a section to the modules its row names.
+ */
 export const mutate = (root, nish, to, { file, edits }) => {
   let text = fs.readFileSync(path.join(root, file), "utf8")
   for (const [was, now] of edits) {
@@ -84,7 +88,15 @@ export const mutate = (root, nish, to, { file, edits }) => {
     text = text.replace(was, () => now)
   }
   fs.mkdirSync(path.join(to, "build"), { recursive: true })
-  fs.cpSync(path.join(root, "std"), path.join(to, "std"), { recursive: true })
+  for (const entry of fs.readdirSync(path.join(root, "std"), { recursive: true, withFileTypes: true })) {
+    const from = path.join(entry.parentPath, entry.name)
+    const at = path.join(to, path.relative(root, from))
+    if (!entry.isDirectory()) {
+      fs.mkdirSync(path.dirname(at), { recursive: true })
+      fs.linkSync(from, at)
+    }
+  }
+  fs.unlinkSync(path.join(to, file))
   fs.writeFileSync(path.join(to, file), text)
   // The compiler looks for std/ and runtime/ from where its own file is.
   fs.copyFileSync(fs.realpathSync(nish), path.join(to, "build/nish"))

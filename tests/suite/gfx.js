@@ -8,6 +8,7 @@ import path from "node:path"
 import { runGfxChecks } from "../gfx.js"
 import { runGfxWindowsChecks } from "../gfx/windows.js"
 import { writePngImages } from "./png-images.js"
+import { uiFrameChecks } from "../ui-pixels/frame.js"
 import { decodePng, encodePng, PICTURES, readPictures } from "../ui-pixels/png.js"
 import {
   HAS_CLANG,
@@ -372,6 +373,11 @@ export const uiProgramsSections = () => {
     }
     if (selects("ui_paint")) {
       uiPixelChecks()
+      if (HAS_CLANG) {
+        uiFrameChecks({ root, nish: NISH, buildDir, check, skip, shown })
+      } else {
+        skip("ui-frame: no clang to build and link its scene")
+      }
     }
     if (programs.includes("ui_tokens_module")) {
       uiTokensProgramChecks()

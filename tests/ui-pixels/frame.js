@@ -1,6 +1,6 @@
 // WP92 S14: bench/ui-frame's scene, which docs/BENCHMARKS.md times, takes at most three
 // draw calls a frame, and a frame stops growing what it is drawn from. It runs no window
-// and needs no GPU adapter.
+// and needs no GPU library, so the `uiPrograms` section runs it and not `gfx`.
 //
 // An array of Nish does not say how much room it has, so growth is the most memory the
 // process held: 500 rounds of every kind of frame may hold no more than 100 did, but for
@@ -8,8 +8,8 @@
 import fs from "node:fs"
 import path from "node:path"
 import { spawnSync } from "node:child_process"
-import { withAllowPanics } from "../../allow-panics.js"
-import { mutate } from "./harness.js"
+import { withAllowPanics } from "../allow-panics.js"
+import { mutate } from "../gfx/checks/harness.js"
 
 const MOST_DRAWS = 3
 const WARM = 100
@@ -40,8 +40,7 @@ const MUTANTS = [
   },
 ]
 
-// biome-ignore lint/style/noDefaultExport: tests/gfx.js calls each checks module's default export.
-export default ({ root, nish, buildDir, check, skip, shown }) => {
+export const uiFrameChecks = ({ root, nish, buildDir, check, skip, shown }) => {
   if (process.platform !== "linux") {
     skip("ui-frame: bench/rss.c reads the memory a program held in kilobytes, as Linux gives it")
     return
