@@ -220,6 +220,17 @@ const feedFrame = (conn: Http1Connection, frame: u8[]): i32 => {
   return event;
 };
 
+/** What a fresh WebSocket answers, in hex, to `bytes` offered in one read. */
+const oneRead = (config: Http1Config, handshake: string, bytes: u8[]): string => {
+  const ws = new Driven(config, handshake);
+  ws.conn.acceptWebSocket("");
+  ws.conn.next();
+  ws.conn.next();
+  sent(ws.conn);
+  feedFrame(ws.conn, bytes);
+  return sentHex(ws.conn);
+};
+
 /**
  * H1-12: a control frame may carry 125 bytes whatever `maxMessage` is, so a
  * small cap must not leave one waiting for room that never comes. The cap on
@@ -253,6 +264,16 @@ const controlsFit = (t: Suite, handshake: string, cap: i32): void => {
   t.ok(`maxMessage ${cap}: a message of ${cap} bytes still arrives`, last === H1_WS_MESSAGE && ws.conn.dataLength === cap);
   feedFrame(ws.conn, clientFrame(WS_OP_BINARY, patterned(cap + 1)));
   t.ok(`maxMessage ${cap}: one a byte longer is still refused with 1009`, sentHex(ws.conn) === "880203f1");
+
+  // The room a control frame needs must not let a longer message in beside it.
+  const over: u8[] = clientFrame(WS_OP_BINARY, patterned(cap + 1));
+  const ping: u8[] = clientFrame(WS_OP_PING, patterned(toI32(125)));
+  const pingFirst: string = oneRead(config, handshake, join([ping, over]));
+  t.ok(
+    `maxMessage ${cap}: and when one read brings it after a ping of 125, which is answered`,
+    pingFirst.length === 262 && pingFirst.endsWith("880203f1")
+  );
+  t.ok(`maxMessage ${cap}: and when one read brings it before that ping`, oneRead(config, handshake, join([over, ping])) === "880203f1");
 
   const closing = new Driven(config, handshake);
   closing.conn.acceptWebSocket("");
