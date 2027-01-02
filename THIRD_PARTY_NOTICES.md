@@ -623,6 +623,11 @@ name table says so. [`tests/fonts/README.md`](tests/fonts/README.md) has the
 steps. The font tests and the fuzz corpus read it, and it ships in no package.
 `tests/fonts/roboto-subset-base64.ts` holds the same bytes as a base64 string.
 
+The ballpark demo (`examples/gfx/demos/ballpark-font.ts`) is built with that
+string, so its page in the demo gallery hands the font to each visitor.
+`examples/gfx/demos/build.mjs` copies the licence beside the page, as
+`demos/LICENSE-roboto.txt`, and the demo's card in the gallery links it.
+
 ```notice
 Roboto Regular 2.137 (https://github.com/googlefonts/roboto). Copyright 2011 Google Inc. Modified: cut to 116 glyphs, with the hinting removed. Used under the Apache License, Version 2.0; see tests/fonts/LICENSE-roboto.
 ```

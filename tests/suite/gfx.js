@@ -50,13 +50,13 @@ export const gfxDemosSections = () => {
       encoding: "utf8",
     })
     // The count is pinned, as break-web's is: a check that goes missing is
-    // caught. A skip leaves the browser's checks unrun; the fourteen before them,
+    // caught. A skip leaves the browser's checks unrun; the sixteen before them,
     // each demo's own page and its twin, and the worker-stack pin, the two
     // left-out links (a lock's wait, a channel), the _headers rules and their
     // two twins, the service worker's and the
     // reload guard's after them, never need one.
-    const GFX_DEMOS_CHECKS = 69
-    const GFX_DEMOS_CHECKS_NO_BROWSER = 28
+    const GFX_DEMOS_CHECKS = 77
+    const GFX_DEMOS_CHECKS_NO_BROWSER = 30
     const lines = res.stdout.split("\n")
     const results = lines.filter((line) => line.startsWith("ok ") || line.startsWith("not ok "))
     const skips = lines.filter((line) => line.startsWith("skip "))
