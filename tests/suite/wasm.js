@@ -10,7 +10,7 @@ import { pathToFileURL } from "node:url"
 import zlib from "node:zlib"
 import { createRequire } from "node:module"
 import { tsUnder } from "../self/corpus.js"
-import { WASM_HOST_SIZE_BUDGETS, WASM_PLAIN_DIGESTS } from "../runtime-budgets.js"
+import { NISH_STORE_SIZE_BUDGET, WASM_HOST_SIZE_BUDGETS, WASM_PLAIN_DIGESTS } from "../runtime-budgets.js"
 import { ALLOW_PANICS, listsAllowPanics } from "../allow-panics.js"
 import { defaultJobs, pool, run as spawnAsync } from "../pool.js"
 import { typeCheckProject } from "../typecheck.js"
@@ -5289,6 +5289,98 @@ export const run = (x: i32): i32 => {
               !manifest.dependencies?.[name]
           )
         )
+      }
+    }
+
+    // ---- WP97 stage S13: nish/store, and the signal hooks -----------------------------
+    //
+    // tests/web-store/ is a page of its own, with React, Vue, Solid and Svelte pinned by
+    // its lock file. It is copied out, installed, and given this package's `exports` map and
+    // what a page imports or links. `drive.mjs` serves, server-renders and builds
+    // tests/link/store_class/'s stores with `nish/vite`, mounts one component of each
+    // framework, counts renders, subscriptions and copied items, and prints a JSON
+    // `[name, ok, detail]` a check.
+    if (!only || "web_signals_store".includes(only)) {
+      const why = wasmHostTools()
+      if (why !== null) {
+        skip(`web_signals_store: ${why}`)
+      } else {
+        const from = path.join(root, "tests", "web-store")
+        const app = path.join(buildDir, "web-signals-store")
+        const modules = path.join(app, "node_modules")
+        const copiedLock = path.join(modules, ".nish-lock")
+        const lock = fs.readFileSync(path.join(from, "package-lock.json"), "utf8")
+        const installed = fs.existsSync(copiedLock) && fs.readFileSync(copiedLock, "utf8") === lock
+        for (const entry of fs.existsSync(app) ? fs.readdirSync(app) : []) {
+          if (entry !== "node_modules" || !installed) {
+            fs.rmSync(path.join(app, entry), { recursive: true, force: true })
+          }
+        }
+        fs.cpSync(from, app, {
+          recursive: true,
+          filter: (source) => path.basename(source) !== "node_modules",
+        })
+        for (const name of ["todos.ts", "kinds.ts"]) {
+          fs.copyFileSync(path.join(root, "tests", "link", "store_class", name), path.join(app, "src", name))
+        }
+        const bounded = (command, args, cwd, env = process.env) =>
+          spawnSync(command, args, { cwd, env, encoding: "utf8", timeout: 240000, killSignal: "SIGKILL" })
+        const install = installed
+          ? { status: 0, stdout: "", stderr: "" }
+          : bounded("npm", ["ci", "--ignore-scripts", "--no-audit", "--no-fund"], app)
+        const ready = check(
+          "web_signals_store: the page's pinned packages install",
+          install.status === 0,
+          shown(install)
+        )
+        if (ready) {
+          fs.writeFileSync(copiedLock, lock)
+          // A copy and not a link: from the repository the bindings would not find the
+          // page's react, vue and solid-js.
+          const packed = path.join(modules, "nish")
+          fs.rmSync(packed, { recursive: true, force: true })
+          fs.mkdirSync(path.join(packed, "runtime"), { recursive: true })
+          fs.copyFileSync(path.join(root, "package.json"), path.join(packed, "package.json"))
+          for (const name of fs.readdirSync(path.join(root, "runtime"))) {
+            if (/\.[ch]$|^(nish|signals|store|store-\w+|vite|wasm-memories)\.(mjs|d\.ts)$/.test(name)) {
+              fs.copyFileSync(path.join(root, "runtime", name), path.join(packed, "runtime", name))
+            }
+          }
+          fs.mkdirSync(path.join(packed, "scripts"))
+          fs.copyFileSync(path.join(root, "scripts", "build.sh"), path.join(packed, "scripts", "build.sh"))
+          const env = { ...process.env, NISH_WASM_MEMORIES: "1" }
+          const ran = bounded(process.execPath, ["drive.mjs", NISH], app, env)
+          const results = ran.stdout
+            .split("\n")
+            .filter((line) => line.startsWith("["))
+            .map((line) => JSON.parse(line))
+          check(
+            "web_signals_store: the page serves, builds and runs every check",
+            ran.status === 0 && results.length === 49,
+            shown(ran)
+          )
+          for (const [name, ok, detail] of results) {
+            check(`web_signals_store: ${name}`, ok, detail)
+          }
+          const sized = ran.stdout.split("\n").find((line) => line.startsWith('{"storeBytes":'))
+          const storeBytes = sized === undefined ? [] : JSON.parse(sized).storeBytes
+          check(
+            `web_signals_store: nish/store alone, minified, fits ${NISH_STORE_SIZE_BUDGET.join(" bytes and ")} gzipped`,
+            storeBytes.length === 2 && storeBytes.every((bytes, i) => bytes <= NISH_STORE_SIZE_BUDGET[i]),
+            `${storeBytes.join(" bytes and ")} gzipped: shrink it, or raise NISH_STORE_SIZE_BUDGET in tests/runtime-budgets.js with the measurement and why`
+          )
+          // `skipLibCheck` is off, so the declarations the package ships are checked as well.
+          // The one clash allowed is older than they are: runtime/nish.d.ts declares a global
+          // `crypto` that is not the DOM's.
+          const typed = typeCheckProject(path.join(app, "tsconfig.json"), app)
+          const errors = typed.output.split("\n").filter((line) => /error TS\d+/.test(line))
+          check(
+            "web_signals_store: the page and every store declaration type-check under the strict flags, with a wrong argument, a private member and a write to `value` refused",
+            errors.every((line) => /nish\.d\.ts\(\d+,\d+\): error TS2403: .*'crypto'/.test(line)) &&
+              errors.length <= 1,
+            typed.output
+          )
+        }
       }
     }
 
