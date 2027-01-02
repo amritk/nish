@@ -22,6 +22,7 @@ import {
   TLS_TCP_START_BYTES,
 } from "../runtime-budgets.js"
 import { ALLOW_PANICS, withAllowPanics } from "../allow-panics.js"
+import { run as spawnAsync } from "../pool.js"
 import {
   HAS_CLANG,
   NATIVE_RUN_LIMIT,
@@ -37,6 +38,7 @@ import {
   linkDir,
   linkProfile,
   noGetrandomHelper,
+  noOpenat2Helper,
   only,
   relayDatagram,
   root,
@@ -54,6 +56,7 @@ import {
   wasmHostTools,
   picks,
 } from "./harness.js"
+import { askTree, clearTree, OUTSIDE, raceSwap, treeDifferences } from "../static-tree.js"
 
 // A socket program of the `net_` blocks, run with `args`: `onChunk(out, child)` is
 // called with everything it has printed so far each time it prints, and the answer
@@ -7871,6 +7874,155 @@ export const netStaticSections = async () => {
         }
       }
     }
+  }
+  // ---- How a file is found: the no-links open and what stands in for it ----
+  //
+  // `StaticFiles` opens a file with `fileOpenNoLinks`, which needs Linux 5.6's
+  // `openat2`, and falls back to resolving the name where the kernel refuses
+  // the call. `tests/static-tree.js` asks the example, built without a
+  // sandbox so that only the library stands between a client and a link, for
+  // everything in a hostile directory while it changes, three times: with the
+  // call, and with a seccomp filter that answers `ENOSYS` and then `EPERM`.
+  // All three must answer alike and leave no descriptor behind. Then the
+  // directory a file is in is exchanged with a link that leaves the root,
+  // thousands of times a second, while the file is asked for. That race is
+  // what the fallback cannot win (STATIC-10), so it is held only with the call.
+  if (!only || "net_static".includes(only) || "http-app".includes(only)) {
+    if (process.platform !== "linux" || !HAS_CLANG) {
+      skip("net_static tree: openat2 is Linux's and the helpers need clang, so the open is not compared")
+      return
+    }
+    const dir = path.join(buildDir, "net-static-tree")
+    clearTree(dir)
+    fs.mkdirSync(dir, { recursive: true })
+    const link = async (name, entry) => {
+      const exe = path.join(dir, name)
+      const args = [path.join(root, ...entry), "-o", path.join(dir, `${name}-ll`) + path.sep, "--link", exe]
+      const built = await spawnAsync(NISH, withAllowPanics(NISH, args), { cwd: root, encoding: "utf8" })
+      return check(`net_static tree: ${entry.join("/")} links`, built.status === 0, shown(built)) ? exe : null
+    }
+    // Android's filter for an app may kill a process for a call it does not
+    // list, so the runtime built for it must answer ENOSYS without the call.
+    for (const [system, flags, calls] of [
+      ["Linux", [], true],
+      ["Android", ["-D__ANDROID__"], false],
+    ]) {
+      const host = path.join(root, "runtime", "runtime-host.c")
+      const ir = spawnSync("clang", ["-O2", ...flags, "-S", "-emit-llvm", host, "-o", "-"], {
+        encoding: "utf8",
+      })
+      const body = /^define [^\n]*@nish_file_open_no_links\([\s\S]*?^\}/m.exec(ir.stdout)?.[0] ?? ""
+      const right = calls
+        ? /@syscall\(i64[^,]*\b437\b/.test(body)
+        : body.includes("ret i32 -38") && !body.includes("call ")
+      check(
+        `net_static tree: fileOpenNoLinks ${calls ? "makes" : "never makes"} the openat2 call on ${system}`,
+        right,
+        shown(ir).slice(0, 2000) + body
+      )
+    }
+    const [exe, unit] = await Promise.all([
+      link("http-app", ["examples", "http-app", "main.ts"]),
+      link("net_static", ["tests", "link", "net_static", "main.ts"]),
+    ])
+    if (exe === null || unit === null) {
+      return
+    }
+    const where = path.join(dir, "tree")
+    const wanted = new Map()
+    /** Asks `command`'s server for the whole tree and holds what must be so however the file was found. */
+    const held = async (what, command, layout) => {
+      const run = await askTree(command, where, root, layout)
+      const leaks =
+        layout === "slash"
+          ? []
+          : [...run.answers].filter(([, said]) => said.includes(OUTSIDE)).map(([key]) => key)
+      check(
+        `net_static tree: ${what}: no answer holds a file outside the root`,
+        leaks.length === 0,
+        leaks.join("\n")
+      )
+      check(
+        `net_static tree: ${what}: no descriptor is left open, and the server stops with 0`,
+        run.after === run.before && run.ended === 0,
+        `${run.before} before, ${run.after} after, ended ${run.ended}`
+      )
+      return run
+    }
+    for (const layout of ["plain", "via", "slash"]) {
+      wanted.set(layout, await held(`root ${layout}`, [exe], layout))
+    }
+    const plain = wanted.get("plain").answers
+    const status = (name, round = "as built") => plain.get(`${round}: GET ${name} `)?.slice(9, 12)
+    for (const [code, names] of [
+      [
+        "200",
+        "plain.txt both.css sub/index.html in.txt in-absolute.txt in-round.txt in-chain.txt in-dir/index.html out-in.txt",
+      ],
+      ["404", "out.txt out-absolute.txt out-chain.txt out-dir/secret.txt out-null dangling.txt loop-a fifo"],
+      [
+        "404",
+        "in-fifo socket unreadable.txt shut/inside.txt sub in-dir .hidden missing.txt ../out/secret.txt",
+      ],
+    ]) {
+      const wrong = names.split(" ").filter((name) => status(name) !== code)
+      check(
+        `net_static tree: ${code} for ${names}`,
+        wrong.length === 0,
+        wrong.map((n) => `${n} ${status(n)}`).join()
+      )
+    }
+    for (const [round, code] of [
+      ["files replaced by links that leave", "404"],
+      ["the links replaced by other files", "200"],
+      ["the root renamed and another put in its place", "200"],
+      ["the root replaced by a link that leaves", "404"],
+      ["a parent of the root replaced by a link", "404"],
+    ]) {
+      check(`net_static tree: plain.txt is ${code} after ${round}`, status("plain.txt", round) === code)
+    }
+    const text = fs.readFileSync(path.join(root, "tests", "link", "net_static", "expected.out"), "utf8")
+    const refused = ["ENOSYS", "EPERM"]
+      .map((errno) => ({ errno, helper: noOpenat2Helper(dir, "net_static tree", errno) }))
+      .filter(({ helper }) => helper !== null)
+    for (const { errno, helper } of refused) {
+      for (const layout of ["plain", "via", "slash"]) {
+        const run = await held(`root ${layout} with openat2 refused by ${errno}`, [helper, exe], layout)
+        const moved = treeDifferences(wanted.get(layout), run)
+        check(
+          `net_static tree: root ${layout}: ${run.answers.size} requests are answered alike with openat2 refused by ${errno}`,
+          moved.length === 0,
+          moved.join("\n")
+        )
+      }
+    }
+    // The unit writes its files under `build/link`, in a directory of its own
+    // for each refusal so that it never meets the link loop's run of the same
+    // program. It listens on ports the kernel picks, so the two run at once.
+    const unitRun = async ({ errno, helper }) => {
+      const cwd = path.join(dir, `unit-${errno}`)
+      fs.mkdirSync(path.join(cwd, "build", "link"), { recursive: true })
+      // It serves the links git keeps beside it by their path in the repository.
+      fs.symlinkSync(path.join(root, "tests"), path.join(cwd, "tests"))
+      const run = await spawnAsync(helper, [unit], {
+        cwd,
+        encoding: "utf8",
+        timeout: 60_000,
+        killSignal: "SIGKILL",
+      })
+      check(
+        `net_static tree: tests/link/net_static prints the same with openat2 refused by ${errno}`,
+        run.status === 0 && run.stdout === text,
+        shown(run)
+      )
+    }
+    await Promise.all(refused.map(unitRun))
+    const seen = await raceSwap([exe], where, root, 1500)
+    check(
+      "net_static tree: a directory exchanged with a link that leaves the root never serves a file from outside",
+      seen !== null && seen.outside === 0 && seen.inside > 0 && seen.neither > 0 && seen.ended === 0,
+      JSON.stringify(seen)
+    )
   }
 }
 

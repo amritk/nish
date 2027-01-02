@@ -96,6 +96,8 @@ provide("readBytesSync", shim.readBytesSync);
 provide("fileOpen", shim.fileOpen);
 provide("fileReadAt", shim.fileReadAt);
 provide("fileSize", shim.fileSize);
+provide("fileMtime", shim.fileMtime);
+provide("fileOpenNoLinks", shim.fileOpenNoLinks);
 provide("fileClose", shim.fileClose);
 provide("writeFileSync", shim.writeFileSync);
 provide("appendFileSync", shim.appendFileSync);

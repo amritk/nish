@@ -32,9 +32,9 @@
     },
     {
       "name": "courtyard",
-      "raw": 137595,
-      "gzip": 56726,
-      "gzipSha256": "baca3a49139d01235a4f398733bb1b45922b91515979068a92deae31f11a0aa3"
+      "raw": 137688,
+      "gzip": 56795,
+      "gzipSha256": "cfa8b846b86596277d4f875d71a4237a782f988804c59ef6804fb2133b9dbe1f"
     }
   ],
   "inputs": {
@@ -78,7 +78,7 @@
     "examples/gfx/demos/web/shots/raytrace.jpg": "2438c52be1b0d42ff438a72593514e2643672347767f64da859f1c9b9a5490fa",
     "examples/gfx/demos/web/shots/trails.jpg": "83b98e6079cf950e6e95a4fed7bd02eb92385bf875c0fa685fd6b6e22f8facc4",
     "examples/gfx/demos/web/trails.ts": "67b3d175dbd59c1431b32a6b1b68066de94bb6e2a6b02359ee05f23f394816f1",
-    "runtime/nish.h": "02d1e58578c74705078525477b3a9a6109acb0d105351bd8aaab215432661e65",
+    "runtime/nish.h": "b42e5a97f9261837597e6781edb3e571aa8314abd1c4ce91b51f5e68b137dc98",
     "runtime/page-datagram.mjs": "d17b6a2a28761298c9ec30a6b6f3ab4cf6598021f696582f498b2c7f21a1365b",
     "runtime/page-device.mjs": "dec1f79776639e4f4666f464b233afe09cf5a6ec2d566a67356dbd780ee6f45d",
     "runtime/page-fetch.mjs": "1b3a12edf672896fb8f221457d176cfc2911a7c9bcdafa64c67ec0dfa3efd4b7",
@@ -127,7 +127,7 @@
     "std/gfx/quat.ts": "bbe3ce483ee566d6761c65d6decca0f480d9cea62b0baf7a057a6a6574f35391",
     "std/gfx/ray.ts": "33e302045e8c3350c5fdf3e0783b2682719587e6b8e46708521a97750f235dd5",
     "std/gfx/scale.ts": "ca14a22f6a9ecea8ce08cc1bbff35f72d10797faf2315297ee2b5664bb26524a",
-    "std/gfx/shapes.ts": "16efa1d0c99f2428c1a26061565f8a701984f3f868124bfb1cf908e50f51589d",
+    "std/gfx/shapes.ts": "6b72cbdd1dc99127414aa2b1e47abb50510cb973a130ba3d0a5ee105a7d6b862",
     "std/gfx/skin.ts": "6b90aa0d4f30aa86b13a3a782f10b593899cccc81f885e6f6bc724e4595cfe40",
     "std/gfx/sprite.ts": "f3691dc800bb4ceb1b0d8dd947707b949f9904f2016a74f16d2ac16184a1c7ad",
     "std/gfx/text.ts": "d6315a6f8f702a1d1bc756542bd72dfda2dc654dd317707e1c207102f88425ac",
@@ -152,13 +152,13 @@
     "std/threads.ts": "b4c21aa7402503e39627ded038fc11fe02bde99726be20929a45a5bb75405f57"
   },
   "outputs": {
-    "index.html": "82b9b2dfae2dfdff9d94be0fc74524c40ccc785858b974f2f315842beece1304",
-    "fluid.html": "a8a325814059102be865c36fe5ac5e1e3a6fd1b69e1c73f7fc2450388efcfc6b",
-    "raytrace.html": "7e7310ddbb1edbd65609135f6ac9ab76c95d04f3c2720d218caa6ef04d118494",
-    "nave.html": "4fa017e9fbaca210f52c15761ff710ced62e123537771f58b80745584cbfb530",
-    "arena.html": "347afd6608afb8afc10f4e87c77a565dc98cd184d050c75a204cdeacd4a8f478",
-    "trails.html": "5edb7b63645bb0cb4d9b94495a351d0810419f9fce369385cab66b628e1b5c00",
-    "courtyard.html": "1c7a7c9e97d3f22911cf5618156906396c6fdaecc5b9a600a208a1fa5ab9655a",
+    "index.html": "e6fe476e55d3086cffcb9be0aad547fe767d62fd05be7dfb4af9c1c38703a147",
+    "fluid.html": "9afa9926127aa554e60a876034c3ac02813481e8e27a76794fb8eefa6e210976",
+    "raytrace.html": "453489ba9d4218bd1a4325591d9ef6df77b1340dde50e821adc8d9e57ca6b504",
+    "nave.html": "79ca6a7b9ec95e52abab24b4b62a4b41ef40914ad0564760d93a3222920bd4bc",
+    "arena.html": "27ecee232f296150e53e88d57d56af4353734da86ce71d45fcc7bf06948f9731",
+    "trails.html": "e1638fed95345d94fbdada3c969e64d274fadbd99030ff8d0840665cc0d90dd1",
+    "courtyard.html": "dc3c105231fdd4dd7870d6f955f2d614999595be9c25cd624b22cda8b9a0a7d1",
     "gallery.mjs": "b49791a2ab64904ecf5262ca9c298aabce5d9d7d60dd2534b7b8185953a64a3d",
     "coi-sw.js": "66f986a65673b972eeab996bcb14458bf446f0c7b3cbfa449d597bb038910182",
     "_headers": "5e5d11e6284b20374890d549007d9c3f9d49adc69220194964c1ab04cd71b2bc",
@@ -199,7 +199,7 @@
     "arena.mjs": "c65a26e8ebf4556bf1037a2ecead9ab145f8a08a988d9c325ebc2b1c11b5b12a",
     "trails.wasm": "4560cb43595a85ba82c88122abefa09f57b136218377d08911c8995ed25c42fb",
     "trails.mjs": "304d7d088ce81cda16760ce24904cabfa37ff7291a67d60a73a55f4f0da5fe1c",
-    "courtyard.wasm": "80dbcf24d9436907d5bc00940a63d64fe7cb7dccee3d01cd0fdbaf4582627c1e",
+    "courtyard.wasm": "9da1cd27fdfe6a013c2cba04b81b2c64c05b8aa440bc85deccf42afb536b5123",
     "courtyard.mjs": "7b9c67d182a7c6cde403c400e12d1350beb8a47dbd57c520fb05fb6f89c10fc1"
   }
 }

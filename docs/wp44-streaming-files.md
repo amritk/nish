@@ -375,6 +375,9 @@ same gap noted beside a new refusal is a separate fix, not this package's.
   packages. `fileSize` answers on an open descriptor only, because a `stat` by
   path checks one file and the program then opens another (a
   time-of-check/time-of-use race).
+  `fileMtime` answers on a descriptor for the same reason, and
+  `fileOpenNoLinks` opens with no symbolic link followed
+  ([LANGUAGE.md](LANGUAGE.md#a-file-a-window-at-a-time)).
 - **Non-regular files.** Streaming from a pipe or stdin wants a cursor and
   readiness, which is `nish:net`'s model, not this one (§9 Q6).
 - **The static-file layer.** MIME types, `ETag`, `Range` and traversal belong
