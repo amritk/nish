@@ -38,6 +38,7 @@ const both = [
   "tests/link/httparena_entry/main.ts",
   "tests/link/net_buffer_pool_misgiven/main.ts",
   "tests/link/net_buffer_pool_spent/main.ts",
+  "tests/link/net_dispatch/main.ts",
   "tests/link/net_fetch_async/main.ts",
   "tests/link/net_fetch_async_coding/main.ts",
   "tests/link/net_fetch_async_deadline/main.ts",
@@ -149,6 +150,7 @@ const both = [
   "tests/link/net_http_server_block_edges_tls/main.ts",
   "tests/link/net_http_server_caps/main.ts",
   "tests/link/net_http_server_carriers/main.ts",
+  "tests/link/net_http_server_drain_linger/main.ts",
   "tests/link/net_http_server_end_short/main.ts",
   "tests/link/net_http_server_end_unstarted/main.ts",
   "tests/link/net_http_server_flush/main.ts",
@@ -254,6 +256,7 @@ const both = [
   "tests/link/net_serve_burst/main.ts",
   "tests/link/net_serve_deadline/main.ts",
   "tests/link/net_serve_deadline_default/main.ts",
+  "tests/link/net_serve_drain_linger/main.ts",
   "tests/link/net_serve_hangup/main.ts",
   "tests/link/net_serve_head_drain/main.ts",
   "tests/link/net_serve_idle_record/main.ts",
@@ -446,6 +449,8 @@ const callers = [
 
 // Programs that compile `aes.ts` and `chacha20poly1305.ts`.
 const aeads = [
+  "tests/link/net_dispatch/main.ts",
+  "tests/link/net_http_server_drain_linger/main.ts",
   "tests/link/net_request_memory/main.ts",
   "bench/aes-gcm.ts",
   "bench/http-app-carrier.ts",
@@ -743,6 +748,7 @@ const aeads = [
   "tests/link/net_serve_burst/main.ts",
   "tests/link/net_serve_deadline/main.ts",
   "tests/link/net_serve_deadline_default/main.ts",
+  "tests/link/net_serve_drain_linger/main.ts",
   "tests/link/net_serve_hangup/main.ts",
   "tests/link/net_serve_head_drain/main.ts",
   "tests/link/net_serve_idle_record/main.ts",

@@ -34,9 +34,9 @@ PASS  a new connection after the 400: Content-Length is the body's length
 PASS  a new connection after the 400: one Content-Length
 PASS  a new connection after the 400: Server is nish, as main.ts sends it
 PASS  a new connection after the 400: Date is an IMF-fixdate
-PASS  serveOn stops once the client's requests are answered
 PASS  a warmed connection answers 200 requests
 tfb async entry: client: 35 passed, 0 failed, 0 skipped
+PASS  serveOn stops once the client's requests are answered
 PASS  every client check passed
 PASS  the server answered each request once
 PASS  and none of them failed or was turned away
@@ -44,7 +44,6 @@ PASS  the server's arena did not move over the 200 warmed requests
 PASS  a pool asked for 0 slots has one connection
 PASS  and one request in flight
 PASS  the 0-slot pool's client connects
-PASS  the 0-slot server stops after its one answer
 PASS  a pool asked for 0 slots: status 200
 PASS  a pool asked for 0 slots: the body, byte for byte
 PASS  a pool asked for 0 slots: Content-Type
@@ -53,5 +52,6 @@ PASS  a pool asked for 0 slots: one Content-Length
 PASS  a pool asked for 0 slots: Server is nish, as main.ts sends it
 PASS  a pool asked for 0 slots: Date is an IMF-fixdate
 tfb async entry: 0-slot client: 8 passed, 0 failed, 0 skipped
+PASS  the 0-slot server stops after its one answer
 PASS  every 0-slot client check passed
 tfb async entry: 11 passed, 0 failed, 0 skipped

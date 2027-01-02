@@ -96,7 +96,7 @@
  *  instead of the response it was sent: Chromium's `ERR_CONNECTION_RESET` after
  *  an HTTP/2 `GOAWAY`, when its SETTINGS acknowledgement crossed the server's
  *  close. A lingering slot holds no key and no record buffer, asks only to be
- *  read, and gives up past `TLS_TCP_LINGER_LIMIT` bytes.
+ *  read, and gives up past `lingerLimit` bytes, 64 KiB unless it is set.
  *
  *  A connection that failed, whose client sent its own `close_notify` (it writes
  *  nothing after it, RFC 8446 §6.1) or whose client's stream had already ended,
@@ -163,7 +163,7 @@ const TLS_TCP_FROM: i32 = 0
 /** The length of an x25519 private key and of a server random. */
 const TLS_TCP_KEY_SIZE: i32 = 32
 
-/** The most a lingering slot reads and throws away before it is done anyway: 64 KiB. */
+/** `lingerLimit` until it is set: 64 KiB. */
 const TLS_TCP_LINGER_LIMIT: i32 = 65536
 
 /** In `lingered`: a slot that is not lingering. */
@@ -285,6 +285,13 @@ export class TlsTcpServer {
    * timeout off.
    */
   idleTimeout: i32 = 60000
+  /**
+   * The most bytes a lingering slot reads and throws away before it is done
+   * anyway, for every slot; below 0 counts as 0, which the first byte ends.
+   *
+   * @internal Set by `Http1TlsServer` (`nish/net/http1-server`) from its `lingerBytes`.
+   */
+  lingerLimit: i32 = TLS_TCP_LINGER_LIMIT
 
   /**
    * A pool of `size` slots, at least one, serving `config` on `listener`, a
@@ -704,11 +711,11 @@ export class TlsTcpServer {
   /**
    * Reads what a lingering `slot`'s client sends and throws it away, until
    * the socket would block (`TLS_RECORD_WANT_READ`), or its stream ends, the
-   * socket fails or more than `TLS_TCP_LINGER_LIMIT` bytes came
-   * (`TLS_RECORD_DONE`).
+   * socket fails or more than `lingerLimit` bytes came (`TLS_RECORD_DONE`).
    */
   private drain(slot: i32): i32 {
     const fd: i32 = this.fd(slot)
+    const most: i32 = this.lingerLimit > 0 ? this.lingerLimit : 0
     let seen: i32 = this.lingerOf(slot)
     while (seen >= 0) {
       const n: i32 = netRead(fd, this.scratch, TLS_TCP_FROM, toI32(this.scratch.length))
@@ -719,7 +726,7 @@ export class TlsTcpServer {
       // Summed unsigned: `seen` is not negative in the loop and `n` is a
       // positive count, so the sum is below 2^32 and cannot wrap.
       const sum: u32 = n > 0 ? toU32(seen) + toU32(n) : toU32(0)
-      seen = n > 0 && sum <= toU32(TLS_TCP_LINGER_LIMIT) ? toI32(sum) : TLS_TCP_LINGERED
+      seen = n > 0 && sum <= toU32(most) ? toI32(sum) : TLS_TCP_LINGERED
     }
     this.setLinger(slot, seen)
     return TLS_RECORD_DONE
@@ -735,6 +742,17 @@ export class TlsTcpServer {
    */
   lingering(slot: i32): boolean {
     return this.holds(slot) && this.lingerOf(slot) >= 0
+  }
+
+  /**
+   * How many bytes a lingering `slot` has read and thrown away.
+   *
+   * @param slot A slot number, as `accept` answered it.
+   * @returns The count, 0 when the client has sent nothing since; below 0 for a slot that does not linger.
+   * @internal Called by `Http1TlsServer` (`nish/net/http1-server`) to tell a quiet client from one still sending.
+   */
+  drained(slot: i32): i32 {
+    return this.holds(slot) ? this.lingerOf(slot) : TLS_TCP_LINGERED
   }
 
   /** A lingering `slot`'s interest: to be read, or `TLS_RECORD_DONE` once its linger is over. */
