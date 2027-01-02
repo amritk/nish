@@ -996,12 +996,13 @@ if (adapter) {
   for (let hit = 0; hit < 5; hit += 1) { await tap(); await pass(35); }
   bytes.push(memory?.buffer.byteLength);
   const more = sofar();
-  // The tab was away for a minute: one long frame, and then it plays on.
+  // The tab goes away for a minute with the ball in the air: one long frame,
+  // which is one short step to the ball, and then it flies on and lands.
+  await tap();
   clock.step = 60000;
   await presented(1);
   await pass(3);
   const away = sofar();
-  await tap();
   await pass(35);
   const back = sofar();
   const box = canvas.getBoundingClientRect();
@@ -1042,7 +1043,7 @@ if (adapter) {
     parkDetail
   )
   check(
-    "gfx-demos: a minute away from the page's ballpark counts nothing, and a tap after it is still a home run",
+    "gfx-demos: a minute away from the page's ballpark leaves its ball in the air, and it still lands for one home run",
     parkRan && isOnly(parked.away, 0) && isOnly(parked.back, 1),
     parkDetail
   )

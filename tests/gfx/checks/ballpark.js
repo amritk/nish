@@ -67,6 +67,7 @@ const BAD_FLAGS = [
   ["--scale"],
   ["--scale", "0.4"],
   ["--scale", "1.1"],
+  ["--scale", "x"],
 ]
 
 // What the ballpark is made of: the plan's table, a module's names a row. A
