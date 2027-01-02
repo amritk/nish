@@ -40,7 +40,12 @@
  */
 
 import { GFX_APP, GFX_APP_STEP_AT, requestRedraw } from "../gfx/clock"
-import { GFX_FRAMEBUFFER_MAX_LENT, GFX_FRAMEBUFFER_WINDOW, gfxPresentPixels } from "../gfx/framebuffer"
+import {
+  GFX_FRAMEBUFFER_MAX_LENT,
+  GFX_FRAMEBUFFER_WINDOW,
+  gfxPresent,
+  gfxPresentPixels,
+} from "../gfx/framebuffer"
 import { GFX_EVENT_TEXT, GFX_EVENT_WORDS, GFX_INPUT, GFX_TOUCHES, GfxInput, gfxReadInput } from "../gfx/input"
 import { ringFree } from "../host/ring"
 import { rasterFrame } from "../raster"
@@ -420,11 +425,16 @@ export class UiApp {
       // A frame it handed back for good, which nothing has changed since, is still in `pixels`.
       if ((!this.isOnCpu || paint.damageCount > 0 || gpu.isWaiting) && gpu.repaint(paint)) {
         this.isOnCpu = false
+        // The last UI drawn is the one seen: pixels presented before it would cover it.
+        gfxPresent(0, 0)
         return
       }
       if (gpu.isWaiting) {
         // A screen that stands still draws no other frame.
         requestRedraw()
+      } else {
+        // Nor may another UI's frame stay on the GPU, under these pixels.
+        gpu.forget()
       }
       this.wait = shrink < 1 && !gpu.isWaiting ? GPU_WAIT : 0
     }

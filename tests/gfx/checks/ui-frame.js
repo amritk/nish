@@ -9,6 +9,7 @@ import fs from "node:fs"
 import path from "node:path"
 import { spawnSync } from "node:child_process"
 import { withAllowPanics } from "../../allow-panics.js"
+import { mutate } from "./harness.js"
 
 const MOST_DRAWS = 3
 const WARM = 100
@@ -32,32 +33,12 @@ const MUTANTS = [
     edits: [
       [
         "    this.quads = n + 1\n",
-        "    this.quads = n + 1\n    if (n % 1000 === 999) {\n      this.closeBatch()\n    }\n",
+        "    this.quads = n + 1\n    if (n % 1000 === 999) {\n      this.closeBatch(this.quads)\n    }\n",
       ],
     ],
     isBroken: (long) => long.draws > MOST_DRAWS,
   },
 ]
-
-/** A root for the compiler in `to`: this checkout's, with `file` edited. Says why not, or "". */
-const mutate = (root, nish, to, { file, edits }) => {
-  let text = fs.readFileSync(path.join(root, file), "utf8")
-  for (const [was, now] of edits) {
-    if (text.split(was).length !== 2) {
-      return `${JSON.stringify(was)} is not in ${file} exactly once`
-    }
-    text = text.replace(was, () => now)
-  }
-  fs.mkdirSync(path.join(to, "build"), { recursive: true })
-  fs.cpSync(path.join(root, "std"), path.join(to, "std"), { recursive: true })
-  fs.writeFileSync(path.join(to, file), text)
-  // The compiler looks for std/ and runtime/ from where its own file is.
-  fs.copyFileSync(fs.realpathSync(nish), path.join(to, "build/nish"))
-  for (const name of ["runtime", "scripts", "package.json"]) {
-    fs.symlinkSync(path.join(root, name), path.join(to, name))
-  }
-  return ""
-}
 
 // biome-ignore lint/style/noDefaultExport: tests/gfx.js calls each checks module's default export.
 export default ({ root, nish, buildDir, check, skip, shown }) => {
@@ -85,7 +66,7 @@ export default ({ root, nish, buildDir, check, skip, shown }) => {
   // Each build and its runs are one job, and the jobs are run side by side.
   const script = [
     '"$2" $3 -o "$1/ll/" --profile speed --link "$1/scene" > "$1/log" 2>&1 || exit 0',
-    `for n in ${WARM} ${LONG}; do "$1/scene" "$0" $n > "$1/out-$n" 2>> "$1/log" && "$4" "$1/scene" "$0" $n > "$1/held-$n" 2>> "$1/log"; done`,
+    `for n in ${WARM} ${LONG}; do timeout 60 "$1/scene" "$0" $n > "$1/out-$n" 2>> "$1/log" && timeout 60 "$4" "$1/scene" "$0" $n > "$1/held-$n" 2>> "$1/log"; done`,
     "exit 0",
   ].join("\n")
   const jobs = places.flatMap((to, i) =>

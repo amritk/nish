@@ -167,7 +167,7 @@ export default ({ check, skip, shown, root, buildDir }) => {
     return
   }
   const script =
-    'out="$0"; shift; clang "$@" > "$out.log" 2>&1 || exit 0; "$out" > "$out.txt" 2>> "$out.log"; echo done > "$out.built"'
+    'out="$0"; shift; clang "$@" > "$out.log" 2>&1 || exit 0; timeout 60 "$out" > "$out.txt" 2>> "$out.log"; echo done > "$out.built"'
   const quote = (word) => `"${word}"`
   spawnSync("xargs", ["-P", String(AT_ONCE), "-L", "1", "sh", "-c", script], {
     env,

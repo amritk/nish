@@ -40,6 +40,8 @@ const shades = (): Picture => {
 class Scene {
   readonly ui: Ui
   readonly app: UiApp
+  // Another UI that draws in the same frame, before `app`.
+  under: UiApp | null = null
   readonly count: Signal<i32>
   readonly crowd: UiNode[] = []
   readonly who: string[] = []
@@ -62,7 +64,8 @@ class Scene {
     card.child(ui.text('moving').color(0x804020))
     page.child(card)
     this.isStill = kind.startsWith('still')
-    if (this.isStill || kind.startsWith('picture')) {
+    const isOver = kind.startsWith('still-over')
+    if (!isOver && (this.isStill || kind.startsWith('picture'))) {
       const image = ui.image(LARGE, LARGE).width(60).height(60)
       image.picture = shades()
       page.child(image)
@@ -80,8 +83,19 @@ class Scene {
       // A border that ends inside a pixel: a square clip that ends on one needs no room.
       ui.viewport(256, 192, 1.25)
     }
-    if (kind === 'viewport') {
+    if (kind.startsWith('viewport')) {
       ui.viewport(100, 80, 1)
+    }
+    if (isOver || kind.startsWith('still-two')) {
+      const below = makeUi(new Rt())
+      const lower = below.column().background(0x2f6fdf).child(below.text('below'))
+      if (isOver) {
+        // More than one frame uploads it, so this UI is drawn on the CPU while `app` is on the GPU.
+        const large = below.image(LARGE, LARGE).width(60).height(60)
+        large.picture = shades()
+        lower.child(large)
+      }
+      this.under = new UiApp(below)
     }
   }
 
@@ -94,6 +108,10 @@ class Scene {
       for (const one of this.crowd) {
         one.clip(this.frame === FULL_FROM)
       }
+    }
+    const under = this.under
+    if (under !== null) {
+      under.draw()
     }
     this.app.draw()
     this.last = UI_GPU[UI_GPU_SHOW] !== 0 ? 'g' : 'c'
@@ -131,7 +149,7 @@ export const main = (): i32 => {
   app.height = numberAt(args, 3)
   app.frames = numberAt(args, 4)
   app.fakeFrameMs = 1000.0 / 60.0
-  if (kind === 'still-wait') {
+  if (kind.endsWith('-wait')) {
     app.mode = GFX_RUN_WAIT_EVENTS
   }
   if (kind.endsWith('samples')) {

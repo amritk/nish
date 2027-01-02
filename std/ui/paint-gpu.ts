@@ -95,6 +95,8 @@ const FONT_PIXELS: i32 = 3990
 
 // The places for atlases in the glyphs' texture. The first is for what is in none.
 const SLOTS: i32 = 8
+// The rows at the top of the glyph texture that the built-in font's ink takes.
+const INK_ROWS: i32 = 8
 // The glyphs' texture, the one of the small pictures, and the first of one picture.
 const INKS: i32 = 0
 const SHARED: i32 = 1
@@ -149,6 +151,14 @@ const texture = (which: i32, across: i32, down: i32): void => {
       UI_GPU_TEXTURES[at] = across
       UI_GPU_TEXTURES[at + 1] = down
       UI_GPU_TEXTURES[at + 2] = plus(UI_GPU_TEXTURES[at + 2], 1)
+    }
+    // Takes back what waits for the texture as it was.
+    const count = word(UI_GPU_UPLOAD_COUNT)
+    for (let i: i32 = 0; i < count && i < UI_UPLOADS; i++) {
+      const part = i * 6
+      if (UI_GPU_UPLOADS[part] === which) {
+        UI_GPU_UPLOADS[part + 3] = 0
+      }
     }
   }
 }
@@ -214,10 +224,10 @@ export class GpuPainter {
 
   // Which atlas has each place of the glyphs' texture, and the last frame that used it.
   private readonly atlases: (GlyphAtlas | null)[] = new Array<GlyphAtlas | null>(8)
-  private readonly used: i32[] = []
+  private readonly used: i32[] = new Array<i32>(8)
   // Where the next glyph that is in no atlas goes.
   private looseX: i32 = 0
-  private looseY: i32 = 8
+  private looseY: i32 = INK_ROWS
   private looseDown: i32 = 0
   private readonly drawn: Coverage = new Coverage()
   private readonly outline: Outline = new Outline()
@@ -246,9 +256,6 @@ export class GpuPainter {
         setByte(i, toI32(text.charCodeAt(i)))
       }
       setWord(UI_GPU_SHADER, count)
-    }
-    for (let i: i32 = 0; i < SLOTS; i++) {
-      this.used.push(0)
     }
     for (let i: i32 = 0; i < UI_TEXTURES; i++) {
       this.owners.push(-1)
@@ -331,10 +338,15 @@ export class GpuPainter {
   }
 
   private begin(backdrop: i32): boolean {
+    const wasWaiting = this.isWaiting
     this.isKept = false
     this.isWaiting = false
     setWord(UI_GPU_SHOW, 0)
     if (this.width < 1 || !this.isReady()) {
+      return false
+    }
+    // Another painter drew since, and took the textures. Two that take turns would send their pictures for ever.
+    if (wasWaiting && word(UI_GPU_OWNER) !== this.id) {
       return false
     }
     this.frame = this.frame < OPS ? plus(this.frame, 1) : 0
@@ -360,7 +372,7 @@ export class GpuPainter {
     this.opacity = 1
     this.opacityCount = 0
     this.looseX = 0
-    this.looseY = 8
+    this.looseY = INK_ROWS
     this.looseDown = 0
     if (UI_GPU_TEXTURES[2] === 0) {
       this.inks()
@@ -385,9 +397,7 @@ export class GpuPainter {
         this.send(atlas, i)
       }
     }
-    if (this.fits) {
-      this.closeBatch()
-    }
+    this.closeBatch(this.quads)
     if (!this.fits) {
       this.isWaiting = this.hasSent || this.isStale
       return false
@@ -989,18 +999,16 @@ export class GpuPainter {
     this.fetch(one, picture)
     if (this.batch >= 0 && this.batch !== one.texture) {
       // The quad of this picture is the first of the next draw call.
-      this.quads = less(this.quads, 1)
-      this.closeBatch()
-      this.quads = plus(this.quads, 1)
+      this.closeBatch(less(this.quads, 1))
     }
     this.batch = one.texture
     this.four(plus(at, 12), toF64(one.left), toF64(one.top), toF64(picture.width), toF64(picture.height))
   }
 
-  // Ends a draw call before the next quad.
-  private closeBatch(): void {
+  // Ends a draw call before quad `until`.
+  private closeBatch(until: i32): void {
     const first = this.batched
-    if (this.quads <= first) {
+    if (until <= first) {
       return
     }
     const n = this.batches
@@ -1010,10 +1018,10 @@ export class GpuPainter {
     }
     const at = n * 3
     UI_GPU_BATCHES[at] = first
-    UI_GPU_BATCHES[at + 1] = less(this.quads, first)
+    UI_GPU_BATCHES[at + 1] = less(until, first)
     UI_GPU_BATCHES[at + 2] = this.batch < 0 ? SHARED : this.batch
     this.batches = n + 1
-    this.batched = this.quads
+    this.batched = until
   }
 
   // Finds the place of a picture, or gives it one. -1 when there is none now.
@@ -1033,7 +1041,6 @@ export class GpuPainter {
     if (width <= SMALL && height <= SMALL) {
       if (this.packX === 0 && this.packY === 0 && this.packDown === 0) {
         texture(SHARED, UI_PICTURES_SIDE, UI_PICTURES_SIDE)
-        this.drop(SHARED)
       }
       if (plus(this.packX, width) > UI_PICTURES_SIDE) {
         this.packX = 0
@@ -1099,7 +1106,6 @@ export class GpuPainter {
     if (owner >= 0 && owner < toI32(kept.length)) {
       kept[owner].picture = null
     }
-    this.drop(free)
     texture(free, picture.width, picture.height)
     const at = this.entry(picture, free, 0, 0)
     if (free < toI32(owners.length)) {
@@ -1145,17 +1151,6 @@ export class GpuPainter {
     }
     for (let i: i32 = 0; i < toI32(this.atlases.length); i++) {
       this.atlases[i] = null
-    }
-  }
-
-  // Takes back what waits for a texture that is made again.
-  private drop(which: i32): void {
-    const count = word(UI_GPU_UPLOAD_COUNT)
-    for (let i: i32 = 0; i < count && i < UI_UPLOADS; i++) {
-      const at = i * 6
-      if (UI_GPU_UPLOADS[at] === which) {
-        UI_GPU_UPLOADS[at + 3] = 0
-      }
     }
   }
 

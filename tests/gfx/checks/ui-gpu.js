@@ -19,6 +19,7 @@ import { spawnSync } from "node:child_process"
 import { BOTH, compareAll, LIMITS, LOOPED, MIXES, readDrawn } from "../../ui-pixels/compare.js"
 import { decodePng, readPictures } from "../../ui-pixels/png.js"
 import { gfxPrefix } from "./game.js"
+import { mutate } from "./harness.js"
 
 const OVER_PINK = ["corners-changed", "damage-moved", "damage-none", "damage-paint", "damage-shrunk"]
 
@@ -45,7 +46,9 @@ const LOOPS = {
   "other 320 240 4 dynamic": "cccc",
   "other 320 240 4 scene": "cccc",
   "other 320 240 4 post": "cccc",
+  "other 320 240 4 other-samples": "cccc",
   "other 320 240 4 viewport": "cccc",
+  "other 320 240 4 viewport-samples": "cccc",
   // Its 1.4 MB go up in two frames.
   "large 320 240 8 picture": "cggggggg",
   "large 320 240 8 picture-samples": "cccccccc",
@@ -53,6 +56,13 @@ const LOOPS = {
   "still 320 240 8 still": "cggggggg",
   "still 320 240 8 still-wait": "cg",
   "still 320 240 8 still-samples": "cccccccc",
+  // Another UI draws in every frame too, so the picture's upload is never finished. The
+  // painter gives up on it, and asks for no more frames.
+  "still 320 240 8 still-two": "cccccccc",
+  "still 320 240 8 still-two-wait": "cc",
+  // The UI below is still drawn by the CPU painter when the one above is on the GPU.
+  "still 320 240 8 still-over": "gggggggg",
+  "still 320 240 8 still-over-samples": "cccccccc",
   // The app runs again, on a second device.
   "again 320 240 2 twice": "ggcc",
   "again 320 240 2 twice-samples": "cccc",
@@ -195,35 +205,39 @@ const MUTANTS = [
     edit: ["    paint.walk(-1)\n", "    paint.whole()\n    paint.walk(0)\n"],
     isHeld: true,
   },
+  {
+    what: "a painter that lost the textures to another keeps asking for frames",
+    file: PAINTER,
+    edit: [
+      "    if (wasWaiting && word(UI_GPU_OWNER) !== this.id) {",
+      "    if (wasWaiting && word(UI_GPU_OWNER) < 0) {",
+    ],
+    args: "still 320 240 8 still-two-wait",
+    canHang: true,
+  },
+  {
+    what: "another UI's frame stays on the GPU under the pixels of the last UI",
+    file: APP,
+    edit: ["under these pixels.\n        gpu.forget()\n", "under these pixels.\n"],
+    args: "still 320 240 8 still-two",
+  },
+  {
+    what: "pixels presented before a frame of the GPU painter cover it",
+    file: APP,
+    edit: ["      gfxPresent(0, 0)\n", ""],
+    args: "still 320 240 8 still-over",
+  },
 ]
 
 // How many mutants are built at once.
 const AT_ONCE = 3
 
-/** A root for the compiler in `to`: this checkout's, with `file` edited. Says why not, or "". */
-const mutate = (root, nish, to, { file, edit: [was, now] }) => {
-  const text = fs.readFileSync(path.join(root, file), "utf8")
-  if (text.split(was).length !== 2) {
-    return `${JSON.stringify(was)} is not in ${file} exactly once`
-  }
-  fs.mkdirSync(path.join(to, "build"), { recursive: true })
-  fs.cpSync(path.join(root, "std"), path.join(to, "std"), { recursive: true })
-  fs.writeFileSync(
-    path.join(to, file),
-    text.replace(was, () => now)
-  )
-  // The compiler looks for std/ and runtime/ from where its own file is.
-  fs.copyFileSync(fs.realpathSync(nish), path.join(to, "build/nish"))
-  for (const name of ["runtime", "scripts", "package.json"]) {
-    fs.symlinkSync(path.join(root, name), path.join(to, name))
-  }
-  return ""
-}
-
 /** Builds and runs each of MUTANTS, a few at once, and says what each printed. */
 const runMutants = (root, nish, dir, env) => {
   const roots = MUTANTS.map((_, i) => path.join(dir, `mutant-${i}`))
-  const whys = MUTANTS.map((mutant, i) => mutate(root, nish, roots[i], mutant))
+  const whys = MUTANTS.map((mutant, i) =>
+    mutate(root, nish, roots[i], { file: mutant.file, edits: [mutant.edit] })
+  )
   for (const [i, { args, canHang }] of MUTANTS.entries()) {
     if (whys[i] === "") {
       fs.writeFileSync(path.join(roots[i], "program"), args === undefined ? "gpu" : "loop")
@@ -264,6 +278,10 @@ const loopFault = (args, text, samples) => {
     return `${args}: ${who}, not ${LOOPS[args]}`
   }
   const name = args.split(" ")[0]
+  // A divisor makes one pixel of each block of them, so no other run has its picture.
+  if (/(samples|divisor)$/.test(args)) {
+    return readPictures(text).has(name) ? "" : `${args}: no frame`
+  }
   if (samples === undefined || !readPictures(samples).has(name)) {
     return `${args}: no frame of the CPU painter's to compare with`
   }
@@ -274,29 +292,36 @@ const loopFault = (args, text, samples) => {
   return a !== undefined && b !== undefined && a.equals(b) ? "" : `${args}: not the bytes of samples`
 }
 
-/** Runs each of LOOPS in turn, and gives what each printed. */
-const runLoops = (exe, root) =>
-  new Map(
-    Object.keys(LOOPS).map((args) => {
-      const run = spawnSync(exe, args.split(" "), {
-        cwd: root,
-        encoding: "utf8",
-        timeout: 60_000,
-        maxBuffer: 64 * 1024 * 1024,
-      })
-      return [args, run.status === 0 ? run.stdout : `exit ${run.status} ${run.stderr}`]
+/** Runs each of LOOPS, a few at once, and gives what each printed. */
+const runLoops = (exe, root, dir) => {
+  const rows = Object.keys(LOOPS).map((args, i) => ({ args, to: path.join(dir, `loop-${i}`) }))
+  for (const { args, to } of rows) {
+    fs.writeFileSync(`${to}.args`, args)
+  }
+  const script = 'timeout 60 "$0" $(cat "$1.args") > "$1.out" 2> "$1.log"; echo $? > "$1.status"'
+  spawnSync("xargs", ["-P", String(AT_ONCE), "-n", "1", "sh", "-c", script, exe], {
+    cwd: root,
+    input: rows.map(({ to }) => `"${to}"\n`).join(""),
+    encoding: "utf8",
+    timeout: 600_000,
+  })
+  const read = (file) => (fs.existsSync(file) ? fs.readFileSync(file, "utf8") : "")
+  return new Map(
+    rows.map(({ args, to }) => {
+      const status = read(`${to}.status`).trim()
+      return [args, status === "0" ? read(`${to}.out`) : `exit ${status} ${read(`${to}.log`)}`]
     })
   )
+}
 
 // The run that has the same last frame, drawn by the CPU painter.
 const samplesOf = (args, printed) =>
   printed.get(
     args
       .replace(/ plain$/, " samples")
-      .replace(/ twice$/, " twice-samples")
-      .replace(/ srgb$/, " depth")
-      .replace(/ picture$/, " picture-samples")
-      .replace(/ still(-wait)?$/, " still-samples")
+      .replace(/ (srgb|depth|dynamic|scene|post)$/, " other-samples")
+      .replace(/ (twice|picture|viewport|still-over)$/, " $1-samples")
+      .replace(/ still(-two)?(-wait)?$/, " still-samples")
   )
 
 // biome-ignore lint/style/noDefaultExport: tests/gfx.js calls each checks module's default export.
@@ -392,7 +417,7 @@ export default ({ root, nish, buildDir, check, skip, shown }) => {
   if (looped.status !== 0) {
     return
   }
-  const printed = runLoops(loop, root)
+  const printed = runLoops(loop, root, dir)
   const isWrong = Object.keys(LOOPS)
     .map((args) => loopFault(args, printed.get(args), samplesOf(args, printed)))
     .filter((fault) => fault !== "")

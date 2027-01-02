@@ -14,14 +14,9 @@ const BATCH_COUNT = 7;
 const UPLOAD_COUNT = 8;
 const EDITION = 9;
 const SHADER = 10;
-// Its sizes: the floats of a quad and of a clip, and the most of each thing.
+// Its sizes: the floats of a quad and of a clip.
 const QUAD = 32;
-const QUADS = 16384;
 const CLIP = 12;
-const CLIPS = 1023;
-const BATCHES = 256;
-const UPLOADS = 1024;
-const TEXTURES = 16;
 /** The formats that blend as the CPU painter does: an sRGB one mixes light, not numbers. */
 const FORMATS = ["bgra8unorm", "rgba8unorm"];
 
@@ -44,6 +39,12 @@ export const createGfxUi = ({ device, format, storage }) => {
   if (!FORMATS.includes(format) || used <= 0 || used > storage.UI_GPU_BYTES.length) {
     return { draw: () => false, destroy() {} };
   }
+  // The most of each thing is what its table holds. The clips follow 4 floats of the frame's own.
+  const QUADS = storage.UI_GPU_QUADS.length / QUAD;
+  const CLIPS = (storage.UI_GPU_CLIPS.length - 4) / CLIP;
+  const BATCHES = storage.UI_GPU_BATCHES.length / 3;
+  const UPLOADS = storage.UI_GPU_UPLOADS.length / 6;
+  const TEXTURES = storage.UI_GPU_TEXTURES.length / 3;
   // A copy: TextDecoder refuses memory that threads share.
   const code = new TextDecoder().decode(storage.UI_GPU_BYTES.slice(0, used));
   const module = device.createShaderModule({ code });
