@@ -45,6 +45,13 @@ const SHORT_MS: i32 = 200
 /** The longest the three idle runs may still take once the other items are done; one that takes longer is killed. */
 const IDLE_NANOS: i64 = 60000000000
 
+/**
+ * After this long a case takes no more clients. An idle run holds the suite's
+ * output open, so one that outlived a killed parent would keep the suite
+ * waiting for it.
+ */
+const CLIENTS_NANOS: i64 = 90000000000
+
 /** The first argument that makes this program run the idle clients of one carrier. */
 const CASE: string = "idle"
 
@@ -67,15 +74,22 @@ class Unread {
   grown: i64 = 0
 }
 
-/** `count` clients that read what `reads` says of the response at `path`, and leave or are ended for the rest. */
+/**
+ * `count` clients that read what `reads` says of the response at `path`, and
+ * leave or are ended for the rest. The first that does not get its part, or
+ * whose response does not end, is the last one: each after it would wait as long.
+ */
 const takeUnread = (rig: RoundRig, port: i32, path: string, leave: boolean, count: i32, reads: i32): Unread => {
   const seen = new Unread()
+  const stop: i64 = monotonicNanos() + CLIENTS_NANOS
   let first: i64 = 0
-  for (let k: i32 = 0; k < count; k++) {
+  let well: boolean = true
+  for (let k: i32 = 0; k < count && well && monotonicNanos() < stop; k++) {
     const client = new RoundClient(rig, port, path)
     if (reads === READS_PART || (reads === READS_BY_TURNS && k % 2 !== 0)) {
       seen.wanted += 1
-      seen.partial += client.readSome(PART) ? 1 : 0
+      well = client.readSome(PART)
+      seen.partial += well ? 1 : 0
     }
     if (leave) {
       client.close()
@@ -86,6 +100,8 @@ const takeUnread = (rig: RoundRig, port: i32, path: string, leave: boolean, coun
     }
     if (rig.over(port)) {
       seen.ended += 1
+    } else {
+      well = false
     }
     if (!leave) {
       client.close()
