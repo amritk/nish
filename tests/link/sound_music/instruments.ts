@@ -14,9 +14,10 @@ import {
   Timbre,
 } from "nish/sound/instruments"
 import { SOUND_NO_SOUND, SOUND_NOW, SOUND_RATE, SoundWorld } from "nish/sound/mixer"
+import { Tuning } from "nish/sound/parts"
 import { Suite } from "nish/testing"
 import { badSamples, bandDb, cents, loudnessDb, peakOf, pitchOf, sampleAt, spectrum } from "../sound_measure"
-import { apart, heard } from "./listen"
+import { apart, heard, isFinished, isSame, pinned, trials, tuned, tunes } from "./listen"
 
 const ZERO: f64 = 0.0
 const NAN: f64 = ZERO / ZERO
@@ -61,6 +62,30 @@ export const timbreName = (timbre: Timbre): string => {
       return "bells"
     default:
       return "drums"
+  }
+}
+
+/** The name of a drum. */
+const drumName = (drum: Drum): string => {
+  switch (drum) {
+    case Drum.Kick:
+      return "kick"
+    case Drum.Snare:
+      return "snare"
+    case Drum.Clap:
+      return "clap"
+    case Drum.Hat:
+      return "hat"
+    case Drum.OpenHat:
+      return "open hat"
+    case Drum.LowTom:
+      return "low tom"
+    case Drum.HighTom:
+      return "high tom"
+    case Drum.Ride:
+      return "ride"
+    default:
+      return "crash"
   }
 }
 
@@ -203,9 +228,102 @@ const rendering = (t: Suite): void => {
   )
 }
 
+/**
+ * Every drum, a note of every instrument and what an instrument renders, as they
+ * were before `drumHit` took a seed and a tuning.
+ */
+const pins = (t: Suite): void => {
+  pinned(t, "kick", drumHit(Drum.Kick), 21600, 26.617022632522723)
+  pinned(t, "snare", drumHit(Drum.Snare), 15360, -0.26639171171561177)
+  pinned(t, "clap", drumHit(Drum.Clap), 12000, 5.8230626357589035)
+  pinned(t, "hat", drumHit(Drum.Hat), 4800, -0.20703885163948604)
+  pinned(t, "open hat", drumHit(Drum.OpenHat), 24000, -1.6071391312780776)
+  pinned(t, "low tom", drumHit(Drum.LowTom), 24000, 60.26500871033791)
+  pinned(t, "high tom", drumHit(Drum.HighTom), 19200, 113.2033281163799)
+  pinned(t, "ride", drumHit(Drum.Ride), 67200, -0.7365054546962733)
+  pinned(t, "crash", drumHit(Drum.Crash), 86400, -1.4338701094334176)
+  pinned(t, "a bass note", noteSound(Timbre.Bass, 57, 0.5), 24000, -86.33372101543408)
+  pinned(t, "a plucked string note", noteSound(Timbre.Pluck, 57, 0.5), 24000, -1.6303231957462356)
+  pinned(t, "a pad note", noteSound(Timbre.Pad, 57, 0.5), 24000, -1.485248021102372)
+  pinned(t, "a lead note", noteSound(Timbre.Lead, 57, 0.5), 24000, 1.5374916007059323)
+  pinned(t, "an electric piano note", noteSound(Timbre.ElectricPiano, 57, 0.5), 24000, -0.3346216650092867)
+  pinned(t, "a bell note", noteSound(Timbre.Bells, 57, 0.5), 24000, 6.439219802232774)
+  pinned(t, "a kit in a world", played(480000), 24064, 14.291791370065596)
+  const world = new SoundWorld(960000)
+  const lead = new Instrument(Timbre.Lead, 57, 69, 0.5)
+  lead.renderAll(world)
+  world.playNote(lead.soundOf(60), 0, SOUND_NOW, lead.rateOf(60), 0.5, 0.0)
+  pinned(t, "an instrument in a world", heard(world, 24000), 24064, 3.4099336945848884)
+}
+
+/** Whether two sounds are as long as each other and differ somewhere. */
+const differ = (a: f32[], b: f32[]): boolean => a.length === b.length && apart(a, b, 0, toI32(a.length)) > 0.0001
+
+/** What a seed and a tuning do to every drum. */
+const settings = (t: Suite): void => {
+  for (const drum of drums()) {
+    const name = drumName(drum)
+    const cymbal = drum === Drum.Hat || drum === Drum.OpenHat || drum === Drum.Crash
+    const takes: f32[][] = []
+    for (const tuning of trials()) {
+      takes.push(drumHit(drum, 11, tuning))
+    }
+    const plain = drumHit(drum)
+    tunes(t, name, plain, takes, cymbal)
+    const one = drumHit(drum, 1)
+    t.ok(
+      `${name}: a seed is a take`,
+      differ(one, drumHit(drum, 2)) &&
+        differ(one, plain) &&
+        isSame(one, drumHit(drum, 1)) &&
+        isSame(drumHit(drum, 11), plain)
+    )
+    let clean = true
+    for (const seed of [0, -1, 2147483647, -2147483648]) {
+      const xs = drumHit(drum, seed, tuned(4.0, 4.0, 0.25))
+      clean = clean && isFinished(xs) && peakOf(xs) > 0.9
+    }
+    t.ok(`${name}: every seed works`, clean)
+  }
+}
+
+/** The pitches a cymbal rings at. */
+const RINGS: readonly f64[] = [2710.0, 3340.0, 4130.0, 5270.0, 5980.0, 7110.0, 8420.0, 9650.0]
+
+/** Whether a cymbal at a pitch of 0.5 rings at half of each of its pitches, over its hiss. */
+const ringsLower = (drum: Drum): boolean => {
+  const power = spectrum(drumHit(drum, 11, tuned(1.0, 0.5, 4.0)), 0)
+  let all = true
+  for (const ring of RINGS) {
+    const hz = ring * 0.5
+    const over = bandDb(power, SOUND_RATE, hz - 5.0, hz + 5.0) - bandDb(power, SOUND_RATE, hz * 0.97, hz * 0.97 + 10.0)
+    all = all && Math.abs(cents(pitchOf(power, SOUND_RATE, hz * 0.95, hz * 1.05), hz)) < 2.0 && over > 8.0
+  }
+  return all
+}
+
+/** The hiss of a drum from `hz` up to a tenth more, against its highest hiss, in dB. */
+const hiss = (drum: Drum, pitch: f64, hz: f64): f64 => {
+  const power = spectrum(drumHit(drum, 11, tuned(1.0, pitch, 1.0)), 0)
+  return bandDb(power, SOUND_RATE, hz, hz * 1.1) - bandDb(power, SOUND_RATE, 16000.0, 20000.0)
+}
+
+/** The parts of a drum that the middle of its pitches says too little about. */
+const partsOfDrums = (t: Suite): void => {
+  t.ok("a ride and a crash ring at every pitch times the tuning's", ringsLower(Drum.Ride) && ringsLower(Drum.Crash))
+  t.ok(
+    "the hiss of a snare and a ride starts at a pitch times the tuning's",
+    hiss(Drum.Snare, 0.5, 600.0) - hiss(Drum.Snare, 1.0, 600.0) > 6.0 &&
+      hiss(Drum.Ride, 0.5, 3000.0) - hiss(Drum.Ride, 1.0, 3000.0) > 6.0
+  )
+}
+
 export const instruments = (t: Suite): void => {
+  pins(t)
   pitches(t)
   zones(t)
   kit(t)
   rendering(t)
+  settings(t)
+  partsOfDrums(t)
 }
