@@ -49,6 +49,7 @@ import {
   Pluck,
   Sine,
   softClip,
+  Tuning,
   Wave,
 } from "nish/sound/parts"
 
@@ -117,6 +118,11 @@ const TICK: f64 = 1.0 / 48000.0
 const NOTE_PEAK: f64 = 0.5
 /** The peak of a drum, which should stand out. */
 const DRUM_PEAK: f64 = 0.9
+/** The peak of the loudest drum a tuning can make: just under 0.95. */
+const LOUDEST: f64 = 0.949999
+
+/** The seed of the noise in every sound that is not given another. */
+const USUAL_SEED: i32 = 11
 
 const TURN: f64 = 6.283185307179586
 
@@ -199,8 +205,12 @@ const tailOf = (timbre: Timbre): f64 => {
   }
 }
 
-/** What a struck bell or cymbal rings with: its pitches, how long each lasts and how loud it is. */
-const modesFor = (timbre: Timbre, hz: f64, seconds: f64): Modes => {
+/**
+ * What a struck bell or cymbal rings with: its pitches, how long each lasts and
+ * how loud it is. A bell rings at `hz`; a cymbal has pitches of its own, which
+ * `pitch` multiplies.
+ */
+const modesFor = (timbre: Timbre, hz: f64, seconds: f64, pitch: f64): Modes => {
   if (timbre === Timbre.Bells) {
     return new Modes(
       SOUND_RATE,
@@ -211,11 +221,23 @@ const modesFor = (timbre: Timbre, hz: f64, seconds: f64): Modes => {
   }
   return new Modes(
     SOUND_RATE,
-    [2710.0, 3340.0, 4130.0, 5270.0, 5980.0, 7110.0, 8420.0, 9650.0],
+    [
+      2710.0 * pitch,
+      3340.0 * pitch,
+      4130.0 * pitch,
+      5270.0 * pitch,
+      5980.0 * pitch,
+      7110.0 * pitch,
+      8420.0 * pitch,
+      9650.0 * pitch,
+    ],
     [seconds, seconds * 1.1, seconds, seconds * 0.9, seconds, seconds * 0.8, seconds * 0.8, seconds * 0.7],
     [0.5, 0.7, 0.6, 0.9, 0.7, 1.0, 0.8, 0.6]
   )
 }
+
+/** What a tuning multiplies the number of samples by. */
+const lengthening = (tuning: Tuning): f64 => within(tuning.length, 0.25, 4.0, 1.0)
 
 /** One note being worked out, a few blocks at a time. */
 class Maker {
@@ -223,7 +245,11 @@ class Maker {
   private timbre: Timbre
   private note: i32
   private hz: f64
+  /** How long the note lasts, and how long a sample does, before a tuning's `length`: every time below is on that clock. */
   private seconds: f64
+  private tick: f64
+  private pitch: f64
+  private peak: f64
   private at: i32 = 0
   /** The gain the last block ended on. */
   private gain: f64 = 0.0
@@ -240,22 +266,31 @@ class Maker {
   private block: f32[] = silence(BLOCK)
   private other: f32[] = silence(BLOCK)
 
-  /** `out` is written over: it is the note's length, and a caller can use it again for the next note. */
-  constructor(timbre: Timbre, note: i32, out: f32[]) {
+  /**
+   * `out` is written over: it is the note's length, and a caller can use it
+   * again for the next note. `seed` picks the noise. Only a drum heeds the
+   * pitch and loudness of `tuning`, and `out` has to be its `length` times as
+   * long as the note without one.
+   */
+  constructor(timbre: Timbre, note: i32, out: f32[], seed: i32, tuning: Tuning) {
     const drums = timbre === Timbre.Drums
     const hz: f64 = drums ? 100.0 : noteHz(note)
     const seconds = toF64(out.length) * TICK
+    const pitch = within(tuning.pitch, 0.25, 4.0, 1.0)
+    this.tick = TICK / lengthening(tuning)
+    this.pitch = pitch
+    this.peak = drums ? Math.min(DRUM_PEAK * within(tuning.loudness, 0.0, 4.0, 1.0), LOUDEST) : NOTE_PEAK
     this.out = out
     this.timbre = timbre
     this.note = note
     this.hz = hz
-    this.seconds = seconds
-    this.noise = new Noise(SOUND_RATE, 11)
+    this.seconds = toF64(out.length) * this.tick
+    this.noise = new Noise(SOUND_RATE, seed)
     this.pluck = new Pluck(SOUND_RATE, hz, 5)
     if (timbre === Timbre.Pluck) {
       this.pluck.strike(hz, 1.0, seconds * 1.4, 0.35)
     }
-    this.modes = modesFor(timbre, hz, seconds)
+    this.modes = modesFor(timbre, hz, seconds, pitch)
     if (drums || timbre === Timbre.Bells) {
       this.modes.strike(1.0)
     }
@@ -263,12 +298,12 @@ class Maker {
 
   /** Work out the next `samples` or so. True when the note is finished. */
   step(samples: i32): boolean {
-    const { out, block } = this
+    const { out, block, tick } = this
     const size = toI32(out.length)
     let left = samples
     while (left > 0 && this.at >= 0 && this.at < size) {
-      const t = toF64(this.at) * TICK
-      const next = Math.min(t + toF64(BLOCK) * TICK, this.seconds)
+      const t = toF64(this.at) * tick
+      const next = Math.min(t + toF64(BLOCK) * tick, this.seconds)
       const gainTo = this.timbre === Timbre.Drums ? this.beat(t, next) : this.tone(t, next)
       // The very first and last samples are 0, and the gain never steps.
       const ending: f64 = next >= this.seconds ? 0.0 : gainTo
@@ -285,7 +320,7 @@ class Maker {
     if (this.at < size) {
       return false
     }
-    normalise(out, this.timbre === Timbre.Drums ? DRUM_PEAK : NOTE_PEAK)
+    normalise(out, this.peak)
     const end = toI32(out.length) - 1
     if (end >= 0) {
       out[end] = 0.0
@@ -358,12 +393,12 @@ class Maker {
 
   /** The next block of a drum, from `t` to `next` seconds. Gives the gain it should end on. */
   private beat(t: f64, next: f64): f64 {
-    const { block, other, noise, filter, sine, seconds } = this
+    const { block, other, noise, filter, sine, seconds, pitch } = this
     const tail = within((seconds - next) / (seconds * 0.4), 0.0, 1.0, 0.0)
     switch (this.note) {
       case 0: {
         // A pitch that drops fast is a beater hitting a loose skin.
-        sine.fill(block, 48.0 + 190.0 * dying(t, 0.028))
+        sine.fill(block, pitch * (48.0 + 190.0 * dying(t, 0.028)))
         noise.white(other)
         const knock = 0.25 * dying(t, 0.003)
         mixInto(block, other, knock, knock)
@@ -372,16 +407,16 @@ class Maker {
       }
       case 1: {
         noise.white(block)
-        filter.highPass(1300.0, 0.7)
+        filter.highPass(1300.0 * pitch, 0.7)
         filter.run(block)
-        sine.fill(other, 185.0 + 90.0 * dying(t, 0.015))
+        sine.fill(other, pitch * (185.0 + 90.0 * dying(t, 0.015)))
         const skin = 1.5 * dying(t, 0.05)
         mixInto(block, other, skin, skin)
         return dying(next, 0.075) * tail
       }
       case 2: {
         noise.white(block)
-        filter.bandPass(1250.0, 1.1)
+        filter.bandPass(1250.0 * pitch, 1.1)
         filter.run(block)
         // Three quick claps that are not quite together, then the room.
         const claps = dying(next, 0.004) + dying(next - 0.011, 0.004) + dying(next - 0.022, 0.005)
@@ -393,14 +428,14 @@ class Maker {
         noise.white(block)
         this.modes.fill(other)
         mixInto(block, other, 0.25, 0.25)
-        filter.highPass(7200.0, 0.9)
+        filter.highPass(7200.0 * pitch, 0.9)
         filter.run(block)
         return dying(next, closed ? 0.016 : 0.16) * tail
       }
       case 5:
       case 6: {
-        const pitch: f64 = this.note === 5 ? 98.0 : 147.0
-        sine.fill(block, pitch * (1.0 + 0.55 * dying(t, 0.04)))
+        const skinHz = pitch * (this.note === 5 ? 98.0 : 147.0)
+        sine.fill(block, skinHz * (1.0 + 0.55 * dying(t, 0.04)))
         noise.pink(other)
         const skin = 0.3 * dying(t, 0.012)
         mixInto(block, other, skin, skin)
@@ -409,7 +444,7 @@ class Maker {
       case 7: {
         this.modes.fill(block)
         noise.white(other)
-        filter.highPass(6000.0, 0.7)
+        filter.highPass(6000.0 * pitch, 0.7)
         filter.run(other)
         const tick = 1.2 * dying(t, 0.006) + 0.25
         mixInto(block, other, tick, tick)
@@ -417,7 +452,7 @@ class Maker {
       }
       default: {
         noise.white(block)
-        filter.highPass(2600.0, 0.6)
+        filter.highPass(2600.0 * pitch, 0.6)
         filter.run(block)
         this.modes.fill(other)
         mixInto(block, other, 0.3, 0.3)
@@ -430,9 +465,10 @@ class Maker {
 /** How many samples a note of `seconds` has. */
 const lengthOf = (seconds: f64): i32 => toI32(within(seconds, 0.1, 10.0, 1.0) * toF64(SOUND_RATE))
 
-/** Work out a whole note at once. */
-const whole = (timbre: Timbre, note: i32, seconds: f64): f32[] => {
-  const maker = new Maker(timbre, note, silence(lengthOf(seconds)))
+/** Work out a whole note at once. `seconds` is how long it lasts before the `length` of `tuning`. */
+const whole = (timbre: Timbre, note: i32, seconds: f64, seed: i32, tuning: Tuning): f32[] => {
+  const samples = Math.round(toF64(lengthOf(seconds)) * lengthening(tuning))
+  const maker = new Maker(timbre, note, silence(toI32(samples)), seed, tuning)
   // A step of the longest note there is, so the first one finishes it.
   maker.step(480000)
   return maker.out
@@ -453,16 +489,24 @@ export const noteSound = (timbre: Timbre, note: i32, seconds: f64): f32[] => {
   if (timbre === Timbre.Drums) {
     return []
   }
-  return whole(timbre, Math.max(LOWEST_NOTE, Math.min(HIGHEST_NOTE, note)), seconds)
+  return whole(timbre, Math.max(LOWEST_NOTE, Math.min(HIGHEST_NOTE, note)), seconds, USUAL_SEED, new Tuning())
 }
 
 /**
  * One drum of the kit, as mono samples at 48,000 a second.
  *
  * @param drum which drum
- * @returns a new array, which starts and ends on 0 and has a peak of 0.9
+ * @param seed which take of its noise; every value works, and 11 is the one a
+ *   `drumKit` plays. Only the knock at the start of `Drum.Kick`, `Drum.LowTom`
+ *   and `Drum.HighTom` is noise, so their takes are close to each other
+ * @param tuning how to change it; none leaves it as it is
+ * @returns a new array, which starts and ends on 0 and has a peak of 0.9 times
+ *   the `loudness` of `tuning`, or just under 0.95 where that is more
  */
-export const drumHit = (drum: Drum): f32[] => whole(Timbre.Drums, drumNote(drum), drumSeconds(drumNote(drum)))
+export const drumHit = (drum: Drum, seed: i32 = 11, tuning: Tuning | null = null): f32[] => {
+  const note = drumNote(drum)
+  return whole(Timbre.Drums, note, drumSeconds(note), seed, tuning ?? new Tuning())
+}
 
 /**
  * An instrument over a range of notes. Making one works nothing out: `render`
@@ -520,7 +564,7 @@ export class Instrument {
     if (toI32(this.room.length) !== size) {
       this.room = silence(size)
     }
-    const fresh = new Maker(this.timbre, root, this.room)
+    const fresh = new Maker(this.timbre, root, this.room, USUAL_SEED, new Tuning())
     this.maker = fresh
     return fresh
   }
