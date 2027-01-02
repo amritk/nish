@@ -785,33 +785,48 @@ Toolchain: Intel Xeon @ 2.60GHz (4 cores, a shared container), clang/LLVM 18, va
 
 `JsonWriter` copies a quoted key of four bytes or more as words, and ends with one word that overlaps the last, where it finished byte by byte. Counting its quotes and colon, a key of five to seven bytes is two four-byte stores, and one of nine to sixteen is two eight-byte stores. `boolean` and `nullValue` store their word at once instead of going through the string copy. Every store stays inside the bytes the room test covered, and the output is byte-identical.
 
-`bench/json-writer/documents.ts` writes one document at a time into a reused buffer. "Before" is the compiler and library of the section above, and "after" is this change's. The times are medians of twelve interleaved rounds on one CPU (CPU 2) with [min to max], "faster" is the ratio of the two medians, and "base against its copy" is how far the base binary's median is from its own copy's. The last column is the ratio of the medians over 32 random code layouts of the same program, five rounds each.
+`bench/json-writer/documents.ts` writes one document at a time into a reused buffer. "Before" is the compiler and library of `08193140b`, and "after" is this change on top of it. The times are medians of twelve interleaved rounds on one CPU (CPU 2) with [min to max], "faster" is the ratio of the two medians, and "base against its copy" is how far the base binary's median is from its own copy's. The last column is the ratio of the medians over 32 random code layouts of the same program, five rounds each, and **it cannot be rerun from the tree** (below).
 
 | Document | Ir per document, before | After | ns, before | After | Faster | Base against its copy | Over 32 layouts |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| `page`: 50 products, ten keys each | 124,330 | 111,465 | 8,460 [7,929 to 16,397] | 7,797 [7,220 to 10,836] | x1.09 | 1.3% | x1.08 |
-| `keys`: five keys a row, all `null` | 45,472 | 37,172 | 3,270 [3,013 to 4,629] | 2,928 [2,704 to 3,055] | x1.12 | 1.2% | x1.15 |
-| `strings`: short strings, no keys | 16,833 | 16,833 | 1,190 [1,130 to 1,266] | 1,188 [1,110 to 1,555] | x1.00 | 0.3% | x0.99 |
-| `notes`: 60-word texts, two keys each | 99,213 | 97,363 | 7,365 [7,001 to 11,836] | 6,523 [6,271 to 10,110] | x1.13 | 1.0% | x1.03 |
-| `ints`: integers, no keys | 32,386 | 32,386 | 2,510 [2,314 to 4,933] | 2,446 [2,321 to 4,304] | x1.03 | 4.1% | x1.05 |
-| `floats`: decimals, no keys | 39,040 | 39,040 | 4,051 [3,888 to 6,684] | 3,985 [3,852 to 6,878] | x1.02 | 0.2% | x1.01 |
-| `nested`: arrays in objects | 25,861 | 23,646 | 1,750 [1,691 to 4,072] | 1,714 [1,593 to 3,861] | x1.02 | 0.7% | x1.06 |
-| `small`: one object, two keys | 703 | 600 | 46.1 [44.1 to 107.9] | 39.6 [38.3 to 95.5] | x1.16 | 1.5% | x1.16 |
-| `latin`: `page` with non-ASCII text | 129,285 | 116,420 | 8,848 [8,294 to 21,668] | 8,075 [7,595 to 19,795] | x1.10 | 1.8% | x1.08 |
-| `latinnotes`: `notes` with non-ASCII text | 146,162 | 144,312 | 10,915 [10,342 to 11,870] | 9,794 [9,252 to 10,387] | x1.11 | 0.8% | x1.00 |
-| `escaped`: `page` with text that needs escapes | 173,320 | 160,455 | 11,838 [11,100 to 20,527] | 10,712 [10,130 to 23,730] | x1.11 | 1.2% | x1.08 |
-| `escapednotes`: `notes` with text that needs escapes | 612,389 | 610,539 | 51,646 [49,545 to 62,854] | 57,664 [54,557 to 63,096] | x0.90 | 2.3% | x1.00 |
-| `pretty`: `page`, indented | 199,031 | 197,016 | 14,845 [13,947 to 18,051] | 14,867 [13,922 to 30,692] | x1.00 | 0.3% | x1.02 |
+| `page`: 50 products, ten keys each | 124,330 | 111,465 | 7,997 [7,922 to 8,240] | 7,274 [7,206 to 7,529] | x1.10 | 0.2% | x1.08 |
+| `keys`: five keys a row, all `null` | 45,472 | 37,172 | 3,070 [3,019 to 3,334] | 2,747 [2,662 to 2,812] | x1.12 | 0.2% | x1.15 |
+| `strings`: short strings, no keys | 16,833 | 16,833 | 1,107 [1,088 to 1,141] | 1,124 [1,090 to 1,228] | x0.98 | 0.6% | x0.99 |
+| `notes`: 60-word texts, two keys each | 99,213 | 97,363 | 6,817 [6,784 to 7,132] | 6,176 [6,118 to 6,298] | x1.10 | 0.1% | x1.03 |
+| `ints`: integers, no keys | 32,386 | 32,386 | 2,297 [2,225 to 2,416] | 2,302 [2,240 to 2,336] | x1.00 | 2.5% | x1.05 |
+| `floats`: decimals, no keys | 39,040 | 39,040 | 3,806 [3,766 to 4,041] | 3,806 [3,775 to 4,054] | x1.00 | 0.2% | x1.01 |
+| `nested`: arrays in objects | 25,861 | 23,646 | 1,648 [1,632 to 1,690] | 1,585 [1,575 to 2,047] | x1.04 | 0.1% | x1.06 |
+| `small`: one object, two keys | 703 | 600 | 43.8 [43.4 to 45.1] | 37.4 [37.2 to 38.6] | x1.17 | 0.0% | x1.16 |
+| `latin`: `page` with non-ASCII text | 129,285 | 116,420 | 8,274 [8,226 to 8,712] | 7,557 [7,425 to 7,840] | x1.09 | 0.0% | x1.08 |
+| `latinnotes`: `notes` with non-ASCII text | 146,162 | 144,312 | 10,371 [10,260 to 10,547] | 9,250 [9,175 to 9,344] | x1.12 | 0.5% | x1.00 |
+| `escaped`: `page` with text that needs escapes | 173,320 | 160,455 | 11,077 [10,972 to 11,149] | 10,131 [10,059 to 10,327] | x1.09 | 0.1% | x1.08 |
+| `escapednotes`: `notes` with text that needs escapes | 612,389 | 610,539 | 49,728 [49,299 to 50,698] | 54,498 [54,111 to 55,259] | x0.91 | 0.2% | x1.00 |
+| `pretty`: `page`, indented | 199,031 | 197,016 | 13,973 [13,794 to 14,406] | 13,851 [13,740 to 14,230] | x1.01 | 0.1% | x1.02 |
 
 ```bash
-taskset -c 2 node bench/json-writer/run.mjs --documents --rounds 12 --base <the build/nish before this change>
+taskset -c 2 node bench/json-writer/run.mjs --documents --rounds 12 --base <build/nish of a checkout of 08193140b>
 cd build/bench/json-writer    # app is this build, app-base the base
 valgrind --tool=callgrind --callgrind-out-file=page-N.out ./app page N    # N = 20, 120; Ir per document is the difference over 100
 ```
 
-**The gain is in keys, short objects and booleans.** For long text, trust the last column. `escapednotes` is slower in the default layout, past its band, while it runs 1,850 fewer instructions; over 32 layouts of that same program the difference is gone, so the cause is where the functions land, not the work they do. The faster `notes` and `latinnotes` of the default layout are mostly the same effect the other way, and neither is claimed. `ints`, `floats` and `strings` run the same instructions in both builds. The layouts are one-offs on CPUs 1 to 3, and the padded programs are not in the tree.
+**The gain is in keys, short objects and booleans.** `ints`, `floats` and `strings` run the same instructions in both builds, so their times show what code placement alone does here: `strings` reads 1.6% slower, past its band. Long text swings further. `escapednotes` is slower in the default layout, past its band, while it runs 1,850 fewer instructions; over 32 layouts of that same program the difference is gone. The faster `notes` and `latinnotes` of the default layout are mostly the same effect the other way. None of the three is claimed.
 
-**Tried and left out: short strings in overlapping words as well.** Text has to be tested for escapes as it is copied, and a version that did so with overlapping words was slower. Over eight layouts of a scratch copy of the program, `strings` read 0.956x and `page` 0.981x of the base's speed, so strings keep their loop.
+**The 32-layout column cannot be reproduced from this repository.** The padded programs were one-offs, on CPUs 1 to 3, and are not in the tree. They were built before `08193140b` was merged, from the same `std/json.ts` on both sides and with the same instruction count per document as the table's. The claim rests on the default-layout columns and the instruction counts, which the commands above give again.
+
+#### Measured and not kept
+
+**Short strings in overlapping words as well.** Text has to be tested for escapes as it is copied, and a version that did so with overlapping words was slower. Over eight layouts of a scratch copy of the program, `strings` read 0.956x and `page` 0.981x of the base's speed, so strings keep their loop.
+
+**A faster integer writer was not built, because integers are a small part of a request.** The share of a server's CPU that each part of the JSON takes:
+
+| Request | CPU per request | All JSON | Integers | Keys |
+| --- | ---: | ---: | ---: | ---: |
+| `examples/http-app`, `GET /notes`: 30 notes, 1,422 bytes, HTTP/1.1 | 10.2 µs | 11.5% | 1.1% | 3.5% |
+| `bench/httparena`, `GET /json/12`: 2,075 bytes, HTTP/1.1 | 11.7 µs | 17.1% | 3.1% | 7.9% |
+| the same over TLS | 17.7 µs | 11.3% | 2.1% | 5.2% |
+| `examples/http-app`, `GET /notes/3`: one note | 8.5 µs | about 3% | 0.3% | 0.6% |
+
+These are estimates, not timings of a change. Each of the first three rows takes callgrind's instructions per request by function (2,400 requests less 400), turns them into time at the nanoseconds per instruction of the matching document above, and divides by the server's user and system time over five rounds of 60,000 requests. The last row is the plain instruction share scaled by the user share of the CPU, which reads high. The load was 32 keep-alive connections over loopback to one worker, from a Node client on the other cores. The CPU counter ticks every 10 ms, user time ranged by about ±25% between rounds, and system time was 45 to 70% of the whole.
 
 Toolchain: Intel Xeon @ 2.60GHz (4 cores, a shared container), clang/LLVM 18, valgrind 3.22.0, `--profile speed`.
 <!-- json-short-copies:end -->
