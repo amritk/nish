@@ -338,8 +338,9 @@ export const simdSections = () => {
       // WP38 S10: runtime/runtime-chacha20.c runs ChaCha20's keystream eight blocks at
       // once on AVX2, or four on NEON, in place of std/crypto/chacha20poly1305.ts's
       // `chacha20XorInto`. tests/simd/chacha20.c includes the file and holds the kernel to
-      // RFC 8439's block function -- §2.4.2's vector, every length 256..4,096 and some up
-      // to 64 KiB at offsets 0..17 in place and apart, 20,000 fuzzed calls and the guard's
+      // RFC 8439's block function -- §2.4.2's vector, every length 1..4,096 and some up
+      // to 64 KiB at offsets 0..17 in place and apart, every length to 1,024 with the counter
+      // about to wrap, 20,000 fuzzed calls and the guard's
       // every edge -- and checks `nish_chacha20_hw` under each `NISH_CHACHA20`. Where
       // /proc/cpuinfo says the x86-64 CPU has AVX2, the line must name the path.
       const chachaSaid = agree(
@@ -363,13 +364,15 @@ export const simdSections = () => {
 
       // The stack below the kernel's frame holds nothing of the key once it has returned.
       // `nish_chacha20_blocks` spills state words wherever the register allocator puts them,
-      // so `nish_chacha20_burn` zeroes a fixed area below the same stack pointer, and
+      // so `nish_chacha20_burn` zeroes an area below the same stack pointer, the smaller
+      // NISH_CHACHA20_TAIL_BURN when only `nish_chacha20_tail` ran (under 256 bytes), and
       // `nish_chacha20_forget` clears the registers. tests/simd/chacha20-dead-stack.c calls
       // the linked kernel with two keys and compares the dead stack, at every level a profile
       // ships and every CPU level `--cpu` takes, with `-march=haswell`, `znver3` and
       // `x86-64-v4` besides.
       const chachaSource = fs.readFileSync(path.join(root, "runtime", "runtime-chacha20.c"), "utf8")
       const chachaBurn = Number(chachaSource.match(/^#define NISH_CHACHA20_BURN (\d+)$/m)?.[1] ?? 0)
+      const chachaTailBurn = Number(chachaSource.match(/^#define NISH_CHACHA20_TAIL_BURN (\d+)$/m)?.[1] ?? 0)
       const chachaLevels = ["-Oz", "-O2", "-O3"]
       /** A copy of the kernel with `from` replaced by `to`, or null when the source has no `from`. */
       const chachaTwin = (name, from, to, head = "") => {
@@ -380,17 +383,28 @@ export const simdSections = () => {
         fs.writeFileSync(file, head + chachaSource.replace(from, to))
         return file
       }
-      const noBurn = chachaTwin("no-burn", "  nish_chacha20_burn();\n", "  (void)nish_chacha20_burn;\n")
+      const chachaBurnCall =
+        "  nish_chacha20_burn(wide > 0 ? NISH_CHACHA20_BURN : NISH_CHACHA20_TAIL_BURN);\n"
+      const noBurn = chachaTwin("no-burn", chachaBurnCall, "  (void)nish_chacha20_burn;\n")
       const noForget = chachaTwin("no-forget", "  nish_chacha20_forget();\n", "")
       const smallBurn = chachaTwin(
         "small-burn",
         `NISH_CHACHA20_BURN ${chachaBurn}\n`,
         "NISH_CHACHA20_BURN 512\n"
       )
+      const smallTailBurn = chachaTwin(
+        "small-tail-burn",
+        `NISH_CHACHA20_TAIL_BURN ${chachaTailBurn}\n`,
+        "NISH_CHACHA20_TAIL_BURN 64\n"
+      )
       const stained = chachaTwin(
         "stained",
-        "  nish_chacha20_blocks((uint32_t *)(void *)state->data, from, to, (size_t)len);",
-        "  (void)nish_chacha20_blocks;\n  nish_chacha20_stain();",
+        `  if (wide > 0) nish_chacha20_blocks(words, from, to, wide);
+  if (rest > 0) nish_chacha20_tail(words, from + wide, to + wide, rest);
+`,
+        `  (void)nish_chacha20_blocks, (void)nish_chacha20_tail, (void)words, (void)rest;
+  nish_chacha20_stain();
+`,
         "void nish_chacha20_stain(void);\n"
       )
       /** What the dead-stack program prints when it is linked with `kernel`. */
@@ -439,23 +453,33 @@ export const simdSections = () => {
             const dead = chachaDead(chachaKernel, level, march)
             check(
               `simd: chacha20's kernel leaves nothing of the key or keystream in the dead stack ${at}`,
-              /^chacha20 dead stack:( \d+:0){9} differing bytes$/.test(dead),
+              /^chacha20 dead stack:( \d+:0){14} differing bytes$/.test(dead),
               dead
             )
-            const left = chachaDead(stained, level, march, [`-DSTAIN=${chachaBurn}`])
-            check(
-              `simd: chacha20's burn reaches every one of the ${chachaBurn} bytes below the kernel's return address ${at}`,
-              left === `chacha20 dead stack: 0 of ${chachaBurn} stained bytes left`,
-              left
-            )
+            // A call of 256 bytes takes the kernel's burn and one of 63 the tail's. The stain
+            // is also the control for the line above at this level and CPU: 64 bytes more of it
+            // than the burn reaches must be seen.
+            for (const [length, area] of [
+              [256, chachaBurn],
+              [63, chachaTailBurn],
+            ]) {
+              const stain = (bytes) =>
+                chachaDead(stained, level, march, [`-DSTAIN=${bytes}`, `-DSTAIN_LENGTH=${length}`])
+              const left = stain(area)
+              check(
+                `simd: chacha20's burn after ${length} bytes reaches every one of the ${area} bytes below the kernel's return address ${at}`,
+                left === `chacha20 dead stack: 0 of ${area} stained bytes left`,
+                left
+              )
+              const past = stain(area + 64)
+              check(
+                `simd: the stain check after ${length} bytes sees bytes the burn does not reach ${at}`,
+                /: [1-9]\d* of \d+ stained bytes left$/.test(past),
+                past
+              )
+            }
           }
         }
-        const past = chachaDead(stained, "-O2", "", [`-DSTAIN=${chachaBurn + 64}`])
-        check(
-          "simd: the stain check sees bytes the burn does not reach",
-          /: [1-9]\d* of \d+ stained bytes left$/.test(past),
-          past
-        )
         // Only x86-64's baseline is known to spill at every level: a v4 build has registers enough.
         for (const level of process.arch === "x64" ? chachaLevels : []) {
           const dead = chachaDead(noBurn, level, "")
@@ -475,8 +499,8 @@ export const simdSections = () => {
         ...["x86-64-v3", "x86-64-v4", "haswell", "znver3"].map((march) => ctAtLevel(march)),
       ]) {
         const arm = target.name === "aarch64"
-        /** The kernel's largest stack use, the area its burn zeroes, and whether its registers are clear at the return. */
-        const layout = (file, level) => {
+        /** What `kernel` uses of the stack, whether the `define` its burn is given is larger, and whether the registers are clear at the return. */
+        const layout = (file, level, kernel = "nish_chacha20_blocks", define = "NISH_CHACHA20_BURN") => {
           const cc = spawnSync(
             "clang",
             [
@@ -500,7 +524,7 @@ export const simdSections = () => {
               const [, n = 0, shift = 0] = line.match(pattern) ?? []
               return total + Number(n) * 2 ** Number(shift)
             }, 0)
-          const blocks = body("nish_chacha20_blocks")
+          const blocks = body(kernel)
           const calls = blocks.filter((line) => /^(callq?|blr?)\b/.test(line)).length
           const armFrame = /^(?:sub\s+sp, sp, #|st[rp]\s.*\[sp, #-)(\d+)(?:, lsl #(\d+))?/
           // A frame sized at run time is one the listing cannot answer for.
@@ -511,9 +535,12 @@ export const simdSections = () => {
           const frame = arm
             ? sum(blocks, armFrame)
             : 8 * pushes + sum(blocks, /^subq\s+\$(\d+), %rsp/) + below + 31
-          const burn = body("nish_chacha20_burn")
-          const area = arm ? sum(burn, armFrame) : sum(burn, /^subq\s+\$(\d+), %rsp/) - 32
           const xor = body("nish_chacha20_xor")
+          // The burn takes its size in a register: the source's number, which the listing of
+          // the function that calls it must load.
+          const source = file === null ? "" : fs.readFileSync(file, "utf8")
+          const area = Number(source.match(new RegExp(`^#define ${define} (\\d+)$`, "m"))?.[1] ?? 0)
+          const loads = xor.some((line) => new RegExp(`[$#]${area}\\b|#${area / 4096}, lsl #12`).test(line))
           const after = xor.slice(
             xor.findLastIndex((line) => /^(callq?|bl)\s+nish_chacha20_burn$/.test(line)) + 1
           )
@@ -538,9 +565,15 @@ export const simdSections = () => {
             clears.every((line, i) => said[i] === line) &&
             !after.slice(clears.length).some((line) => /[xyz]mm\d|\b[qv]\d/.test(line))
           return {
-            fits: cc.status === 0 && blocks.length > 0 && calls + unsized === 0 && frame > 31 && area > frame,
+            fits:
+              cc.status === 0 &&
+              blocks.length > 0 &&
+              calls + unsized === 0 &&
+              frame > 31 &&
+              loads &&
+              area > frame,
             clear,
-            why: `${cc.stderr}the kernel uses ${frame} bytes and ${calls} calls, the burn zeroes ${area}; after it: ${said.slice(0, 4).join("; ")}`,
+            why: `${cc.stderr}${kernel} uses ${frame} bytes and ${calls} calls, the burn zeroes ${area}${loads ? "" : ", which the listing does not load"}; after it: ${said.slice(0, 4).join("; ")}`,
           }
         }
         for (const level of chachaLevels) {
@@ -552,6 +585,14 @@ export const simdSections = () => {
             `simd: chacha20's burn is larger than the kernel's frame at ${where}, where a twin with 512 bytes is refused`,
             real.fits && !small.fits && smallBurn !== null,
             `${real.why}; the twin: ${small.why}`
+          )
+          const tail = (file) => layout(file, level, "nish_chacha20_tail", "NISH_CHACHA20_TAIL_BURN")
+          const short = tail(chachaKernel)
+          const shortSmall = tail(smallTailBurn)
+          check(
+            `simd: chacha20's burn after a short buffer is larger than the one-block loop's frame at ${where}, where a twin with 64 bytes is refused`,
+            short.fits && !shortSmall.fits && smallTailBurn !== null,
+            `${short.why}; the twin: ${shortSmall.why}`
           )
           check(
             `simd: chacha20's kernel returns with its registers cleared at ${where}, where a twin without the clear is refused`,
@@ -1583,12 +1624,12 @@ export const simdSections = () => {
     }
 
     // runtime/runtime-chacha20.c wipes the stack buffers its kernel owns -- each vector
-    // loop's working words, input block and keystream, NEON's row buffer, the tail's block
-    // and keystream -- with volatile vector stores, as runtime-aes.c does (above). Every
-    // buffer is inlined into `nish_chacha20_blocks`, and clang keeps some wipes as loops, so
-    // the stores are not counted one a buffer: the unit's `clang -O2` IR for each target must
-    // hold at least one volatile zero for each wipe the source spells on that target (eight on
-    // x86-64, six on aarch64), and a twin of the file without `volatile` must hold fewer zero
+    // loop's working words, input block and keystream, NEON's row buffer, the tail's
+    // keystream -- with volatile vector stores, as runtime-aes.c does (above). Every
+    // buffer is in `nish_chacha20_blocks` or `nish_chacha20_tail`, and clang keeps some wipes
+    // as loops, so the stores are not counted one a buffer: the unit's `clang -O2` IR for each target must
+    // hold at least one volatile zero for each wipe the source spells on that target (seven on
+    // x86-64, five on aarch64), and a twin of the file without `volatile` must hold fewer zero
     // stores than the real one has volatile ones, the proof the compiler drops plain ones.
     if (!only || "simd runtime-chacha20 wipe survives -O2".includes(only)) {
       if (!HAS_CLANG) {
@@ -1604,7 +1645,7 @@ export const simdSections = () => {
           twin,
           source.replace(volatileWipe, "nish_chacha20_zeros *v = (nish_chacha20_zeros *)p;")
         )
-        /** `nish_chacha20_blocks`'s body in the `clang -O2` IR of `file` for `triple`. */
+        /** The bodies of `nish_chacha20_blocks` and `nish_chacha20_tail` in the `clang -O2` IR of `file` for `triple`. */
         const xorBody = (file, triple) => {
           const o = spawnSync(
             "clang",
@@ -1622,12 +1663,13 @@ export const simdSections = () => {
             ],
             { cwd: root, encoding: "utf8", maxBuffer: 64 * 1024 * 1024 }
           )
-          const m = /^define[^\n]*@nish_chacha20_blocks\([\s\S]*?\n\}/m.exec(String(o.stdout))
-          return { ok: o.status === 0 && m !== null, why: o.stderr, body: m === null ? "" : m[0] }
+          const bodies =
+            String(o.stdout).match(/^define[^\n]*@nish_chacha20_(?:blocks|tail)\([\s\S]*?\n\}/gm) ?? []
+          return { ok: o.status === 0 && bodies.length === 2, why: o.stderr, body: bodies.join("\n") }
         }
-        // The wipes the source spells: three in each of x86-64's two vector loops and two in
-        // the tail; four in the NEON loop and two in the tail.
-        const sites = { "x86-64": 8, aarch64: 6 }
+        // The wipes the source spells: three in each of x86-64's two vector loops and one in
+        // the tail; four in the NEON loop and one in the tail.
+        const sites = { "x86-64": 7, aarch64: 5 }
         for (const target of CT_TARGETS) {
           const real = xorBody("runtime/runtime-chacha20.c", target.triple)
           const plain = xorBody(twin, target.triple)
@@ -1637,7 +1679,7 @@ export const simdSections = () => {
           ).length
           const want = sites[target.name] ?? 0
           check(
-            `runtime-chacha20.c on ${target.name}: the wipes survive clang -O2 (a volatile zero vector for each of nish_chacha20_blocks's ${want} wipes), where a twin without volatile keeps fewer zero stores`,
+            `runtime-chacha20.c on ${target.name}: the wipes survive clang -O2 (a volatile zero vector for each of the kernel's ${want} wipes), where a twin without volatile keeps fewer zero stores`,
             source.includes(volatileWipe) &&
               real.ok &&
               plain.ok &&
