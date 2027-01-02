@@ -318,12 +318,20 @@ const undoShared =
     return withoutScope(withScope(text, among(lost)), among(gained))
   }
 
-/** Programs where a function that kept what it allocated releases it on its way out. */
+/**
+ * Programs where a function that kept what it allocated releases it on its way out.
+ *
+ * The `bench/gfx-*`, `docs/cookbook/*union*`, `*compact*` and `*union*` rows here and below
+ * come from a `--no-sidecars` run: a default run reports those programs as refused by both.
+ */
 const released = [
   ["bench/awfy/main.ts", "main.ll"],
+  ["bench/gfx-arena/main.ts", "arena-draw.ll"],
+  ["bench/gfx-sprites/main.ts", "main.ll"],
   ["bench/jwt-verify/main.ts", "main.ll"],
   ["bench/postgres/main.ts", "main.ll"],
   ["bench/sound-mixer.ts", "sound-mixer.ll"],
+  ["docs/cookbook/mem-compact-class.ts", "mem-compact-class.ll"],
   ["docs/cookbook/mem-file-per-function.ts", "mem-file-per-function.ll"],
   ["src/break/break.ts", "sound.ll"],
   ["src/break/sound.ts", "sound.ll"],
@@ -345,6 +353,7 @@ const released = [
   ["tests/cases/cg_sec_readdir_pass.ts", "cg_sec_readdir_pass.ll"],
   ["tests/cases/cg_sec_readdir_pass_unwrap.ts", "cg_sec_readdir_pass_unwrap.ll"],
   ["tests/cases/cg_sec_readdir_pass_value.ts", "cg_sec_readdir_pass_value.ll"],
+  ["tests/cases/compact_no_stack.ts", "compact_no_stack.ll"],
   ["tests/cases/destructure_zero_cost.ts", "destructure_zero_cost.ll"],
   ["tests/cases/dyn_no_store.ts", "dyn_no_store.ll"],
   ["tests/cases/dyn_places.ts", "dyn_places.ll"],
@@ -352,6 +361,7 @@ const released = [
   ["tests/cases/dyn_unfollowed.ts", "dyn_unfollowed.ll"],
   ["tests/cases/explain_memory_calls.ts", "explain_memory_calls.ll"],
   ["tests/cases/ffi_bytes.ts", "ffi_bytes.ll"],
+  ["tests/cases/ffi_c_union_escape.ts", "ffi_c_union_escape.ll"],
   ["tests/cases/ffi_handle_owned.ts", "ffi_handle_owned.ll"],
   ["tests/cases/ffi_owned_string.ts", "ffi_owned_string.ll"],
   ["tests/cases/ffi_string_async_loop.ts", "ffi_string_async_loop.ll"],
@@ -373,12 +383,14 @@ const released = [
   ["tests/cases/mem_stack_escape.ts", "mem_stack_escape.ll"],
   ["tests/cases/mem_using_arena_payload_old.ts", "mem_using_arena_payload_old.ll"],
   ["tests/cases/nullish_nullable_escapes.ts", "nullish_nullable_escapes.ll"],
+  ["tests/cases/panics_ffi_union_tag.ts", "panics_ffi_union_tag.ll"],
   ["tests/cases/perf_arena_unbounded_quiet.ts", "perf_arena_unbounded_quiet.ll"],
   ["tests/cases/perf_collections_quiet.ts", "perf_collections_quiet.ll"],
   ["tests/cases/perf_kept_memory.ts", "perf_kept_memory.ll"],
   ["tests/cases/perf_kept_memory_direct.ts", "perf_kept_memory_direct.ll"],
   ["tests/cases/region_copied_churn.ts", "region_copied_churn.ll"],
   ["tests/cases/res_let_reassign.ts", "res_let_reassign.ll"],
+  ["tests/cases/union_arena.ts", "union_arena.ll"],
   ["tests/cases/union_narrowing_paths.ts", "union_narrowing_paths.ll"],
   ["tests/differential/corpus/arr_2d.ts", "arr_2d.ll"],
   ["tests/link/async_await_all_lanes/main.ts", "main.ll"],
@@ -438,7 +450,9 @@ const released = [
 /** Programs where a function releases what it allocated, and its caller, with nothing left to release, has no scope any more. */
 const moved = [
   ["bench/awfy/main.ts", "bounce.ll"],
+  ["bench/gfx-arena/main.ts", "arena-run.ll"],
   ["bench/runtime-copies/main.ts", "main.ll"],
+  ["docs/cookbook/decl-union-generic.ts", "decl-union-generic.ll"],
   ["tests/cases/arr_sort_loop_again.ts", "arr_sort_loop_again.ll"],
   ["tests/cases/arr_sort_loop_again_kept.ts", "arr_sort_loop_again_kept.ll"],
   ["tests/cases/ffi_string_return.ts", "ffi_string_return.ll"],
@@ -474,6 +488,8 @@ const moved = [
 
 /** Programs where only the second half shows: a function calls one that releases its own memory, and has nothing left to release. */
 const emptied = [
+  ["bench/gfx-arena/main.ts", "main.ll"],
+  ["bench/gfx-sprites/main.ts", "gfx.ll"],
   ["tests/cases/mem_result_payload_holder_cycle.ts", "mem_result_payload_holder_cycle.ll"],
   ["tests/link/async_cancel/main.ts", "main.ll"],
   ["tests/link/async_fd_reuse/main.ts", "main.ll"],
@@ -488,11 +504,15 @@ const emptied = [
   ["tests/link/thread_channel_string_many/main.ts", "threads.ll"],
 ]
 
-/** Programs where a loop releases what one pass allocated, and did not. */
+/**
+ * Programs where a loop releases what one pass allocated, and did not. In
+ * `union_generic_escape.ts` the pass calls `probe`, which has a scope now.
+ */
 const passed = [
   ["bench/quic-goodput.ts", "quic-goodput.ll"],
   ["src/compile.ts", "tools_schema_cli.ll"],
   ["src/tools/schema/cli.ts", "cli.ll"],
+  ["tests/cases/union_generic_escape.ts", "union_generic_escape.ll"],
 ]
 
 /** Programs where only the size of an `async` frame moved, because it embeds the frame of a task whose arena mark moved. */
