@@ -10931,3 +10931,40 @@ rows. On `airflow-compose.yaml` `walk` it is 1.91x as fast as `@amritk/yaml`
 under Node, so **the target of 2x is not met on that row**. Before
 the scans, `nish/yaml` was 1.27x as fast there in the earlier run.
 <!-- yaml-compare:end -->
+
+## HTTP field checks sixteen octets at a time
+
+Not measured by `bench/run.mjs`, which carries this section over unchanged.
+
+Every HTTP/2 and HTTP/3 server and client in `std/net` checks each field name
+and value it reads. `std/net/http-fields.ts` now looks a name octet up in a
+bitmap and checks a value of 16 octets or more sixteen at a time. What is
+accepted and refused does not change.
+
+Instructions for one `HttpFields.readRequest` over a decoded field section,
+Callgrind 3.22, `--number-mode i32 --profile speed`, the difference between a
+run with 20,000 more calls and one without, divided by 20,000:
+
+| Field section | Before | After |
+| --- | ---: | ---: |
+| 5 fields: four pseudo-headers and a short `user-agent` | 1,379 | 1,132 |
+| 9 fields: a gRPC call with a deadline | 2,458 | 2,110 |
+| a Chromium page request | 6,345 | 4,057 |
+
+Server CPU for one request, 20 interleaved rounds in rotated order of 2 s each,
+on an Intel(R) Xeon(R) Processor @ 2.10GHz with 4 CPUs shared with the load
+generator (h2load 1.69.0: 32 connections of 8 streams over TLS, sending a
+browser's headers to a mix of paths), clang 18.1.3. The base is `b05aef39e`,
+and the copy is a byte-identical copy of its binary. A ratio is the median of the rounds'
+ratios to the base, with its 95% interval from resampling the rounds; below 1
+is less CPU:
+
+| Build | ns per request | Ratio | Rounds below the base |
+| --- | ---: | ---: | ---: |
+| base | 16,830 | | |
+| copy | 16,790 | 0.999 (0.975–1.021) | 10 of 20 |
+| this change | 16,268 | 0.973 (0.933–0.998) | 15 of 20 |
+
+That shape was chosen for the 20 rounds after a first table of six rounds over
+twelve shapes, so read it as an indication. Short headers, HTTP/1.1, HTTP/3 and gRPC showed
+no change outside the noise, and none is claimed for them.
