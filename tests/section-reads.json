@@ -19346,6 +19346,8 @@
         "tests/cases/reject_using_arena_payload_argv_callee.ts",
         "tests/cases/reject_using_arena_payload_callee.err",
         "tests/cases/reject_using_arena_payload_callee.ts",
+        "tests/cases/reject_using_arena_payload_captured.err",
+        "tests/cases/reject_using_arena_payload_captured.ts",
         "tests/cases/reject_using_arena_payload_holder.err",
         "tests/cases/reject_using_arena_payload_holder.ts",
         "tests/cases/reject_using_arena_payload_old.err",

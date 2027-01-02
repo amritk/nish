@@ -170,11 +170,12 @@ The flag does not change the program it builds. The rules are in
 ### A function that gives its memory back
 
 When the compiler refuses a `using a = arena()` block, move the work of the
-pass into a function of its own. A function gives back everything it allocated when it returns, as
-long as all of these hold:
+pass into a function of its own. A function gives back everything it allocated
+when it returns, as long as all of these hold:
 
 - it takes only numbers, booleans, enums, strings, objects whose every field is
-  a number, a boolean or an enum, or a `Result` of those;
+  a number, a boolean or an enum, or a `Result` of those, and the same goes for
+  each variable it reads from a function around it;
 - it answers a number, a boolean, an enum or nothing;
 - neither it nor anything it calls starts an async task, uses a
   [region](regions.md) or hands `process.argv` to a function, and the program
@@ -191,11 +192,13 @@ const labelLength = (n: i32): i32 => {
 };
 
 export const main = (): i32 => {
-  let total = 0;
+  let long = 0;
   for (let i = 0; i < 1000000; i++) {
-    total = (total + labelLength(i)) % 1000;
+    if (labelLength(i) > 4) {
+      long++;
+    }
   }
-  console.log(`${total}`);
+  console.log(`${long}`);
   return 0;
 };
 ```
