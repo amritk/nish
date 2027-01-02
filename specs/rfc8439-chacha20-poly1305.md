@@ -218,6 +218,8 @@ Untested: timing is not observable by a functional test; nish checks it on the e
 
 Out of scope: chacha20HeaderMask, QUIC header protection, specified by RFC 9001, not by RFC 8439
 
+Out of scope: chacha20Poly1305SealInPlace, chacha20Poly1305Seal writing over its own plaintext, which RFC 8439 does not describe apart; a vector states an answer, not what an argument becomes. tests/link/crypto_chacha20poly1305 holds it to chacha20Poly1305Seal at every length from 0 to 1,100
+
 # Properties
 
 ~~~ ts-property
