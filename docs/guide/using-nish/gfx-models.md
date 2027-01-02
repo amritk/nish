@@ -346,7 +346,7 @@ Some curves do not suit these shapes:
   on its back, as a track in a loop does. On a closed curve that comes home with it
   still on its back, it turns over in its last step.
 - Where a curve passes close to straight up or down, a ribbon or a trough can swing far
-  round within a few steps. It does in a loop that leans a little to one side.
+  round within a few steps.
 
 ## Many shapes in one mesh
 

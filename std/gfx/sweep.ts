@@ -72,8 +72,8 @@ const MOST_LINES: i32 = 100000
  * does not twist. On a closed curve, what they are out by at the end is spread
  * over the whole of it. The picture goes once round, its two sides meeting
  * underneath where the curve starts, or where it is first not steep when it starts within
- * about 6 degrees of straight up or down. On a closed curve that starts so, the spreading
- * turns them a little from there. Each end shows the disc that fits in the whole picture.
+ * about 6 degrees of straight up or down. On a closed curve the
+ * spreading can turn them from there. Each end shows the disc that fits in the whole picture.
  *
  * @param curve what it follows, from a maker of `nish/gfx/curve`
  * @param radius from the curve to the surface
@@ -148,7 +148,7 @@ export const tubeShape = (curve: GfxCurve, radius: f32, along: i32, around: i32)
  * one that has the strip facing up where the curve is first not steep.
  *
  * Where a curve passes close to straight up or down, the level side can swing far round
- * within a few steps, as it does in a loop that leans a little to one side.
+ * within a few steps.
  *
  * The picture's left side is to the right of someone who travels along the curve, and its
  * upper edge is at the start, so it is upright for someone who looks back.
