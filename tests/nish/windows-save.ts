@@ -4,8 +4,9 @@
 // file natively. What only Windows answers is here: the folder, a rename onto a
 // file that exists, and a later run that reads what an earlier one kept.
 // tests/host-save/desktop.mjs runs the rest on Linux.
-// It runs twice, in this order: with no argument it writes a save and leaves
-// it there, and with `again` it reads that save back and removes it.
+// It runs twice, in this order: with `keep` it writes a save and leaves it
+// there, and with `again` it reads that save back and removes it. Anything else
+// fails, so a caller that loses the argument cannot run `keep` twice and pass.
 // The answer is the exit status: 0, or the number of the first check that
 // failed, with a line on stderr naming it.
 
@@ -75,8 +76,12 @@ export const main = (): number => {
   }
   const folder: string = `${data}\\nish\\${NAME}`;
   const file: string = `${folder}\\save.txt`;
-  if (process.argv.length > 1 && process.argv[1] === "again") {
+  const run: string = process.argv.length > 1 ? process.argv[1] : "";
+  if (run === "again") {
     return readAgain(file);
+  }
+  if (run !== "keep") {
+    return fail(12, `the argument is "${run}", not keep or again`);
   }
   // An earlier run that was stopped may have left some.
   const before: number = leftovers(folder);

@@ -1724,7 +1724,7 @@ exec "${path.join(shims, "recording-cc")}" "$@"
           src: "windows-save.ts",
           exe: "nish_save.exe",
           what: "nish/host/save keeps a save under %APPDATA%, and a second run reads it",
-          runs: [[], ["again"]],
+          runs: [["keep"], ["again"]],
         },
       ]
       /** The argument list of each run of a harness, in order. */
