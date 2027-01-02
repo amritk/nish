@@ -363,7 +363,8 @@ const uiTrees = words(`
   bind_dirty bind_refs bind_scopes bind_setters bind_styles input_controls layout_absolute layout_align
   layout_aspect layout_baseline layout_box layout_chrome layout_content layout_dirty layout_flex
   layout_gap layout_justify layout_lines layout_margin layout_measure layout_mixed layout_sizes
-  scenario_hud scenario_input scenario_list scenario_theme tokens_swap
+  scenario_hud scenario_input scenario_list scenario_theme text_input_edit text_input_frames
+  text_input_memory text_input_outside tokens_swap
 `).map((name) => `tests/cases/ui_${name}/main`)
 
 const unlisted = "The exports of a file the build does not name are left out."
