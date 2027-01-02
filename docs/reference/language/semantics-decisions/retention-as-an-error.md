@@ -49,11 +49,11 @@ export const main = (): i32 => {
 Use the flag in the build of any program that runs for a long time. The [Memory
 model](../memory-model.md) explains when memory is given back.
 
-## The six warnings it turns into errors
+## The five warnings it turns into errors
 
 Memory that stays allocated after nothing can reach it is returned when `main`
 does in a command-line tool, and in a server it grows until the process is
-killed. Six performance warnings are exactly that finding, and
+killed. Five performance warnings are exactly that finding, and
 **`--deny-retention`** makes each of them an error (NL2462) in the program's own
 modules:
 
@@ -64,7 +64,6 @@ modules:
 | NL9011, a loop that leaves a callee's memory behind | what the callee left on every pass |
 | NL9016, an allocation dropped on every pass | the value each pass replaced |
 | NL9018, a pass of an unbounded loop that keeps what it allocates | the temporary each pass built, for as long as the loop runs |
-| NL9019, a function that keeps memory on every call | what each call a loop makes keeps |
 
 ## What the error says
 
@@ -73,8 +72,8 @@ the rule that found it, so it names the same rewrite:
 `` `--deny-retention` refuses this NL9016 finding, because the arena memory it describes stays allocated after nothing in the program can reach it any more: `last` is given a new allocation on every pass of this loop … ``
 (`tests/cases/reject_deny_retention_pass_drop`, `reject_deny_retention_drop`,
 `reject_deny_retention_loop`, `reject_deny_retention_concat`,
-`reject_deny_retention_unbounded_pass`, `reject_deny_retention_kept`, and for
-a `Result` assigned over another, `reject_deny_retention_result_drop` and
+`reject_deny_retention_unbounded_pass`, and for a
+`Result` assigned over another, `reject_deny_retention_result_drop` and
 `reject_deny_retention_result_reassign`). The warning it
 restates is not printed as well, and `--no-warn-performance` does not
 silence the error.
@@ -88,7 +87,7 @@ cannot change that code (`tests/link/deny_retention_dependency`).
 
 ## What it does not promise
 
-**What it does not promise.** The six warnings are conservative in the
+**What it does not promise.** The five warnings are conservative in the
 direction of silence: each fires only where the compiler can name the memory
 and the rewrite, so a program it accepts can still retain memory in a shape
 no rule recognises ([wp6-memory.md](https://github.com/amritk/nish/blob/main/docs/wp6-memory.md), "Left out"). Nor does it

@@ -375,49 +375,6 @@ Not reported for:
 It reads the `"accumulates"` fact `--emit-arena` prints, then keeps only
 the temporaries a pass drops, and changes no byte of the IR.
 
-### A function that keeps memory on every call
-
-**a function that keeps memory on every call** (NL9019) — a function that keeps
-an allocation of its own past the call (a local assigned more than once, or an
-array of its own; a value it only hands to a function's parameter does not
-count, nor does one it only places in an array or object literal that is itself
-handed to a parameter or to `spawnSync`, or only reads in place, as in
-`[a, b].join(",")`), so that it has no arena scope of its own, and that a loop
-pass which releases nothing calls directly.
-
-Every pass adds the allocation the call kept, and nothing releases it while the
-loop runs. Reported once, at the function's declaration, naming the line of the
-first allocation it holds; the hints are a `const` per value, a block that opens
-with [`using a = arena()`](../builtins.md#using-a--arena) around the work, or a region for
-what must outlive the call (`tests/cases/perf_kept_memory`).
-
-The rule counts passes, not their number: a short fixed loop such as
-`for (let i = 0; i < 3; i++)` warns as an unbounded one does. Not reported when
-the function returns a value that is not a number, a boolean, an enum or
-nothing, because then its caller owns the memory; when it manages the arena
-itself, feeds tasks, or fills a parameter; when it is a constructor reached by
-`new`; or when every loop that calls it releases what it kept — a pass with a
-scope of its own, or a call inside a `using a = arena()` block.
-
-A loop nested in such a block, or in a pass of an outer loop that has a scope of
-its own, counts as released, because the memory goes back when that block or
-pass ends: a block around a loop that never ends silences the warning without
-bounding the growth.
-
-Only a loop's direct callees are judged, each on its own allocations: memory
-kept deeper in the chain, behind a direct callee that answers memory, is not
-this warning's, and [`--explain-memory`](explaining-kept-memory.md) lists it
-(`tests/cases/perf_kept_memory_quiet`). No call is excused for the object it
-receives: a function that does its work once, behind a guard on a field
-(`if (s.ready) return; s.ready = true`), still warns when it keeps an array of
-its own, because the rule does not prove which object reaches it on each pass;
-open a block with `using a = arena()` around that work
-(`tests/cases/perf_kept_memory_direct`).
-
-A value handed to a callee's parameter is not counted as kept even when the
-callee stores it into something older (`add(list, makeItem())`): this rule does
-not report that retention.
-
 ### A constant that does not fit
 
 **a constant computed with overflow** — a `+`, `-` or `*` over decimal literals

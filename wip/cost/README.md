@@ -17,6 +17,10 @@ Rerun: `python3 wip/cost/run.py BASE_NISH NEW_NISH OUTDIR [ROUNDS] [REQUESTS] [C
 | | base2 | 19.92 [14.91..22.10] | 145.2 | 352.7 | 856,580 | 0.910 [0.562..1.060] |
 | | new | 13.27 [11.33..14.89] | 94.0 | 252.5 | 2,800 | 0.585 [0.495..0.690] |
 
+`reply` (a helper takes the server and sends; stays open), 7 rounds of 20,000 requests: CPU 19.57
+[19.38..20.89] to 19.79 [16.11..19.96] us, paired 1.004 [0.823..1.013], base2 0.991 [0.947..1.031];
+p50 141.1 to 141.9 us, p99 314.5 to 318.7 us; peak 173,508 to 173,500 KiB. Both keep about 8 KiB a request.
+
 ## The same, 1 connection, 7 rounds of 20,000 requests
 
 | Route | Side | CPU us/request | p50 us | p99 us | Peak KiB | Paired CPU |
@@ -35,7 +39,9 @@ Rerun: `python3 wip/cost/run.py BASE_NISH NEW_NISH OUTDIR [ROUNDS] [REQUESTS] [C
 | width, scoped on both, 20M calls, 15 rounds | 324.2 [320.5..334.9] | 1.006 [0.972..1.085] | 313.0 [309.2..349.9] | 0.971 [0.927..1.067] |
 | labels, newly scoped, 2M calls, 21 rounds | 275.4 [273.7..289.4] | 0.999 [0.952..1.036] | 282.3 [279.3..285.4] | 1.024 [0.970..1.041] |
 
-`labels` pays about 3.5 ns a call of about 138 ns.
+| rare, newly scoped, 40M calls of which one in 65,536 allocates, 21 rounds | 306.2 [302.7..397.4] | 1.001 [0.779..1.121] | 308.1 [305.6..349.2] | 1.005 [0.776..1.153] |
+
+`labels` pays about 3.5 ns a call of about 138 ns. `rare` is within noise.
 
 ## Compiling
 

@@ -502,44 +502,10 @@ this loop keeps what each pass allocates until the memory of `drain`'s caller is
 The message of a warning `--no-warn-performance` turns off contains:
 
 ```log
-…keeps an allocation on every call and runs on every pass of a loop that releases nothing…
+…keeps an allocation on every call and runs on every pass of a loop that releases nothing
 ```
 
-[`nl9019_kept_memory.ts`](https://github.com/amritk/nish/blob/main/tests/wordings/nl9019_kept_memory.ts):
-
-```ts
-// NL9019: a function a loop runs on every pass keeps an allocation each call
-// (a `let` given a second string), and the loop's passes release nothing.
-const relabel = (n: i32): i32 => {
-  let s = "none";
-  if (n > 2) {
-    s = `b${n}`;
-  }
-  return s.length;
-};
-
-export const labels = (rows: i32): i32 => {
-  const out: string[] = [];
-  for (let i = 0; i < rows; i++) {
-    out.push(`${relabel(i)}`);
-  }
-  return out.length;
-};
-
-// What NL9019 judges: only a function a loop pass that releases nothing calls
-// directly, each on what it allocates itself; a call inside an arrow function
-// in the loop is not the pass's own and is not judged. Memory kept deeper in the call
-// chain, behind a direct callee that returns memory, is not reported here:
-// `nish --explain-memory` names the loop that keeps it. A direct callee that
-// does its work only once, behind a guard, still warns when it keeps an array
-// of its own. A constructor reached by `new` is never reported, and a loop
-// inside a `using a = arena()` block, or inside an outer pass with a scope of
-// its own, counts as released.
-```
-
-```log
-`relabel` keeps an allocation on every call and runs on every pass of a loop that releases nothing, so the memory it keeps grows with every pass: the first allocation it holds is on line 6, where this analysis does not prove it dead when the function returns (a local assigned more than once, or an array of its own). Give each value its own `const`, open a block with `using a = arena()` around the work, or keep what must outlive the call in a region
-```
+**Retired**: `keeps an allocation on every call and runs on every pass of a loop that releases nothing`; a function that keeps none of its own allocations past its return, and answers no memory, releases them when it returns now (tests/cases/perf_kept_memory, perf_kept_memory_direct)
 
 ## NL9020
 

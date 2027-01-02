@@ -14,9 +14,9 @@ const labels = (n: i32): i32 => {
 // pays for the scope and gets nothing for it. Too big to be inlined everywhere.
 const check = (n: i32, lo: i32, hi: i32): i32 => {
   if (n % 65536 === 7) {
-    const seen: i32[] = []
+    const seen: string[] = []
     for (let k: i32 = 0; k < hi; k++) {
-      seen.push(k)
+      seen.push(`k${n}`)
     }
     return seen.length
   }
