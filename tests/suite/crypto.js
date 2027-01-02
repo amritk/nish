@@ -7,7 +7,7 @@ import os from "node:os"
 import path from "node:path"
 import { pathToFileURL } from "node:url"
 import { CT_TARGETS, ctSpecs, ctViolations, functionBody } from "../ct-asm.js"
-import { ctAtLevel, ctTargetName, moduleReadings } from "../ct-asm-runtime.js"
+import { ctAtLevel, ctTargetName, moduleReadings, weightedAsm } from "../ct-asm-runtime.js"
 import { missingTools as ctMemcheckMissing, runCtMemcheck } from "../ct-memcheck.js"
 import { runWipeChecks } from "../wipes/index.js"
 import {
@@ -1635,37 +1635,6 @@ export const cryptoChecksSections = () => {
               maxBuffer: 64 * 1024 * 1024,
             }
           )
-        /**
-         * The assembly of `ll` when a profile has said that every `select` the
-         * optimizer leaves goes one way all but always: `-O3`, then that weight on each
-         * one, then code generation alone. It is the worst a `--pgo-use` build can be
-         * told, and a `select` on a secret that stays a `cmov` without a profile may
-         * become a branch here. One direction is enough: the backend compares the
-         * likelier side with a threshold, whichever side that is. Null with clang's
-         * answer when a step fails; `weighted` counts the selects given a weight.
-         */
-        const weightedAsm = (ll, triple, flags = []) => {
-          const clang = (args, input) =>
-            spawnSync(
-              "clang",
-              ["-O3", "-S", "-Wno-override-module", `--target=${triple}`, ...flags, ...args, "-o", "-"],
-              { input, encoding: "utf8", maxBuffer: 64 * 1024 * 1024 }
-            )
-          const ir = clang(["-emit-llvm", "-x", "ir", "-"], ll)
-          if (ir.status !== 0) {
-            return { asm: null, weighted: 0, problem: ir.stderr }
-          }
-          let weighted = 0
-          const text = ir.stdout.replace(/^\s+%\S+ = select (?:fast )?i1 .*$/gm, (line) => {
-            weighted += 1
-            return `${line.replace(/, !(?:prof|unpredictable) !\d+/g, "")}, !prof !987654`
-          })
-          const asm = clang(
-            ["-Xclang", "-disable-llvm-passes", "-x", "ir", "-"],
-            `${text}\n!987654 = !{!"branch_weights", i32 2147483647, i32 1}\n`
-          )
-          return { asm: asm.status === 0 ? asm.stdout : null, weighted, problem: asm.stderr }
-        }
         // Each fixture is read at the baseline on both targets, and on x86-64 again at
         // the one level `--cpu` accepts (docs/LANGUAGE.md, "The CPU level"), since a
         // program linked with `--cpu x86-64-v3` runs that assembly instead (CT-16).
@@ -1730,20 +1699,19 @@ export const cryptoChecksSections = () => {
             // failures are left out: what each must fail on is pinned above.
             const kept = specs.filter((sp) => sp.problems.length === 0 && sp.expect === null)
             if (kept.length > 0) {
-              const profiled = weightedAsm(fs.readFileSync(ll, "utf8"), target.triple, target.flags)
-              const broken =
-                profiled.asm === null
-                  ? [`clang failed: ${profiled.problem}`]
-                  : kept.flatMap((spec) => {
-                      const body = functionBody(profiled.asm.split("\n"), spec.name, target, {
-                        labels: spec.loops,
-                      })
+              const profiled = weightedAsm(fs.readFileSync(ll, "utf8"), target)
+              const broken = profiled.ok
+                ? profiled.sides.flatMap((side) =>
+                    kept.flatMap((spec) => {
+                      const body = functionBody(side, spec.name, target, { labels: spec.loops })
                       return body === null
                         ? [`no symbol ${spec.name}`]
                         : ctViolations(body, spec, target).map((v) => `${spec.name}: ${v.kind}: ${v.line}`)
                     })
+                  )
+                : [profiled.why]
               check(
-                `ct_asm: ${name} on ${at} keeps its promises when a profile weights every select (${profiled.weighted} weighted)`,
+                `ct_asm: ${name} on ${at} keeps its promises when a profile weights every choice, each way (${profiled.selects} selects, ${profiled.branches} branches)`,
                 broken.length === 0,
                 broken.join("\n")
               )
@@ -1797,7 +1765,7 @@ export const cryptoChecksSections = () => {
             )
           }
           // The weighted reading above finds a branch where there is one: `pickU32`
-          // without its barrier is a `select`, and the weight turns it into a jump. Only
+          // without its barrier is a `select`, and the weight turns it into a jump, whichever way it leans. Only
           // x86-64 shows it: clang keeps this one a `csel` on generic AArch64 whatever
           // the weight, so there the reading guards against a later clang.
           {
@@ -1810,18 +1778,25 @@ export const cryptoChecksSections = () => {
                 (sp) => sp.name === "pickU32"
               )
               const branchesOf = (module) => {
-                const { asm, problem } = weightedAsm(module, target.triple, target.flags)
-                const body =
-                  asm === null ? null : functionBody(asm.split("\n"), "pickU32", target, { labels: false })
-                return body === null
-                  ? { found: null, text: problem }
-                  : { found: ctViolations(body, spec, target).length, text: body.join("\n") }
+                const weighted = weightedAsm(module, target)
+                const bodies = weighted.sides.map(
+                  (side) => functionBody(side, "pickU32", target, { labels: false }) ?? []
+                )
+                return bodies.length === 0 || bodies.some((body) => body.length === 0)
+                  ? { found: [], text: weighted.why }
+                  : {
+                      found: bodies.map((body) => ctViolations(body, spec, target).length),
+                      text: bodies.map((body) => body.join("\n")).join("\n--- and the other way\n"),
+                    }
               }
               const withBarrier = branchesOf(ir)
               const without = branchesOf(bare)
               check(
                 `ct_asm: a weighted select branches in pickU32 on ${ctTargetName(target)} without the barrier, and not with it`,
-                withBarrier.found === 0 && without.found !== null && without.found > 0,
+                withBarrier.found.length > 0 &&
+                  withBarrier.found.every((n) => n === 0) &&
+                  without.found.length > 0 &&
+                  without.found.every((n) => n > 0),
                 `--- with the barrier\n${withBarrier.text}\n--- without\n${without.text}`
               )
             }
@@ -2228,6 +2203,7 @@ export const cryptoChecksSections = () => {
           "mlkemDecompress",
           "mlkemEncode",
           "mlkemDecode",
+          "addMessage",
           "mlkemSelectKey",
         ].filter((name) => {
           const copy = x25519Body(mlkemFixture, name)
@@ -3262,6 +3238,7 @@ export const ctAsmConstantTimeSections = async () => {
         const promises = {
           covers: "each is read, reached by one that is, or named with why not",
           read: `no branch on a secret${allowed}, call, secret-indexed access or secret-dependent latency, in it or a callee`,
+          weighted: "the same when a profile weights every choice, each way",
           mutant: `refused with ${r.what} written into the module`,
         }
         check(`ct_asm: std/crypto/${r.file} ${r.fn} on ${r.target}: ${promises[r.kind]}`, r.ok, r.detail)

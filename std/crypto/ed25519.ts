@@ -457,7 +457,9 @@ const ed25519Digits = (k: u8[]): i64[] => {
  * by a masked swap and a masked select of the negation.
  */
 const ed25519Select = (out: Ed25519Cached, table: i64[], digit: i64, s: Ed25519Scratch): void => {
-  const sign: i64 = digit >> toI64(63)
+  // Hidden at birth: the magnitude and the swap are masks of it, and a visible
+  // one may become a branch on the digit's sign (CT-25).
+  const sign: i64 = toI64(ctSelect(toU64(digit >> toI64(63)), 0xffffffffffffffff, 0))
   const magnitude: i64 = f25519Sub64(digit ^ sign, sign)
   f25519Copy(out.ypx, f25519Small(toI64(1)))
   f25519Copy(out.ymx, f25519Small(toI64(1)))

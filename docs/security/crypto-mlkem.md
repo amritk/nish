@@ -135,13 +135,13 @@ into a mask with `ctEq`, and picks each output byte with `ctSelect`.
 
 `tests/cases/ct_asm_mlkem.ts` holds copies of the functions a secret reaches
 with no loop over a polynomial, and checks each on x86-64, aarch64 and
-x86-64-v3, 33 checks in all. A weighted reading of the whole fixture on each
+x86-64-v3, 36 checks in all. A weighted reading of the whole fixture on each
 target adds three (MLKEM-8):
 
 - `mlkemCsub`, `mlkemReduce`, `mlkemMul`, `mlkemAdd`, `mlkemSub`,
   `mlkemCompress` and `mlkemDecompress` pass with "no branch, call,
   secret-indexed access or secret-dependent latency".
-- `mlkemEncode`, `mlkemDecode` and `mlkemSelectKey` pass with "loops on public
+- `mlkemEncode`, `mlkemDecode`, `addMessage` and `mlkemSelectKey` pass with "loops on public
   bounds only; no secret branch, call, secret-indexed access or
   secret-dependent latency".
 - The seeded `mlkemSelectKeyBranching`, which returns early on the first
@@ -252,7 +252,7 @@ Implicit rejection was mutated by hand: `mlkemSelectKey`'s mask made
 | MLKEM-5 | Low | `MlkemTables`, `mlkemEncaps`, `mlkemDecapsExposed`, `mlkemKeyGen` | **A caller cannot free the memory a call allocates.** Each call builds its zeta tables, its scratch polynomials and SHAKE128 streams. A caller cannot wrap the call in `using arena()`, because NL2424 refuses an arena around calls that store an allocation into memory. So every call's allocations stay until the process ends. The secret ones are wiped first. No test measures the growth. | **Open, untested.** An API that takes the caller's scratch, as ECC-2 in [crypto-ecc.md](crypto-ecc.md) describes, would close it. |
 | MLKEM-6 | Low | `mlkemEncaps`, `mlkemDecapsExposed`, `mlkemSampleNtt` | **That the data-dependent branches see public data only is read, not checked.** Encaps returns at the first coefficient of q or more in ek. Decaps returns `null` when H(ek) differs from the hash stored in dk, and the code ORs the 32 byte differences before that one branch. `mlkemSampleNtt` branches on its SHAKE128 stream of rho. Reading the code, each branch reads only the encapsulation key, its hash or rho, which are public. No check fails if the hash compare branched per byte, or if a branch moved onto secret data. | **Open, untested.** The refusals themselves are pinned in [Refusals](#refusals); the branches' inputs are not. A `ct_asm` copy of the compare, with the hash bytes marked secret, would close the compare's half. |
 | MLKEM-7 | Low | the functions listed under [Threat model](#threat-model) | **Which array each wipe reaches is read, not checked.** The `-O2` check counts volatile memsets per function, so it still passes when a wipe is moved to another array of the same function, or when a secret array is left unwiped and a public one wiped in its place. That every array listed under [Threat model](#threat-model) is wiped, and is allocated at the size it keeps so no outgrown buffer holds a secret, is read from the code. | **Open, untested.** A check that reads each wiped array's contents after the call, or that matches each volatile memset to its array in the IR, would close it. |
-| MLKEM-8 | Medium | `mlkemCsub`, `mlkemCompress` | **The reduction's mask could become a branch on a coefficient.** With every `select` weighted to one side, as an extreme profile would, `mlkemCsub`, `mlkemReduce`, `mlkemMul`, `mlkemAdd` and `mlkemSub` branched on x86-64 (CT-25 in [ct-verification.md](ct-verification.md)). Profiles from real handshakes kept the conditional move. | **Fixed.** Both masks go through `ctSelect`. Test: "ct_asm: ct_asm_mlkem on … keeps its promises when a profile weights every select", which fails before the change. Measured without a profile, in instructions, at the baseline and at `x86-64-v3`: key generation costs 9% and 41% more, encapsulation 14% and 54%, decapsulation 14% and 57%. |
+| MLKEM-8 | Medium | `mlkemCsub`, `mlkemCompress`, `addMessage` | **The reduction's mask could become a branch on a coefficient, and adding the message a branch on a bit of it.** With every `select` weighted to one side, as an extreme profile would, `mlkemCsub`, `mlkemReduce`, `mlkemMul`, `mlkemAdd` and `mlkemSub` branched on x86-64, and so did `addMessage`, which multiplied 1665 by the message bit (CT-25 in [ct-verification.md](ct-verification.md)). Profiles from real handshakes kept the conditional move. | **Fixed.** All three go through `ctSelect`. Test: "ct_asm: ct_asm_mlkem on … keeps its promises when a profile weights every choice, each way", which fails before the change. The cost is in [ct-verification.md](ct-verification.md#what-the-masks-cost): about 9% to 14% more instructions a call at the baseline, and 40% to 57% at x86-64-v3. |
 
 ## Tests
 
@@ -266,8 +266,8 @@ Implicit rejection was mutated by hand: `mlkemSelectKey`'s mask made
 - "spec: test/spec/fips203-mlkem.ts was emitted from contracts/fips203-mlkem.json as it is now".
 - "crypto_mlkem: every wipe survives opt -O2 (a volatile memset per wiped array in mlkemCbd, mlkemEncrypt, mlkemKeyGen, mlkemEncaps, Decaps and the Exposed helpers)".
 - "ct_asm: ct_asm_mlkem on … keeps its promises when a profile weights every
-  select", on each of the three targets.
-- The 33 `ct_asm` checks of `tests/cases/ct_asm_mlkem.ts`, 11 functions on
+  choice, each way", on each of the three targets.
+- The 36 `ct_asm` checks of `tests/cases/ct_asm_mlkem.ts`, 12 functions on
   each of the three targets, named "ct_asm: ct_asm_mlkem `<function>` on
   `<target>`: `<promise>`" with `<target>` one of "x86-64", "aarch64" and
   "x86-64 at x86-64-v3":
@@ -276,7 +276,7 @@ Implicit rejection was mutated by hand: `mlkemSelectKey`'s mask made
     secret-indexed access or secret-dependent latency", for example
     "ct_asm: ct_asm_mlkem mlkemCsub on x86-64: no branch, call,
     secret-indexed access or secret-dependent latency";
-  - `mlkemEncode`, `mlkemDecode` and `mlkemSelectKey`, with "loops on public
+  - `mlkemEncode`, `mlkemDecode`, `addMessage` and `mlkemSelectKey`, with "loops on public
     bounds only; no secret branch, call, secret-indexed access or
     secret-dependent latency";
   - `mlkemSelectKeyBranching`, with "refused for a conditional branch".

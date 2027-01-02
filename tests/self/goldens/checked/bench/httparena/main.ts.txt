@@ -30522,13 +30522,28 @@ function mlkemCopy(dst: u8[], dOff: i32, src: u8[], so: i32, len: i32): void -> 
   local -3:7 d: i32 (let)
   local -2:7 s: i32 (let)
   local -1:12 i: i32 (let)
+function addMessage(v: u32[], e2: u32[], m: u8[]): void -> @nish.addMessage
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:7
+  calls: nish.mlkemAdd
+  pointer v: size=0 writesThrough=true captured=false
+  pointer e2: size=0 writesThrough=true captured=false
+  pointer m: size=0 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  local -5:7 q: i32 (let)
+  local -4:12 b: i32 (let)
+  local -3:11 byte: u32 (const)
+  local -2:14 c: u32 (let)
+  local -1:13 bit: u32 (const)
+  callee +0:14 mlkemAdd -> @nish.mlkemAdd
+  callee +0:23 mlkemAdd -> @nish.mlkemAdd
 function mlkemEncrypt(tables: MlkemTables, ek: u8[], m: u8[], kr: u8[], ct: u8[]): void -> @nish.mlkemEncrypt
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.mlkemCbd
-  calls: nish.mlkemAdd nish.mlkemCbd nish.mlkemCompress nish.mlkemCopy nish.mlkemDecode nish.mlkemEncode nish.mlkemInvNtt nish.mlkemMulAcc nish.mlkemNtt nish.mlkemSampleNtt nish.wipe$arr.u32 nish.wipe$arr.u8
+  calls: nish.addMessage nish.mlkemAdd nish.mlkemCbd nish.mlkemCompress nish.mlkemCopy nish.mlkemDecode nish.mlkemEncode nish.mlkemInvNtt nish.mlkemMulAcc nish.mlkemNtt nish.mlkemSampleNtt nish.wipe$arr.u32 nish.wipe$arr.u8
   pointer tables: size=16 writesThrough=false captured=false passedTo=nish.mlkemNtt#0 nish.mlkemMulAcc#0 nish.mlkemInvNtt#0 nish.mlkemMulAcc#0 nish.mlkemInvNtt#0
   pointer ek: size=0 writesThrough=false captured=false passedTo=nish.mlkemDecode#0 nish.mlkemCopy#2
-  pointer m: size=0 writesThrough=false captured=false
+  pointer m: size=0 writesThrough=false captured=false passedTo=nish.addMessage#2
   pointer kr: size=0 writesThrough=false captured=false passedTo=nish.mlkemCopy#2
   pointer ct: size=0 writesThrough=true captured=false passedTo=nish.mlkemEncode#3 nish.mlkemEncode#3
   stackSites=9 stackLocals=9
@@ -30562,26 +30577,20 @@ function mlkemEncrypt(tables: MlkemTables, ek: u8[], m: u8[], kr: u8[], ct: u8[]
   local +34:12 j: i32 (let)
   callee +35:5 mlkemMulAcc -> @nish.mlkemMulAcc
   callee +37:3 mlkemInvNtt -> @nish.mlkemInvNtt
-  local +38:7 q: i32 (let)
-  local +39:12 b: i32 (let)
-  local +40:11 byte: u32 (const)
-  local +41:14 c: u32 (let)
-  local +42:13 bit: u32 (const)
-  callee +43:14 mlkemAdd -> @nish.mlkemAdd
-  callee +43:23 mlkemAdd -> @nish.mlkemAdd
-  local +47:12 i: i32 (let)
-  callee +48:12 mlkemCompress -> @nish.mlkemCompress
-  local +50:12 i: i32 (let)
-  callee +51:5 mlkemEncode -> @nish.mlkemEncode
-  local +53:12 c: i32 (let)
-  callee +54:12 mlkemCompress -> @nish.mlkemCompress
-  callee +56:3 mlkemEncode -> @nish.mlkemEncode
-  callee +57:3 wipe<u8[]> -> @nish.wipe$arr.u8
-  callee +58:3 wipe<u32[]> -> @nish.wipe$arr.u32
-  callee +59:3 wipe<u32[]> -> @nish.wipe$arr.u32
-  callee +60:3 wipe<u32[]> -> @nish.wipe$arr.u32
-  callee +61:3 wipe<u32[]> -> @nish.wipe$arr.u32
-  callee +62:3 wipe<u32[]> -> @nish.wipe$arr.u32
+  callee +38:3 addMessage -> @nish.addMessage
+  local +39:12 i: i32 (let)
+  callee +40:12 mlkemCompress -> @nish.mlkemCompress
+  local +42:12 i: i32 (let)
+  callee +43:5 mlkemEncode -> @nish.mlkemEncode
+  local +45:12 c: i32 (let)
+  callee +46:12 mlkemCompress -> @nish.mlkemCompress
+  callee +48:3 mlkemEncode -> @nish.mlkemEncode
+  callee +49:3 wipe<u8[]> -> @nish.wipe$arr.u8
+  callee +50:3 wipe<u32[]> -> @nish.wipe$arr.u32
+  callee +51:3 wipe<u32[]> -> @nish.wipe$arr.u32
+  callee +52:3 wipe<u32[]> -> @nish.wipe$arr.u32
+  callee +53:3 wipe<u32[]> -> @nish.wipe$arr.u32
+  callee +54:3 wipe<u32[]> -> @nish.wipe$arr.u32
 function mlkemDecrypt(tables: MlkemTables, dk: u8[], ct: u8[], m: u8[]): void -> @nish.mlkemDecrypt
   facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.mlkemEncode

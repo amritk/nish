@@ -2334,10 +2334,40 @@ export const diagnosticsSections = async () => {
         ["std/net/tls/record.ts", "(b: i32, x: i32): i32 => x & ((0 - b) >>\n    31)"],
         ["std/crypto/x25519.ts", "(b: u64, x: u64): u64 => x & (toU64(0) - b)"],
         ["std/crypto/mlkem.ts", "(b: u32, x: u32): u32 => x & ((b >>> 31) - 1)"],
+        ["std/crypto/mlkem.ts", "(b: u32, x: u32): u32 => x & ((b & 1) - 1)"],
+        ["std/crypto/mlkem.ts", "(b: u32, x: u32): u32 => x & (~b + 1)"],
+        ["std/crypto/mlkem.ts", "(b: i32, x: i32): i32 => x & -b"],
+        ["std/crypto/mlkem.ts", "(b: i32, x: i32): i32 => x & (b >> 0x1f)"],
+        [
+          "std/crypto/mlkem.ts",
+          "(b: i32, x: i32): i32 => {\n  let m: i32 = b\n  m >>= 31\n  return x & m\n}",
+        ],
+        // ctSelect sees it only after it was applied, so the optimizer saw it first.
+        ["std/crypto/mlkem.ts", "(b: u32, x: u32): u32 => ctSelect(x & (toU32(0) - b), 1, 0)"],
+        // Two uses of a const mask, one of them in the open.
+        [
+          "std/crypto/mlkem.ts",
+          "(b: u32, x: u32): u32 => {\n  const m: u32 = toU32(0) - b\n  return ctSelect(m, x, 0) ^ (x & m)\n}",
+        ],
+        // A line `known` lists for another function is not listed for this one.
+        [
+          "std/crypto/rsa.ts",
+          "(v: u64): u64 => {\n  let carry: u64 = 0\n  carry = v >> 31\n  return carry\n}",
+        ],
       ].map(([file, fn]) => ({
         file,
         run: changed(file, (text) => `${text}\nexport const plantedMask = ${fn}\n`),
       }))
+      const hidden = changed(
+        "std/crypto/mlkem.ts",
+        (text) =>
+          `${text}\nexport const plantedMask = (b: u32, x: u32): u32 => {\n  const m: u32 = toU32(0) - b\n  return ctSelect(m, x, 0) + ctSelect(toU32(0) - b, x, 0)\n}\n`
+      )
+      check(
+        "std-panics: scripts/secret-masks.mjs --root passes a mask that only ctSelect sees, in place or through a const",
+        hidden.status === 0,
+        shown(hidden)
+      )
       check(
         "std-panics: scripts/secret-masks.mjs --root fails on each shape of mask planted in std/net/tls/ or std/crypto/, and passes the unplanted copy",
         same.status === 0 && planted.every(({ file, run }) => run.status === 1 && run.stderr.includes(file)),
