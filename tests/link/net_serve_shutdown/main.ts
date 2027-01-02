@@ -56,10 +56,10 @@ export const main = async (): Promise<i32> => {
   spawn(client(port, fds[1]))
   const done: i32 = await serveOn(listener, router, limits, handle, stats)
   const ms: i64 = (monotonicNanos() - started) / 1000000
-  console.log(`serve: ${done}, answered ${stats.answered}, returned within 2 s: ${ms < 2000}`)
   await readable(fds[0])
   const got: u8[] = [0]
   netRead(fds[0], got, 0, 1)
+  console.log(`serve: ${done}, answered ${stats.answered}, returned within 2 s: ${ms < 2000}`)
   netClose(fds[0])
   netClose(fds[1])
   netClose(listener)

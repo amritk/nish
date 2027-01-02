@@ -62,16 +62,16 @@ PASS  and the arena stays flat
 PASS  the warm client is gone
 PASS  before the drain a keep-alive client is answered
 PASS  and a request the program holds is taken
-PASS  a drain closes the idle connection at once
-PASS  and keeps the busy one
+PASS  a drain ends the idle connection at once
+PASS  and keeps the busy one once the idle client closes
 PASS  a draining handler accepts no new connection
 PASS  the held request is still answered
 PASS  and its client reads the answer
-PASS  then that connection closes too
-PASS  and none are left
+PASS  then that connection ends too
+PASS  and none are left once its client closes
 PASS  a held request with another pipelined behind it is taken
 PASS  a draining connection's answer says it closes
-PASS  and the pipelined request is not read: the connection closes
+PASS  and the pipelined request is not read: the connection ends
 PASS  and none are left
 PASS  under requests 1 a held request takes the only pool entry
 PASS  a second connection's request waits unread while the pool is empty

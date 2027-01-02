@@ -461,8 +461,9 @@ const draining = (app: App): void => {
   sendText(app, busy, "GET /slow HTTP/1.1\r\nHost: t\r\n\r\n")
   check(app, "and a request the program holds is taken", awaitHeld(app, toI32(1)))
   app.h.drain()
-  check(app, "a drain closes the idle connection at once", awaitClose(app, idle))
-  check(app, "and keeps the busy one", app.h.connections() === 1)
+  check(app, "a drain ends the idle connection at once", awaitClose(app, idle))
+  netClose(idle.fd)
+  check(app, "and keeps the busy one once the idle client closes", awaitConnections(app, toI32(1)))
   const late = dial(app)
   app.turn()
   check(app, "a draining handler accepts no new connection", app.h.connections() === 1)
@@ -470,10 +471,9 @@ const draining = (app: App): void => {
   app.heldCount = 0
   check(app, "the held request is still answered", app.h.send(r, 200, app.text, app.hello, ZERO, toI32(app.hello.length)) === HANDLER_SENT)
   check(app, "and its client reads the answer", response(app, busy, false) && bodyIs(busy, "hello"))
-  check(app, "then that connection closes too", awaitClose(app, busy))
-  check(app, "and none are left", app.h.connections() === 0)
-  netClose(idle.fd)
+  check(app, "then that connection ends too", awaitClose(app, busy))
   netClose(busy.fd)
+  check(app, "and none are left once its client closes", awaitConnections(app, toI32(0)))
   netClose(late.fd)
 }
 
@@ -486,9 +486,9 @@ const drainingPipelined = (app: App): void => {
   app.heldCount = 0
   app.h.send(r, 200, app.text, app.hello, ZERO, toI32(app.hello.length))
   check(app, "a draining connection's answer says it closes", response(app, c, false) && headHas(c, "\r\nConnection: close\r\n"))
-  check(app, "and the pipelined request is not read: the connection closes", awaitClose(app, c) && c.length === c.responseLength)
-  check(app, "and none are left", app.h.connections() === 0)
+  check(app, "and the pipelined request is not read: the connection ends", awaitClose(app, c) && c.length === c.responseLength)
   netClose(c.fd)
+  check(app, "and none are left", awaitConnections(app, toI32(0)))
 }
 
 export const main = (): i32 => {
