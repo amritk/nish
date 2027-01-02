@@ -34,6 +34,9 @@
  * first sample: the feedback of a `Delay`, the drive of `softClip`, how often
  * `crackle` clicks and the step of `resample`.
  *
+ * `Tuning` is no part: it holds the loudness, pitch and length a finished sound
+ * of `nish/sound/guns` or `nish/sound/instruments` is made with.
+ *
  * Making a part allocates its state. After that nothing here allocates: not a
  * method, not `resample`, `mixInto`, `multiplyInto`, `fade`, `softClip` or
  * `normalise`. The suite's "nish/sound/parts: only a constructor allocates"
@@ -183,6 +186,43 @@ const cubic = (a: f32, b: f32, c: f32, d: f32, t: f32): f32 => {
   const inner: f32 = back * far
   const outer: f32 = up * t
   return (outer * back * d - t * inner * a) * toF32(1.0 / 6.0) + (up * inner * b - outer * far * c) * 0.5
+}
+
+/**
+ * How to change a finished sound: how loud, how high and how long it is. Each
+ * number multiplies what the sound has without it, so 1 changes nothing. Hand
+ * one to a sound of `nish/sound/guns`, or to `drumHit`:
+ *
+ *     const heavy = new Tuning();
+ *     heavy.pitch = 0.7;
+ *     heavy.length = 1.5;
+ *     const pump = gunHandling(48000, Handling.Pump, 1, heavy);
+ *
+ * It is only read, so one can serve many sounds. A number outside its range
+ * becomes the nearest one in it, and one that is not a number becomes 1. That
+ * is unlike a `GunSound`, where one that is not a number becomes the least.
+ */
+export class Tuning {
+  /**
+   * What the sound's peak is multiplied by, 0 to 4. No sound goes over 0.95 of
+   * full scale, so one that is near it already, such as an explosion or a drum,
+   * can get quieter but hardly louder.
+   */
+  loudness: f64 = 1.0
+  /**
+   * What every pitch in the sound is multiplied by, 0.25 to 4: 2 is an octave
+   * up. The edges of filtered noise are pitches, and so is how fast a blast
+   * pushes. Noise with no filter has no pitch to change. A pitch too high for
+   * the rate is left out, or held to the highest one there is.
+   */
+  pitch: f64 = 1.0
+  /**
+   * How many times as long the sound is, 0.25 to 4. What is in it starts,
+   * swells and falls that much later or slower, and no pitch changes. The push
+   * of an explosion and the crack of a bullet last as long as before, because
+   * how long they last is their pitch. So do a gun sound's short end fades.
+   */
+  length: f64 = 1.0
 }
 
 /**

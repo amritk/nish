@@ -56,7 +56,6 @@ std/net/grpc.ts: gRPC calls on http-server's HTTP/2 listeners, so a run needs a 
 std/net/oidc.ts: fetches an issuer's discovery document and key set over the network, so a run needs the issuer
 std/net/postgres-async.ts: queries a PostgreSQL server from async tasks, so a run needs a database server
 std/net/prefork.ts: forks one worker process per core and supervises them; a counted run follows one process only
-std/net/serve.ts: an HTTP/1.1 server for async programs, so a run needs clients connecting to its socket
 std/net/upstream.ts: keep-alive connections to an origin server, so a run needs that server listening
 std/net/webtransport.ts: WebTransport sessions over HTTP/3, so a run needs a browser-like client connecting
 std/pair.ts: a two-field value type with no loop of its own; no counted program imports it

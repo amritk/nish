@@ -1,3 +1,20 @@
+PASS  kick: the samples of before
+PASS  snare: the samples of before
+PASS  clap: the samples of before
+PASS  hat: the samples of before
+PASS  open hat: the samples of before
+PASS  low tom: the samples of before
+PASS  high tom: the samples of before
+PASS  ride: the samples of before
+PASS  crash: the samples of before
+PASS  a bass note: the samples of before
+PASS  a plucked string note: the samples of before
+PASS  a pad note: the samples of before
+PASS  a lead note: the samples of before
+PASS  an electric piano note: the samples of before
+PASS  a bell note: the samples of before
+PASS  a kit in a world: the samples of before
+PASS  an instrument in a world: the samples of before
 PASS  bass: every note is within 3 cents of its pitch
 PASS  bass: every note starts and ends on 0
 PASS  bass: four octaves are within 6 dB of one loudness
@@ -34,6 +51,80 @@ PASS  a note that is not rendered yet has no sound
 PASS  a range past the ends is held to them
 PASS  a length that is no number is a second
 PASS  a length is held to a tenth of a second to ten
+PASS  kick: a tuning of ones changes nothing
+PASS  kick: loudness multiplies the peak, up to 0.95
+PASS  kick: pitch moves its pitches and not its length
+PASS  kick: length multiplies the samples and when they come
+PASS  kick: a number out of range is the nearest in it
+PASS  kick: one that is not a number is 1
+PASS  kick: a seed is a take
+PASS  kick: every seed works
+PASS  snare: a tuning of ones changes nothing
+PASS  snare: loudness multiplies the peak, up to 0.95
+PASS  snare: pitch moves its pitches and not its length
+PASS  snare: length multiplies the samples and when they come
+PASS  snare: a number out of range is the nearest in it
+PASS  snare: one that is not a number is 1
+PASS  snare: a seed is a take
+PASS  snare: every seed works
+PASS  clap: a tuning of ones changes nothing
+PASS  clap: loudness multiplies the peak, up to 0.95
+PASS  clap: pitch moves its pitches and not its length
+PASS  clap: length multiplies the samples and when they come
+PASS  clap: a number out of range is the nearest in it
+PASS  clap: one that is not a number is 1
+PASS  clap: a seed is a take
+PASS  clap: every seed works
+PASS  hat: a tuning of ones changes nothing
+PASS  hat: loudness multiplies the peak, up to 0.95
+PASS  hat: pitch moves its pitches and not its length
+PASS  hat: length multiplies the samples and when they come
+PASS  hat: a number out of range is the nearest in it
+PASS  hat: one that is not a number is 1
+PASS  hat: a seed is a take
+PASS  hat: every seed works
+PASS  open hat: a tuning of ones changes nothing
+PASS  open hat: loudness multiplies the peak, up to 0.95
+PASS  open hat: pitch moves its pitches and not its length
+PASS  open hat: length multiplies the samples and when they come
+PASS  open hat: a number out of range is the nearest in it
+PASS  open hat: one that is not a number is 1
+PASS  open hat: a seed is a take
+PASS  open hat: every seed works
+PASS  low tom: a tuning of ones changes nothing
+PASS  low tom: loudness multiplies the peak, up to 0.95
+PASS  low tom: pitch moves its pitches and not its length
+PASS  low tom: length multiplies the samples and when they come
+PASS  low tom: a number out of range is the nearest in it
+PASS  low tom: one that is not a number is 1
+PASS  low tom: a seed is a take
+PASS  low tom: every seed works
+PASS  high tom: a tuning of ones changes nothing
+PASS  high tom: loudness multiplies the peak, up to 0.95
+PASS  high tom: pitch moves its pitches and not its length
+PASS  high tom: length multiplies the samples and when they come
+PASS  high tom: a number out of range is the nearest in it
+PASS  high tom: one that is not a number is 1
+PASS  high tom: a seed is a take
+PASS  high tom: every seed works
+PASS  ride: a tuning of ones changes nothing
+PASS  ride: loudness multiplies the peak, up to 0.95
+PASS  ride: pitch moves its pitches and not its length
+PASS  ride: length multiplies the samples and when they come
+PASS  ride: a number out of range is the nearest in it
+PASS  ride: one that is not a number is 1
+PASS  ride: a seed is a take
+PASS  ride: every seed works
+PASS  crash: a tuning of ones changes nothing
+PASS  crash: loudness multiplies the peak, up to 0.95
+PASS  crash: pitch moves its pitches and not its length
+PASS  crash: length multiplies the samples and when they come
+PASS  crash: a number out of range is the nearest in it
+PASS  crash: one that is not a number is 1
+PASS  crash: a seed is a take
+PASS  crash: every seed works
+PASS  a ride and a crash ring at every pitch times the tuning's
+PASS  the hiss of a snare and a ride starts at a pitch times the tuning's
 PASS  a note that is not one
 PASS  a note with no octave
 PASS  a drum that is not one
@@ -163,4 +254,4 @@ PASS  layers past the last are held to the last
 PASS  and the world still plays
 PASS  a track and a stinger are as loud, and where, as they are written
 PASS  a quiet note is heard among 64 louder effects
-nish/sound/music: 165 passed, 0 failed, 0 skipped
+nish/sound/music: 256 passed, 0 failed, 0 skipped

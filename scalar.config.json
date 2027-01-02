@@ -2425,6 +2425,21 @@
                               ]
                             }
                           },
+                          "/curve": {
+                            "type": "page",
+                            "title": "curve",
+                            "filepath": "docs/reference/gfx/curve.md",
+                            "head": {
+                              "title": "curve · Nish",
+                              "meta": [{ "property": "og:title", "content": "curve" }],
+                              "links": [
+                                {
+                                  "rel": "canonical",
+                                  "href": "https://nishlang.com/reference/library/gfx/curve"
+                                }
+                              ]
+                            }
+                          },
                           "/drawing": {
                             "type": "page",
                             "title": "drawing",
@@ -2496,6 +2511,21 @@
                                 {
                                   "rel": "canonical",
                                   "href": "https://nishlang.com/reference/library/gfx/input"
+                                }
+                              ]
+                            }
+                          },
+                          "/lettering": {
+                            "type": "page",
+                            "title": "lettering",
+                            "filepath": "docs/reference/gfx/lettering.md",
+                            "head": {
+                              "title": "lettering · Nish",
+                              "meta": [{ "property": "og:title", "content": "lettering" }],
+                              "links": [
+                                {
+                                  "rel": "canonical",
+                                  "href": "https://nishlang.com/reference/library/gfx/lettering"
                                 }
                               ]
                             }
@@ -2736,6 +2766,21 @@
                                 {
                                   "rel": "canonical",
                                   "href": "https://nishlang.com/reference/library/gfx/stream.wasm32"
+                                }
+                              ]
+                            }
+                          },
+                          "/sweep": {
+                            "type": "page",
+                            "title": "sweep",
+                            "filepath": "docs/reference/gfx/sweep.md",
+                            "head": {
+                              "title": "sweep · Nish",
+                              "meta": [{ "property": "og:title", "content": "sweep" }],
+                              "links": [
+                                {
+                                  "rel": "canonical",
+                                  "href": "https://nishlang.com/reference/library/gfx/sweep"
                                 }
                               ]
                             }
@@ -3998,6 +4043,21 @@
                             {
                               "rel": "canonical",
                               "href": "https://nishlang.com/reference/library/net/buffer-pool"
+                            }
+                          ]
+                        }
+                      },
+                      "/dispatch": {
+                        "type": "page",
+                        "title": "dispatch",
+                        "filepath": "docs/reference/net/dispatch.md",
+                        "head": {
+                          "title": "dispatch · Nish",
+                          "meta": [{ "property": "og:title", "content": "dispatch" }],
+                          "links": [
+                            {
+                              "rel": "canonical",
+                              "href": "https://nishlang.com/reference/library/net/dispatch"
                             }
                           ]
                         }

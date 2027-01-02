@@ -81,11 +81,11 @@
  * (`docs/wp26-stdlib.md` §3e), which is why each one carries the module's name.
  */
 import { growDoubled } from "nish/atoms/grow"
-import { copyBytes } from "nish/bytes"
+import { copyBytes, tryCopyBytes } from "nish/bytes"
 import { JsonWriter } from "nish/json"
 import { growBytes } from "nish/molecules/grow"
 import { HttpRequest } from "nish/net/handler"
-import { HTTP1_NO_BODY } from "nish/net/http1-codec"
+import { HTTP1_NO_BODY, Http1Parser } from "nish/net/http1-codec"
 import {
   H1_AGAIN,
   H1_BODY,
@@ -121,14 +121,20 @@ import {
 
 /** The listen backlog `serve` asks for. */
 const SERVE_BACKLOG: i32 = 1024
-/** Bytes a content type may have; a longer one is answered 500. */
-const SERVE_TYPE_BYTES: i32 = 128
+/**
+ * Bytes a content type may have; a longer one is answered 500.
+ * @internal Shared with std/net/dispatch.ts.
+ */
+export const SERVE_TYPE_BYTES: i32 = 128
 /** Distinct content types the server keeps the bytes of; past it a new type is answered 500. */
 const SERVE_MAX_TYPES: i32 = 64
 /** Milliseconds between the ticker's wakes, which run the connections' timeouts. */
 const SERVE_TICK_MS: i32 = 1000
-/** `refused` marks a response the loop answers with 404 or 405. */
-const SERVE_REFUSE: i32 = -1
+/**
+ * The status of a `refuse` response, which is answered with 404 or 405.
+ * @internal Shared with std/net/dispatch.ts.
+ */
+export const SERVE_REFUSE: i32 = -1
 /** The poll token of the listening socket. */
 const SERVE_LISTENER: i32 = -1
 /** The poll token of the wake socket. */
@@ -863,12 +869,10 @@ const serveType = (st: ServeState, type: u8[], len: i32): i32 => {
   if (toI32(cache.length) >= SERVE_MAX_TYPES) {
     return -1
   }
-  // A control byte other than a tab would make the carrier refuse the head,
-  // which `ServeConns.send` answers by closing the connection unanswered.
-  for (let j: i32 = 0; j < len && j < toI32(type.length); j++) {
-    if ((type[j] < 32 && type[j] !== 9) || type[j] === 127) {
-      return -1
-    }
+  // The carrier would refuse a head with one in it, which `ServeConns.send`
+  // answers by closing the connection unanswered.
+  if (!serveTypeIsText(type, len)) {
+    return -1
   }
   const copy: u8[] = serveU8s(len)
   for (let j: i32 = 0; j < toI32(copy.length) && j < toI32(type.length); j++) {
@@ -917,8 +921,13 @@ const I32_MOST: i32 = 2147483647
 /** The least a body or pending buffer is allocated at; `growDoubled` doubles from it. */
 const SERVE_FIRST_SIZE: i32 = 64
 
-/** `2 * maxParams + 2` slots for a router's spans, for a `maxParams` the router took (0 to 256). */
-const serveParamSlots = (maxParams: i32): i32 => {
+/**
+ * `2 * maxParams + 2` slots for a router's spans, for a `maxParams` the router took (0 to 256).
+ * @internal Shared with std/net/dispatch.ts.
+ * @param maxParams the router's `maxParams`
+ * @returns the slots `Router.match` writes at most
+ */
+export const serveParamSlots = (maxParams: i32): i32 => {
   if (maxParams < 0 || maxParams > 65535) {
     return 2
   }
@@ -931,8 +940,13 @@ const serveBelow2p63 = (x: u64): u64 => {
   return x > most ? most : x
 }
 
-/** A zeroed array of `n` bytes, empty when `n` is not positive. */
-const serveU8s = (n: i32): u8[] => {
+/**
+ * A zeroed array of `n` bytes, empty when `n` is not positive.
+ * @internal Shared with std/net/dispatch.ts.
+ * @param n how many bytes
+ * @returns the array
+ */
+export const serveU8s = (n: i32): u8[] => {
   if (n <= 0) {
     return new Array<u8>(0)
   }
@@ -941,8 +955,13 @@ const serveU8s = (n: i32): u8[] => {
   return new Array<u8>(n)
 }
 
-/** A zeroed array of `n` integers, empty when `n` is not positive. */
-const serveI32s = (n: i32): i32[] => {
+/**
+ * A zeroed array of `n` integers, empty when `n` is not positive.
+ * @internal Shared with std/net/dispatch.ts.
+ * @param n how many integers
+ * @returns the array
+ */
+export const serveI32s = (n: i32): i32[] => {
   if (n <= 0) {
     return new Array<i32>(0)
   }
@@ -961,8 +980,13 @@ const serveFlags = (n: i32): boolean[] => {
   return new Array<boolean>(n)
 }
 
-/** A string's bytes: native strings are UTF-8, so its code units are its bytes. */
-const serveBytes = (s: string): u8[] => {
+/**
+ * A string's bytes: native strings are UTF-8, so its code units are its bytes.
+ * @internal Shared with std/net/dispatch.ts.
+ * @param s the string
+ * @returns its bytes, the caller's to keep
+ */
+export const serveBytes = (s: string): u8[] => {
   const out: u8[] = serveU8s(toI32(s.length))
   for (let i: i32 = 0; i < toI32(out.length) && i < toI32(s.length); i++) {
     out[i] = toU8(s.charCodeAt(i))
@@ -1049,8 +1073,14 @@ const serveTick = async (st: ServeState): Promise<void> => {
   }
 }
 
-/** The RFC 9457 problem object `{"type":"about:blank","title":…,"status":…}` as bytes. */
-const serveProblem = (status: i32, title: string): u8[] => {
+/**
+ * The RFC 9457 problem object `{"type":"about:blank","title":…,"status":…}` as bytes.
+ * @internal Shared with std/net/dispatch.ts, whose 404, 405 and 500 have the same bodies.
+ * @param status the object's `status`
+ * @param title the object's `title`
+ * @returns the object's bytes, the caller's to keep
+ */
+export const serveProblem = (status: i32, title: string): u8[] => {
   const buf: u8[] = new Array<u8>(256)
   const w: JsonWriter = new JsonWriter(buf, 0)
   w.beginObject()
@@ -1063,8 +1093,8 @@ const serveProblem = (status: i32, title: string): u8[] => {
   w.endObject()
   const end: i32 = w.end
   const out: u8[] = serveU8s(end)
-  copyBytes(out, 0, buf, 0, toI32(out.length))
-  return out
+  // `tryCopyBytes`, because `nish/net/dispatch` may reach no panic.
+  return tryCopyBytes(out, 0, buf, 0, toI32(out.length)) ? out : []
 }
 
 /** Counts one failed answer in `stats`, holding at the largest `i32` rather than wrapping. */
@@ -1107,6 +1137,140 @@ const serveAllowAppend = (value: u8[], bytes: u8[], start: i32, end: i32): void 
       value.push(bytes[k])
     }
   }
+}
+
+/**
+ * Whether `type[0 .. len)` may be a `Content-Type` value: no control byte other than a tab.
+ * @internal Shared with std/net/dispatch.ts, which refuses the same types.
+ * @param type the value's bytes
+ * @param len how many of them are the value
+ * @returns false when one is a control byte
+ */
+export const serveTypeIsText = (type: u8[], len: i32): boolean => {
+  for (let j: i32 = 0; j < len && j < toI32(type.length); j++) {
+    if ((type[j] < 32 && type[j] !== 9) || type[j] === 127) {
+      return false
+    }
+  }
+  return true
+}
+
+/**
+ * Points `r` at the head `p` read and routes it, a HEAD request to its path's
+ * GET route where it has none of its own. The slot, the clock and the body
+ * are the caller's.
+ * @internal Shared with std/net/dispatch.ts, so that both answer a request from the same route.
+ * @param router the routes
+ * @param p the parser, at its request's head
+ * @param r the record to fill, whose `params` has room for the router's spans
+ */
+export const serveRoute = (router: Router, p: Http1Parser, r: HttpRequest): void => {
+  r.head = p.head
+  r.spans = p.spans
+  r.headLength = p.headLength
+  r.headerCount = p.headerCount
+  r.methodStart = p.methodStart
+  r.methodEnd = p.methodEnd
+  r.targetStart = p.targetStart
+  r.targetEnd = p.targetEnd
+  let route: i32 = router.match(
+    r.head,
+    r.methodStart,
+    r.methodEnd,
+    r.head,
+    r.targetStart,
+    r.targetEnd,
+    r.params
+  )
+  if (route === ROUTER_METHOD_NOT_ALLOWED && r.methodIs("HEAD")) {
+    const get: i32 = router.methodIndex("GET")
+    const { methodStart: starts, methodEnd: ends } = router
+    if (get >= 0 && get < toI32(starts.length) && get < toI32(ends.length)) {
+      const viaGet: i32 = router.match(
+        router.methodBytes,
+        starts[get],
+        ends[get],
+        r.head,
+        r.targetStart,
+        r.targetEnd,
+        r.params
+      )
+      if (viaGet >= 0) {
+        route = viaGet
+      }
+    }
+  }
+  r.route = route
+  r.paramCount = route >= 0 ? router.tryParamCount(route) : 0
+  // The router found where the path ends, before any query, as it matched.
+  r.pathEnd = router.pathEnd
+}
+
+/**
+ * The methods with a route for the path `bytes[targetStart .. targetEnd)`, as
+ * one bit per index of the router's `methodStart`.
+ * @internal Shared with std/net/dispatch.ts, whose 405 names the same methods.
+ * @param router the routes
+ * @param bytes the buffer holding the target
+ * @param targetStart where the target starts in `bytes`
+ * @param targetEnd one past the target's last byte
+ * @param probe room for the router's spans, whose contents are not kept
+ * @returns the mask `serveAllowValue` takes
+ */
+export const serveAllowMask = (
+  router: Router,
+  bytes: u8[],
+  targetStart: i32,
+  targetEnd: i32,
+  probe: i32[]
+): i64 => {
+  const starts: i32[] = router.methodStart
+  const ends: i32[] = router.methodEnd
+  let mask: i64 = 0
+  for (let m: i32 = 0; m < toI32(starts.length) && m < toI32(ends.length); m++) {
+    const route: i32 = router.match(
+      router.methodBytes,
+      starts[m],
+      ends[m],
+      bytes,
+      targetStart,
+      targetEnd,
+      probe
+    )
+    if (route >= 0) {
+      mask = mask | (toI64(1) << toI64(m))
+    }
+  }
+  return mask
+}
+
+/**
+ * The `allow` value naming the methods in `mask`, and HEAD where GET is one of them.
+ * @internal Shared with std/net/dispatch.ts, whose 405 names the same methods.
+ * @param router the routes
+ * @param mask the methods, as `serveAllowMask` answers them
+ * @returns the value's bytes, the caller's to keep
+ */
+export const serveAllowValue = (router: Router, mask: i64): u8[] => {
+  const starts: i32[] = router.methodStart
+  const ends: i32[] = router.methodEnd
+  let get: boolean = false
+  let head: boolean = false
+  const value: u8[] = []
+  for (let m: i32 = 0; m < toI32(starts.length) && m < toI32(ends.length); m++) {
+    if ((mask & (toI64(1) << toI64(m))) !== toI64(0)) {
+      const start: i32 = starts[m]
+      const end: i32 = ends[m]
+      get = get || serveSpanIs(router.methodBytes, start, end, "GET")
+      head = head || serveSpanIs(router.methodBytes, start, end, "HEAD")
+      serveAllowAppend(value, router.methodBytes, start, end)
+    }
+  }
+  if (get && !head) {
+    const name: u8[] = serveBytes("HEAD")
+    serveAllowAppend(value, name, 0, toI32(name.length))
+  }
+  return value
 }
 
 /** One slot's exchange: what it needs after its task's spawn, and its record until then. */
@@ -1707,15 +1871,6 @@ class ServeConns {
       e.holds = true
     }
     const r: HttpRequest = e.rec
-    const p = conn.parser
-    r.head = p.head
-    r.spans = p.spans
-    r.headLength = p.headLength
-    r.headerCount = p.headerCount
-    r.methodStart = p.methodStart
-    r.methodEnd = p.methodEnd
-    r.targetStart = p.targetStart
-    r.targetEnd = p.targetEnd
     r.bodyLength = 0
     r.slot = s
     r.gen = gen
@@ -1723,40 +1878,8 @@ class ServeConns {
     e.state = ExchangeState.Reading
     e.pendingStart = 0
     e.pendingEnd = 0
-    const router: Router = this.router
-    let route: i32 = router.match(
-      r.head,
-      r.methodStart,
-      r.methodEnd,
-      r.head,
-      r.targetStart,
-      r.targetEnd,
-      r.params
-    )
-    if (route === ROUTER_METHOD_NOT_ALLOWED && r.methodIs("HEAD")) {
-      const get: i32 = router.methodIndex("GET")
-      const starts: i32[] = router.methodStart
-      const ends: i32[] = router.methodEnd
-      if (get >= 0 && get < toI32(starts.length) && get < toI32(ends.length)) {
-        const viaGet: i32 = router.match(
-          router.methodBytes,
-          starts[get],
-          ends[get],
-          r.head,
-          r.targetStart,
-          r.targetEnd,
-          r.params
-        )
-        if (viaGet >= 0) {
-          route = viaGet
-        }
-      }
-    }
-    r.route = route
-    e.route = route
-    r.paramCount = route >= 0 ? router.tryParamCount(route) : 0
-    // The router found where the path ends, before any query, as it matched.
-    r.pathEnd = router.pathEnd
+    serveRoute(this.router, conn.parser, r)
+    e.route = r.route
   }
 
   /** Queues slot `s`'s whole exchange for a task. */
@@ -2033,24 +2156,7 @@ class ServeConns {
   /** The `allow` value for the path `bytes[targetStart .. targetEnd)`: the methods with a route for it, and HEAD where GET has one. */
   allowFor(bytes: u8[], targetStart: i32, targetEnd: i32): u8[] {
     const router: Router = this.router
-    const starts: i32[] = router.methodStart
-    const ends: i32[] = router.methodEnd
-    const methods: i32 = toI32(starts.length) < toI32(ends.length) ? toI32(starts.length) : toI32(ends.length)
-    let mask: i64 = 0
-    for (let m: i32 = 0; m < toI32(starts.length) && m < toI32(ends.length); m++) {
-      const route: i32 = router.match(
-        router.methodBytes,
-        starts[m],
-        ends[m],
-        bytes,
-        targetStart,
-        targetEnd,
-        this.probe
-      )
-      if (route >= 0) {
-        mask = mask | (toI64(1) << toI64(m))
-      }
-    }
+    const mask: i64 = serveAllowMask(router, bytes, targetStart, targetEnd, this.probe)
     const masks: i64[] = this.allowMasks
     const known: u8[][] = this.allowBytes
     for (let k: i32 = 0; k < toI32(masks.length) && k < toI32(known.length); k++) {
@@ -2058,22 +2164,7 @@ class ServeConns {
         return known[k]
       }
     }
-    let get: boolean = false
-    let head: boolean = false
-    const value: u8[] = []
-    for (let m: i32 = 0; m < methods && m < toI32(starts.length) && m < toI32(ends.length); m++) {
-      if ((mask & (toI64(1) << toI64(m))) !== toI64(0)) {
-        const start: i32 = starts[m]
-        const end: i32 = ends[m]
-        get = get || serveSpanIs(router.methodBytes, start, end, "GET")
-        head = head || serveSpanIs(router.methodBytes, start, end, "HEAD")
-        serveAllowAppend(value, router.methodBytes, start, end)
-      }
-    }
-    if (get && !head) {
-      const name: u8[] = serveBytes("HEAD")
-      serveAllowAppend(value, name, 0, toI32(name.length))
-    }
+    const value: u8[] = serveAllowValue(router, mask)
     this.allowMasks.push(mask)
     this.allowBytes.push(value)
     return value

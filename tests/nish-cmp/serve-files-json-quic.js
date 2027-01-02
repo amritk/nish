@@ -2158,4 +2158,15 @@ export const declared = [
     ]
   ),
   ...moved([FILE_DECLARES], ["runtime-prelude.ll"], ["docs/cookbook/runtime-prelude.ts"]),
+  ...moved(
+    [STREAM],
+    [
+      "main.h",
+      "main.ll",
+      "peer.ll",
+      "tests_link_net_quic_conn_client.ll",
+      "tests_link_net_quic_conn_replay_server.ll",
+    ],
+    ["bench/http3-fields/main.ts"]
+  ),
 ]

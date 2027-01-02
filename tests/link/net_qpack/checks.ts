@@ -324,6 +324,124 @@ const repeated = (text: string, count: i32): string => {
   return parts.join("");
 };
 
+/**
+ * The static index `line` names after its two prefix bytes, as RFC 9204 §4.5
+ * writes it: an Indexed Field Line's index, a name reference's index + 1000,
+ * or 2000 for a literal name.
+ */
+const lineKind = (line: u8[]): i32 => {
+  if (line.length < 3) {
+    return -1;
+  }
+  const first: i32 = toI32(line[2]);
+  const second: i32 = line.length > 3 ? toI32(line[3]) : 0;
+  if (first >= 192) {
+    return first - 192 < 63 ? first - 192 : 63 + second;
+  }
+  if (first >= 64) {
+    const index: i32 = (first & 15) < 15 ? first & 15 : 15 + second;
+    return index + 1000;
+  }
+  return 2000;
+};
+
+/**
+ * What `lineKind` has to answer for a field, from a walk of the whole of
+ * `table` in order: the lowest index holding both strings unless the field is
+ * never indexed, else the lowest holding the name, else a literal name.
+ */
+const walkedKind = (table: string[], name: string, value: string, neverIndexed: boolean): i32 => {
+  let named: i32 = 2000;
+  const n: i32 = toI32(table.length) / 2;
+  for (let i: i32 = n - 1; i >= 0; i -= 1) {
+    if (table[2 * i] === name) {
+      named = 1000 + i;
+    }
+  }
+  for (let i: i32 = 0; i < n && !neverIndexed; i += 1) {
+    if (table[2 * i] === name && table[2 * i + 1] === value) {
+      return i;
+    }
+  }
+  return named;
+};
+
+/**
+ * The encoder finds a static name by its length, and the walk above finds it
+ * by reading every entry. Both are asked about the same fields: every static
+ * name with every static value, the names one byte away from a static one, and
+ * names of every length around the table's.
+ */
+const lookupChecks = (t: Suite): void => {
+  const enc = new QpackEncoder();
+  const limit: i32 = 4096;
+  const dec = new QpackDecoder(limit);
+  const table: string[] = staticTable();
+  const n: i32 = toI32(table.length) / 2;
+  const names: string[] = [];
+  const values: string[] = [];
+  for (let i: i32 = 0; i < n; i += 1) {
+    const name: string = table[2 * i];
+    const value: string = table[2 * i + 1];
+    if (i === 0 || table[2 * i - 2] !== name) {
+      names.push(name);
+    }
+    if (!values.includes(value)) {
+      values.push(value);
+    }
+  }
+  const held: i32 = toI32(names.length);
+  for (let i: i32 = 0; i < held; i += 1) {
+    const name: string = names[i];
+    const last: i32 = toI32(name.length) - 1;
+    names.push(`~${name.slice(1)}`);
+    names.push(`${name.slice(0, last)}~`);
+    names.push(name.slice(0, last));
+    names.push(`${name}~`);
+  }
+  for (let length: i32 = 0; length <= 40; length += 1) {
+    names.push(repeated("x", length));
+  }
+  names.push(repeated("x", 300));
+  values.push("~");
+  values.push(repeated("v", 200));
+  let asked: i32 = 0;
+  let same: i32 = 0;
+  let decoded: i32 = 0;
+  for (let i: i32 = 0; i < toI32(names.length); i += 1) {
+    // A name that is no static one is a literal name whatever its value, so a few values answer for it.
+    const most: i32 = i < held ? toI32(values.length) : 3;
+    for (let j: i32 = 0; j < most; j += 1) {
+      for (let never: i32 = 0; never < 2; never += 1) {
+        const field: string[] = [names[i], values[j]];
+        // Both windows start inside their arrays, between bytes that are not theirs.
+        const name: u8[] = bytesOf(`:${names[i]}-`);
+        const value: u8[] = bytesOf(`0${values[j]}0`);
+        const out: u8[] = [];
+        enc.beginSection(out);
+        const from: i32 = 1;
+        enc.encodeField(out, name, from, toI32(name.length) - 2, value, from, toI32(value.length) - 2, never === 1, j % 2 === 0);
+        asked += 1;
+        if (lineKind(out) === walkedKind(table, field[0], field[1], never === 1)) {
+          same += 1;
+        } else {
+          t.fail(`the lookup of ${field[0]}: ${field[1]}`, toHex(out));
+        }
+        const start: i32 = 0;
+        const want: string = never === 1 ? `${fieldsDump(field)} (never indexed)` : fieldsDump(field);
+        if (dec.decode(out, start, toI32(out.length)) === QPACK_OK && decodedDump(dec) === want) {
+          decoded += 1;
+        } else {
+          t.fail(`${field[0]}: ${field[1]} decodes`, toHex(out));
+        }
+      }
+    }
+  }
+  t.ok("the lookup was asked about more than 5,000 fields", asked > 5000);
+  t.eqI32("each names the entry a walk of the whole table finds", same, asked);
+  t.eqI32("and each decodes to the field it was", decoded, asked);
+};
+
 /** A request, both ways, raw and Huffman-coded; and the encodings pylsqpack wrote for it. */
 const roundTripChecks = (t: Suite): void => {
   const request: string[] = [
@@ -770,6 +888,7 @@ export const qpackChecks = (): i32 => {
   constantChecks(t);
   rfcChecks(t);
   staticChecks(t);
+  lookupChecks(t);
   roundTripChecks(t);
   integerChecks(t);
   limitChecks(t);
