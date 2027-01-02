@@ -239,6 +239,7 @@ import {
 } from "nish/net/quic-stream"
 import { quicVarintPut } from "nish/net/quic-packet"
 import { BufferPool } from "nish/net/buffer-pool"
+import { tryCopyBytes } from "nish/bytes"
 
 /** The ALPN protocol identifier of HTTP/3 (RFC 9114 §3.1). */
 export const H3_ALPN: string = "h3"
@@ -2484,8 +2485,8 @@ export class Http3Connection {
    * half as long. A section takes the arrays of each class in order and the
    * next takes the same ones again, so a class grows only when one section
    * needs more of its size than any before it, and the total stays bounded by
-   * the field-section cap (`docs/security/http3.md`, H3-2). False, pushing nothing, where a
-   * guard below found the pools not as built (never).
+   * the field-section cap (`docs/security/http3.md`, H3-2). False, pushing nothing, where
+   * the pools are not as built or the copy's windows do not fit (neither happens).
    */
   private copyOf(list: u8[][], d: QpackDecoder, start: i32, length: i32): boolean {
     let j: i32 = 0
@@ -2507,7 +2508,7 @@ export class Http3Connection {
     }
     poolUsed[j] = used + 1
     if (used === toI32(pool.length)) {
-      // Made with room for the class, then emptied below like any reused one. A `u16` length
+      // Made with room for the class, then filled below like any reused one. A `u16` length
       // needs no check, and holds every class the default 16,384-byte cap reaches; a class past
       // 2^15, under a larger cap, starts at 2^15 and grows on the pushes below.
       const room: i32 = j <= 15 ? 1 << j : 32768
@@ -2517,12 +2518,39 @@ export class Http3Connection {
       return false // never: the push above made it
     }
     const out: u8[] = pool[used]
-    http3Empty(out)
     const bytes: u8[] = d.bytes
-    let at: i32 = start > 0 ? start : H3_ZERO
-    for (let i: i32 = 0; i < length && at >= 0 && at < toI32(bytes.length); i++) {
-      out.push(bytes[at])
-      at = at + 1
+    if (length < 3) {
+      // Fewer bytes than the bulk copy below repays its set-up for: a section of hundreds of
+      // one-byte values, which a client is free to send, must not cost more for it.
+      http3Empty(out)
+      let at: i32 = start > 0 ? start : H3_ZERO
+      for (let i: i32 = 0; i < length && at >= 0 && at < toI32(bytes.length); i++) {
+        out.push(bytes[at])
+        at = at + 1
+      }
+      list.push(out)
+      return true
+    }
+    const held: i32 = toI32(bytes.length)
+    let from: i32 = start
+    if (from < 0 || from > held) {
+      from = from < 0 ? 0 : held
+    }
+    // What is left of the decoder's bytes, where the field would run past them (never).
+    let size: i32 = length
+    if (from >= 0 && from <= held && size > held - from) {
+      size = held - from
+    }
+    // The array keeps the length its last field had: brought to this one's, then written over
+    // whole, so nothing of that field is left to read.
+    while (toI32(out.length) > 0 && toI32(out.length) > size) {
+      out.pop()
+    }
+    while (toI32(out.length) < size) {
+      out.push(0)
+    }
+    if (!tryCopyBytes(out, 0, bytes, from, size)) {
+      return false // never: both windows were fitted above
     }
     list.push(out)
     return true
