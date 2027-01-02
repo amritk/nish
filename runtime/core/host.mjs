@@ -21,6 +21,7 @@
  */
 import { panicSlice, toIndex } from "./checks.mjs";
 import { Err, Ok } from "./result.mjs";
+import { Builder } from "./strings.mjs";
 
 /** What every member of the default host throws: no adapter has been imported. */
 export class NishNoHost extends Error {
@@ -203,8 +204,14 @@ function statusResult(status) {
   return status < 0 ? Err(-status) : Ok();
 }
 
+/** The text a writer was given: a `nish:string` builder's, or `data` as it is. */
+function textGiven(data) {
+  return data instanceof Builder ? data.toString() : data;
+}
+
 /**
- * `writeFileSync(path, data)`, `(path, bytes)` or `(path, data, mode)`: `Ok`,
+ * `writeFileSync(path, data)`, `(path, builder)`, `(path, bytes)` or
+ * `(path, data, mode)`: `Ok`,
  * or `Err(errno)`, as the native builtin answers. The bytes and mode forms
  * go through the host calls `writeFileBytesSync` and `writeFileSyncMode`
  * (`runtime/node.mjs`), whose byte count is `Ok`; those are host protocol
@@ -214,10 +221,11 @@ export function writeFileSync(path, data, mode) {
   if (mode !== undefined) {
     return statusResult(host.call("writeFileSyncMode", [path, data, mode]));
   }
-  if (typeof data !== "string") {
-    return statusResult(host.call("writeFileBytesSync", [path, data]));
+  const text = textGiven(data);
+  if (typeof text !== "string") {
+    return statusResult(host.call("writeFileBytesSync", [path, text]));
   }
-  return statusResult(host.call("writeFileSync", [path, data]));
+  return statusResult(host.call("writeFileSync", [path, text]));
 }
 
 /** `createFileSync(path, data, mode)`: `Ok`, or `Err(errno)`, `Err(17)` when the path exists. */
@@ -225,9 +233,53 @@ export function createFileSync(path, data, mode) {
   return statusResult(host.call("createFileExclusiveSync", [path, data, mode]));
 }
 
-/** `appendFileSync(path, data)`: `Ok`, or `Err(errno)`, as `writeFileSync`. */
+/** `appendFileSync(path, data)` or `(path, builder)`: `Ok`, or `Err(errno)`, as `writeFileSync`. */
 export function appendFileSync(path, data) {
-  return statusResult(host.call("appendFileSync", [path, data]));
+  return statusResult(host.call("appendFileSync", [path, textGiven(data)]));
+}
+
+/** What `fileCreate` hands the constructor; not exported, so nothing else can make a `FileWriter`. */
+const OPENED = Symbol("fileCreate");
+
+/**
+ * What `fileCreate` answers: the descriptor it opened, closed by the `using`
+ * that holds it. The compiler refuses a use after that and a handle nothing
+ * closes, so neither is checked here. Node 22's flagged `using` never calls
+ * `[Symbol.dispose]`, so there the descriptor stays open until the process
+ * exits, and a loop that opens one file a pass ends in `Err(24)` (EMFILE). On
+ * every version of Node, the descriptor of a `FileWriter` held in a field of
+ * another class stays open that long too: `using` calls that class's own
+ * dispose, which is empty.
+ */
+export class FileWriter {
+  #fd;
+
+  constructor(opened, fd) {
+    if (opened !== OPENED) throw new TypeError("a FileWriter is made by fileCreate(path)");
+    this.#fd = fd;
+  }
+
+  write(text) {
+    return statusResult(host.call("fileWrite", [this.#fd, text.toString()]));
+  }
+
+  writeBytes(bytes, start, end) {
+    const from = toIndex(start);
+    const to = toIndex(end);
+    if (!(from >= 0 && from <= to && to <= bytes.length)) panicSlice(from, to, bytes.length);
+    return statusResult(host.call("fileWrite", [this.#fd, Uint8Array.from(bytes.slice(from, to))]));
+  }
+
+  /** An error that only the close reports is lost, as it is natively. */
+  [Symbol.dispose]() {
+    host.call("fileClose", [this.#fd]);
+  }
+}
+
+/** `fileCreate(path)`: `Ok` with the writer, or `Err(errno)`, as `writeFileSync`. */
+export function fileCreate(path) {
+  const fd = host.call("fileCreate", [path]);
+  return fd < 0 ? Err(-fd) : Ok(new FileWriter(OPENED, fd));
 }
 
 export function isDirectorySync(path) {

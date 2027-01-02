@@ -32,8 +32,8 @@ set -euo pipefail
 root=$(cd "$(dirname "$0")/../.." && pwd)
 here="$root/bench/wp56-generator"
 out="$root/build/bench/wp56-generator"
-generators=(naive today builder)
-singles=(today builder)
+generators=(naive today builder flush)
+singles=(today builder flush)
 sizes=(0 1000 2000 4000 8000)
 # The count whose one file is the nearest to 10,000,000 bytes.
 single_count=3951
@@ -43,8 +43,9 @@ declare -A no_index=(
   [naive]='/^  if (job.schemas.length > 0) {$/,/^  }$/d; /\bindex\b/d'
   [today]='/^ *emitIndex(job)$/d'
   [builder]='/^ *emitIndex(job)$/d'
+  [flush]='/^ *emitIndex(job)\.expect(/d'
 )
-declare -A no_index_lines=([naive]=5 [today]=1 [builder]=1)
+declare -A no_index_lines=([naive]=5 [today]=1 [builder]=1 [flush]=1)
 rounds=5
 index=1
 cpu="${CPU:-1}"

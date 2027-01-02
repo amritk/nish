@@ -49,7 +49,7 @@ export const INTERNAL: string = "NL0003"
  * @public Number of rules that carry a code. Nothing in the compiler reads it;
  * `scripts/gen-diagnostic-codes.mjs --check` holds it to the tables' length.
  */
-export const RULE_COUNT: i32 = 1216
+export const RULE_COUNT: i32 = 1218
 
 /**
  * Fragment, code, fragment, code -- flat because the language has no tuple, and
@@ -619,6 +619,8 @@ const diagnosticRules = (): string[] => [
   "NL2596",
   "`nish/gfx/page` is the gfx page's own module, which only the standard library imports: a program presents its pixels through `nish/gfx`",
   "NL3064",
+  "A `FileWriter` is made by `fileCreate(path)` from `nish:fs`, which opens the file the handle closes, not by `new` or an object literal",
+  "NL2407",
   ": a record field that is itself a record is a pointer to it, and storage holds no pointer; spell the inner fields on the outer record",
   "NL2685",
   "` because it is a `CAddress`, the address of a C array, and C assigns no array: `writeCBytes` writes the bytes of one C left writable",
@@ -691,6 +693,8 @@ const diagnosticRules = (): string[] => [
   "NL1068",
   "` an argument, which only `fs.read` and `fs.write` (a directory), `process.spawn` (a program) and `net` (a host) take: grant `",
   "NL3048",
+  "` takes or answers a `FileWriter`, which a C header has no close for: open the file and do the writes in one exported function",
+  "NL4037",
   "` takes two `i32`s: the descriptor it waits on, and the milliseconds it waits at most before it answers `WaitOutcome.TimedOut`",
   "NL2692",
   "A `Builder` is made by `builder()` from `nish:string`, which records it so that its scope's exit frees its bytes, not by `new`",

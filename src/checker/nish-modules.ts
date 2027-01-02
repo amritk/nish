@@ -358,6 +358,13 @@ export const REGION_SPECIFIER: string = "nish:region"
  */
 export const STRING_SPECIFIER: string = "nish:string"
 
+/**
+ * Whether `nish:fs` exports `name` from the source of `nish:string`: a write
+ * handle takes a `Builder` and is a class, so it is declared beside one (WP56).
+ */
+export const isFileWriterImport = (specifier: string, name: string): boolean =>
+  specifier === `${BUILTIN_SCHEME}fs` && (name === "fileCreate" || name === "FileWriter")
+
 /** Whether a `nish:` specifier is one with source behind it, resolved and bound as a module rather than renamed. */
 export const isNishSourceModule = (specifier: string): boolean =>
   specifier === SECRET_SPECIFIER || specifier === REGION_SPECIFIER || specifier === STRING_SPECIFIER
@@ -374,7 +381,7 @@ export const isBuiltinSpecifier = (specifier: string): boolean =>
 /** The names one module exports, in table order, for the diagnostic that lists them. */
 export const nishModuleExports = (specifier: string): string => {
   if (specifier === `${BUILTIN_SCHEME}fs`) {
-    return "readFileSync, writeFileSync, appendFileSync, mkdirSync, isDirectorySync, readdirSync, realpathSync, statMtimeSync, renameSync, unlinkSync, readBytesSync, createFileSync, mkdirSyncMode, fileOpen, fileOpenNoLinks, fileReadAt, fileSize, fileMtime, fileClose"
+    return "readFileSync, writeFileSync, appendFileSync, mkdirSync, isDirectorySync, readdirSync, realpathSync, statMtimeSync, renameSync, unlinkSync, readBytesSync, createFileSync, mkdirSyncMode, fileOpen, fileOpenNoLinks, fileReadAt, fileSize, fileMtime, fileClose, fileCreate, FileWriter"
   }
   if (specifier === `${BUILTIN_SCHEME}process`) {
     return "exit, getenv, spawnSync, spawnSyncTo, spawn, spawnPiped, spawnPipedWithin, spawnWithFds, kill, waitPid, availableParallelism, totalMemory, setNice, setIdlePriority, setCpuAffinity, monotonicNanos, wallClockNanos, signalFd, readSignal, argv, platform, arch"

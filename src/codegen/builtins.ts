@@ -42,6 +42,7 @@ import { emitWrapping } from "./ops"
 import { emitCountResult, emitStatusResult, privateAbi } from "./result"
 import { internalErrorFor } from "../support/ice"
 import { IRBlock, paramValue } from "./ir"
+import { isBuilderType } from "../features/builder/check"
 import { emitSimdCall, isSimdAccess } from "../features/simd/simd"
 import {
   bufferSignature,
@@ -600,6 +601,18 @@ const stringArgs = (emitter: Emitter, expr: Node): string => {
     parts.push(`i8* ${emitter.emitExpression(arg)}`)
   }
   return parts.join(", ")
+}
+
+/** The path and the text of a file write, each an `i8*`: a string as it is, a builder's header cast. */
+const fileTextArgs = (emitter: Emitter, args: Node): string => {
+  const path = emitter.emitExpression(args.children[0])
+  const text = args.children[1]
+  const type = emitter.typeOf(text)
+  const value = emitter.emitExpression(text)
+  const pointer = isBuilderType(emitter.program, emitter.table, type)
+    ? emitter.fn.emitValue(`bitcast ${emitter.llvm(type)} ${value} to i8*`)
+    : value
+  return `i8* ${path}, i8* ${pointer}`
 }
 
 /** `write` / `writeError`: the bytes as they are, on fd 1 or 2. */
@@ -1188,8 +1201,9 @@ export const emitIdentifierBuiltinCall = (emitter: Emitter, expr: Node, name: st
     return emitStatusResult(emitter, emitter.typeOf(expr), bytes, status, expr)
   }
   if (name === "appendFileSync") {
+    const callee = appendFileSyncRuntime(emitter.program, emitter.table, expr.children[1])
     const status = emitter.fn.emitValue(
-      `call i32 ${emitter.useRuntime("nish_append_file")}(${stringArgs(emitter, expr)})`
+      `call i32 ${emitter.useRuntime(callee)}(${fileTextArgs(emitter, expr.children[1])})`
     )
     return emitStatusResult(emitter, emitter.typeOf(expr), "", status, expr)
   }
@@ -1563,8 +1577,9 @@ const errnoStatus = (emitter: Emitter, answer: string): string => {
 }
 
 /**
- * `writeFileSync`'s three forms, by arity and by what the second argument is:
- * text through `nish_write_file`, which answers the status as it is; bytes
+ * `writeFileSync`'s four forms, by arity and by what the second argument is:
+ * a string through `nish_write_file` and a builder through
+ * `nish_write_file_builder`, which answer the status as it is; bytes
  * through `nish_write_file_bytes` and a mode through `nish_write_file_mode`,
  * whose negative errno `errnoStatus` turns.
  */
@@ -1580,7 +1595,8 @@ const emitWriteFileSync = (emitter: Emitter, expr: Node): string => {
     )
     return emitStatusResult(emitter, type, "", errnoStatus(emitter, put), expr)
   }
-  if (emitter.typeOf(args[1]) !== T_STRING) {
+  const callee = writeFileSyncRuntime(emitter.program, emitter.table, expr.children[1])
+  if (callee === "nish_write_file_bytes") {
     emitter.declareType(ARRAY_TYPE)
     const path = emitter.emitExpression(args[0])
     const bytes = emitter.emitExpression(args[1])
@@ -1590,19 +1606,28 @@ const emitWriteFileSync = (emitter: Emitter, expr: Node): string => {
     return emitStatusResult(emitter, type, "", errnoStatus(emitter, put), expr)
   }
   const status = emitter.fn.emitValue(
-    `call i32 ${emitter.useRuntime("nish_write_file")}(${stringArgs(emitter, expr)})`
+    `call i32 ${emitter.useRuntime(callee)}(${fileTextArgs(emitter, expr.children[1])})`
   )
   return emitStatusResult(emitter, type, "", status, expr)
 }
 
 /** The runtime entry the `writeFileSync` form with these arguments calls. */
-const writeFileSyncRuntime = (program: CheckedProgram, args: Node): string => {
+const writeFileSyncRuntime = (program: CheckedProgram, table: TypeTable, args: Node): string => {
   if (args.children.length === 3) {
     return "nish_write_file_mode"
   }
   const second = args.children.length > 1 ? program.nodeTypes[args.children[1].id] : T_STRING
-  return second === T_STRING ? "nish_write_file" : "nish_write_file_bytes"
+  if (second === T_STRING) {
+    return "nish_write_file"
+  }
+  return isBuilderType(program, table, second) ? "nish_write_file_builder" : "nish_write_file_bytes"
 }
+
+/** The runtime entry `appendFileSync` calls: a string's or a builder's. */
+const appendFileSyncRuntime = (program: CheckedProgram, table: TypeTable, args: Node): string =>
+  args.children.length > 1 && isBuilderType(program, table, program.nodeTypes[args.children[1].id])
+    ? "nish_append_file_builder"
+    : "nish_append_file"
 
 export const identifierBuiltinCallees = (
   program: CheckedProgram,
@@ -1674,7 +1699,7 @@ export const identifierBuiltinCalleesNamed = (
     return out
   }
   if (name === "writeFileSync") {
-    out.push(writeFileSyncRuntime(program, args))
+    out.push(writeFileSyncRuntime(program, table, args))
     return out
   }
   if (name === "createFileSync") {
@@ -1745,7 +1770,7 @@ export const identifierBuiltinCalleesNamed = (
     return out
   }
   if (name === "appendFileSync") {
-    out.push("nish_append_file")
+    out.push(appendFileSyncRuntime(program, table, args))
     return out
   }
   // `writeBytes` checks its range as `netWrite` does.

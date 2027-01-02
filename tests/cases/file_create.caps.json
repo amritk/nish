@@ -1,0 +1,147 @@
+{
+  "version": 1,
+  "entry": "file_create.ts",
+  "deterministic": false,
+  "capabilities": ["fs.read", "fs.write"],
+  "packages": [
+    {
+      "name": "<root>",
+      "capabilities": ["fs.read", "fs.write"],
+      "modules": [
+        {
+          "path": "file_create.ts",
+          "capabilities": ["fs.read", "fs.write"],
+          "functions": [
+            {
+              "name": "main",
+              "exported": true,
+              "capabilities": ["fs.read", "fs.write"],
+              "witnesses": {
+                "fs.read": [
+                  { "function": "main", "at": "file_create.ts:26:16", "calls": "readFileSync" }
+                ],
+                "fs.write": [
+                  { "function": "main", "at": "file_create.ts:24:17", "calls": "save" },
+                  { "function": "save", "at": "file_create.ts:11:16", "calls": "fileCreate" }
+                ]
+              },
+              "panics": [
+                { "kind": "oom", "at": "file_create.ts:25:26", "allowed": true },
+                { "kind": "oom", "at": "file_create.ts:25:52", "allowed": true },
+                { "kind": "oom", "at": "file_create.ts:26:16", "allowed": true },
+                { "kind": "oom", "at": "file_create.ts:27:38", "allowed": true },
+                { "kind": "oom", "at": "file_create.ts:30:17", "allowed": true },
+                { "kind": "oom", "at": "file_create.ts:35:38", "allowed": true },
+                { "kind": "overflow", "at": "file_create.ts:38:34", "proven": true },
+                { "kind": "overflow", "at": "file_create.ts:40:7", "proven": true },
+                { "kind": "oom", "at": "file_create.ts:43:15", "allowed": true }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "nish",
+      "capabilities": [],
+      "modules": [
+        {
+          "path": "std/string.ts",
+          "capabilities": [],
+          "functions": [
+            {
+              "name": "Builder.append",
+              "exported": true,
+              "capabilities": [],
+              "witnesses": {},
+              "panics": []
+            },
+            {
+              "name": "Builder.appendBuilder",
+              "exported": true,
+              "capabilities": [],
+              "witnesses": {},
+              "panics": []
+            },
+            {
+              "name": "Builder.appendBytes",
+              "exported": true,
+              "capabilities": [],
+              "witnesses": {},
+              "panics": [
+                { "kind": "panic", "at": "std/string.ts:17:7", "proven": true },
+                { "kind": "oom", "at": "std/string.ts:17:13", "allowed": true }
+              ]
+            },
+            {
+              "name": "Builder.clear",
+              "exported": true,
+              "capabilities": [],
+              "witnesses": {},
+              "panics": []
+            },
+            {
+              "name": "Builder.reserve",
+              "exported": true,
+              "capabilities": [],
+              "witnesses": {},
+              "panics": []
+            },
+            {
+              "name": "Builder.toString",
+              "exported": true,
+              "capabilities": [],
+              "witnesses": {},
+              "panics": []
+            },
+            {
+              "name": "FileWriter.constructor",
+              "exported": true,
+              "capabilities": [],
+              "witnesses": {},
+              "panics": []
+            },
+            {
+              "name": "FileWriter.write",
+              "exported": true,
+              "capabilities": [],
+              "witnesses": {},
+              "panics": []
+            },
+            {
+              "name": "FileWriter.writeBytes",
+              "exported": true,
+              "capabilities": [],
+              "witnesses": {},
+              "panics": [
+                { "kind": "panic", "at": "std/string.ts:60:7", "proven": true },
+                { "kind": "oom", "at": "std/string.ts:60:13", "allowed": true }
+              ]
+            },
+            {
+              "name": "builder",
+              "exported": true,
+              "capabilities": [],
+              "witnesses": {},
+              "panics": [
+                { "kind": "oom", "at": "std/string.ts:89:13", "allowed": true }
+              ]
+            },
+            {
+              "name": "fileCreate",
+              "exported": true,
+              "capabilities": [],
+              "witnesses": {},
+              "panics": [
+                { "kind": "oom", "at": "std/string.ts:83:12", "allowed": true },
+                { "kind": "overflow", "at": "std/string.ts:83:16", "proven": true },
+                { "kind": "oom", "at": "std/string.ts:85:10", "allowed": true },
+                { "kind": "oom", "at": "std/string.ts:85:13", "allowed": true }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -4,7 +4,7 @@ A code generator reads a description of something, an API, a schema, a set of
 tables, and writes hundreds or thousands of files from it. The text of each
 file is garbage as soon as the file is on disk, so the program should need
 memory for its input and for about one file at a time, not for everything it
-has ever written. This page shows three ways to write such a program, starting
+has ever written. This page shows four ways to write such a program, starting
 with the one to use by default, and how to check that memory stays flat.
 
 The reference sections are
@@ -85,7 +85,7 @@ const writeModel = (model: Model): i32 => {
     out.append(`  ${field}: string;\n`);
   }
   out.append("}\n");
-  const wrote = writeFileSync(`${model.name}.ts`, out.toString());
+  const wrote = writeFileSync(`${model.name}.ts`, out);
   return wrote.isErr() ? wrote.error : 0;
 };
 
@@ -121,8 +121,8 @@ export interface Pet {
 `builder()` makes a string builder, which collects text outside the arena.
 Appending a template adds its parts one after another, so no string is built
 for the line itself. A part whose value has to be computed as a string first,
-such as a call that answers one, still makes that string. `toString` makes the
-whole text once. A builder is freed with the memory of the call that made it, so
+such as a call that answers one, still makes that string. `writeFileSync` takes
+the builder itself, so the whole text is never built as a string. A builder is freed with the memory of the call that made it, so
 there is nothing to close.
 
 `out` belongs to `writeModel`, and its text goes to the file and no further.
@@ -141,8 +141,7 @@ explain-memory: 0 of 0 allocating loops keep what a pass allocates past the pass
 
 The loop inside `writeModel` is not counted, because its appends allocate
 nothing in the arena. While a file is being written the program holds its text
-twice: once in the builder, whose storage doubles as it grows, and once in the
-string `toString` makes. What the program holds beyond its input is therefore
+once, in the builder, whose storage doubles as it grows. What the program holds beyond its input is therefore
 set by its largest file, however many files there are.
 
 Keep the function's result a number, a `boolean` or an `enum`. One that
@@ -286,9 +285,9 @@ const addReader = (out: Builder, model: Model): i32 => {
   return 0;
 };
 
-// Runs inside the region, because the text may not leave it.
+// Runs inside the region, because the builder may not leave it.
 const save = (out: Builder, tag: string): i32 => {
-  const wrote = writeFileSync(`${tag}.ts`, out.toString());
+  const wrote = writeFileSync(`${tag}.ts`, out);
   return wrote.isErr() ? wrote.error : 0;
 };
 
@@ -352,15 +351,75 @@ Four things make it work:
   outside it, so an array of strings would need its own copy of `model.name`
   ([NL2610](../../reference/diagnostics/nl2xxx.md#nl2610)); a builder keeps
   bytes, not strings, and needs none.
-- `save` makes the text and writes it inside the region, because `enter` and
-  `enterWith` cannot answer a string
-  ([NL2611](../../reference/diagnostics/nl2xxx.md#nl2611)). It answers the error code.
-- `free` gives back the builder's bytes and the text together. Free
+- `save` writes the builder inside the region and answers the error code, so
+  nothing is copied out of the region.
+- `free` gives back the builder's bytes. Free
   each target as soon as it is written, not after the last one.
 
 `--explain-memory` lists one loop here, the one that makes the regions, because
 it grows `targets`. What that loop keeps is the array of regions, one entry per
 target, and none of the text.
+
+## Write a big file in parts
+
+A builder holds a whole file until you write it. Most files are small enough
+for that, but one that grows with the input, such as an index with a line per
+model, can be larger than everything else the program holds. Write such a file
+in parts: `fileCreate` from `nish:fs` opens it once, and you empty the builder
+into it whenever the builder is full enough.
+
+<!-- nish:ok -->
+```ts
+import { fileCreate } from "nish:fs";
+import { builder } from "nish:string";
+
+const FLUSH: i32 = 65536;
+
+const writeIndex = (path: string, names: string[]): Result<void, i32> => {
+  using file = fileCreate(path).orReturn();
+  const out = builder();
+  for (const name of names) {
+    out.append(`export * from "./${name}";\n`);
+    if (out.length >= FLUSH) {
+      file.write(out).orReturn();
+      out.clear();
+    }
+  }
+  return file.write(out); // what is left since the last flush
+};
+
+export const main = (): i32 => {
+  const r = writeIndex("index.ts", ["user", "order"]);
+  if (!r.ok) {
+    console.error(`cannot write index.ts: errno ${r.error}`);
+    return 1;
+  }
+  return 0;
+};
+```
+
+- **`using` closes the file** on every way out of the function, an early
+  `orReturn()` included. A file that nothing closes does not compile. Under
+  Node 22 `using` closes nothing, so each file stays open until the program
+  exits. Under any version of Node, so does a file whose `FileWriter` is a field
+  of your own class.
+- **Only `fileCreate` makes a `FileWriter`.** `new FileWriter(…)` does not
+  compile, and nor does `--emit-header` of an exported function that takes or
+  returns one.
+- **`write` leaves the builder as it is.** Without the `clear()`, the next
+  write sends the same text again. `clear()` keeps the builder's memory, so the
+  loop reuses one block.
+- **Check every write.** Each answers a `Result`, and one you ignore does not
+  compile. A failed write leaves a file with only part of its text, so remove
+  it, or write to a second name and call `renameSync` at the end if a reader
+  must never see half a file.
+- **The last write is easy to forget.** What was added since the last flush is
+  still in the builder when the loop ends.
+
+`fileCreate` empties a file that is already there. To add to one, use
+`appendFileSync`, which takes a builder too. `file.writeBytes(bytes, start, end)`
+writes part of a `u8[]` between the builder's writes. A `wasm32` build has no
+builder, so it has no `fileCreate` either.
 
 ## Checking that memory stays flat
 
@@ -401,7 +460,7 @@ const writeModel = (model: Model): i32 => {
     out.append(`  ${field}: string;\n`);
   }
   out.append("}\n");
-  const wrote = writeFileSync(`${model.name}.ts`, out.toString());
+  const wrote = writeFileSync(`${model.name}.ts`, out);
   return wrote.isErr() ? wrote.error : 0;
 };
 
@@ -458,3 +517,4 @@ with the memory of the call that made the builder.
 | built in one go | a function that answers a number |
 | built inline in a loop body | `using a = arena()` as the body's first line |
 | gathered over several passes, beside others | a region per file, freed once it is written |
+| large, or growing with the input | `fileCreate`, with the builder written and cleared as it fills |

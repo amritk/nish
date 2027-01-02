@@ -83,6 +83,15 @@ void nish_cross_end(void *state);
 int32_t nish_read_file(const nish_str *, nish_str **);
 int32_t nish_write_file(const nish_str *, const nish_str *);
 int32_t nish_append_file(const nish_str *, const nish_str *);
+/* The builders of `nish:string` (runtime-text.c) and their file calls, as nish.h declares them. */
+typedef struct nish_builder_cell { struct nish_builder_cell *below; char *data; } nish_builder_cell;
+typedef struct { char *data; int32_t length; int32_t cap; nish_builder_cell *cell; } nish_builder;
+int32_t nish_write_file_builder(const nish_str *, const nish_builder *);
+int32_t nish_file_create(const nish_str *);
+int32_t nish_file_write(int32_t, const char *, int64_t);
+int32_t nish_file_write_builder(int32_t, const nish_builder *);
+int32_t nish_file_close(int32_t);
+int32_t nish_append_file_builder(const nish_str *, const nish_builder *);
 /* runtime-host.c (WP34 N3). */
 int32_t nish_signal_fd(void);
 int32_t nish_read_signal(int32_t fd);
@@ -1949,6 +1958,58 @@ static void test_security(void) {
   }
   sec_check(sec_status(child) == 0, "RT-13", "writeFileSync failed on an interrupted write");
 
+  /* A builder's write goes out of its own block by the same loop: short writes
+     and an interrupted one still leave every byte, a NUL among them, and an
+     append adds to them rather than replacing. */
+  child = fork();
+  if (child == 0) {
+    close(2);
+    nish_builder text = {"a\0builder", 9, 9, NULL};
+    sec_write_eintr = 1;
+    sec_write_max = 2;
+    int32_t wrote = nish_write_file_builder(lit(path), &text);
+    sec_write_eintr = 1;
+    int32_t added = nish_append_file_builder(lit(path), &text);
+    sec_write_max = 0;
+    FILE *f = fopen(path, "rb");
+    char got[32];
+    size_t n = f ? fread(got, 1, sizeof got, f) : 0;
+    _exit(wrote == 0 && added == 0 && sec_write_eintr == 0 && n == 18 &&
+                  memcmp(got, "a\0buildera\0builder", 18) == 0
+              ? 0
+              : 3);
+  }
+  sec_check(sec_status(child) == 0, "RT-13", "a builder written in short, interrupted writes lost bytes");
+
+  /* RT-68: `fileCreate` opens as `writeFileSync` does. A planted link is
+     refused, a path holding a NUL names no file, and a child the program
+     starts never holds the descriptor. Its writes go out in order by the same
+     loop, short and interrupted ones whole. */
+  snprintf(link_path, sizeof link_path, "%s/planted-writer.ts", dir);
+  nish_write_file(lit(target), lit("keep"));
+  unlink(link_path);
+  sec_check(symlink("target.txt", link_path) == 0, "RT-68", "the symbolic link could not be made");
+  sec_check(nish_file_create(lit(link_path)) == -ELOOP, "RT-68", "fileCreate followed a link");
+  sec_check(sec_file_is(target, "keep"), "RT-68", "fileCreate emptied the file behind a link");
+  sec_check(nish_file_create(nish_str_new("nul\0tail", 8)) == -ENOENT, "RT-68", "fileCreate opened a path cut at a NUL");
+  child = fork();
+  if (child == 0) {
+    close(2);
+    nish_builder text = {"first ", 6, 6, NULL};
+    int32_t fd = nish_file_create(lit(path));
+    int kept = fd >= 0 && fcntl(fd, F_GETFD) == FD_CLOEXEC;
+    sec_write_eintr = 1;
+    sec_write_max = 2;
+    int32_t wrote = nish_file_write_builder(fd, &text);
+    sec_write_eintr = 1;
+    int32_t raw = nish_file_write(fd, "second", 6);
+    sec_write_max = 0;
+    int32_t closed = nish_file_close(fd);
+    _exit(kept && wrote == 0 && raw == 0 && closed == 0 && sec_file_is(path, "first second") ? 0 : 3);
+  }
+  sec_check(sec_status(child) == 0, "RT-68", "a write handle lost bytes or leaked its descriptor to a child");
+  sec_check(nish_file_write(-1, "x", 1) == EBADF, "RT-68", "a write that fails did not answer its errno");
+
 #if defined(__linux__) && !defined(NISH_THREADS)
   /* RT-10: two first `signalFd()` calls that overlap answer one descriptor,
      the one the handler writes to, and the pipe that lost is closed. Before
@@ -2044,9 +2105,7 @@ static void test_cross_keep_rewind(void) {
   nish_free_arena();
 }
 
-/* The builders of `nish:string` (runtime-text.c), as nish.h declares them. */
-typedef struct nish_builder_cell { struct nish_builder_cell *below; char *data; } nish_builder_cell;
-typedef struct { char *data; int32_t length; int32_t cap; nish_builder_cell *cell; } nish_builder;
+/* The builders of `nish:string` (runtime-text.c). */
 struct nish_builders { nish_builder_cell *top; uint32_t depth; };
 extern NISH_TLS struct nish_builders nish_builders;
 void nish_builder_open(nish_builder *b);

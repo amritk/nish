@@ -1,0 +1,1 @@
+--emit-header build/test/link/file_create_reject_header.h

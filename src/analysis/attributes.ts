@@ -45,7 +45,9 @@ import {
   isAppendedTemplate,
   isAppendOfText,
   isBuilderIntrinsic,
+  isFileRole,
   mayKeepBuilder,
+  reachesFileWriter,
 } from "../features/builder/check"
 import { isRegionIntrinsic } from "../features/region/check"
 import { isShmSource, isShmWindowIntrinsic } from "../features/shm-window/window"
@@ -73,6 +75,7 @@ import { numericLiteralValue } from "../checker/constants"
 import {
   builtinCapability,
   CAP_FFI,
+  CAP_FS_WRITE,
   CAP_NONE,
   CAP_UNLABELLED,
   CAPABILITY_COUNT,
@@ -127,6 +130,7 @@ import { compareStrings } from "../support/strings"
 import {
   FLAG_CONST,
   FLAG_OBJECT_SPREAD,
+  FLAG_USING,
   Node,
   NodeKind,
   bindsHiddenReceiver,
@@ -4966,10 +4970,13 @@ class FactCollector {
   }
 
   /**
-   * WP53 H1.2: a `new` of a handle class is a `using`'s initialiser, and every
-   * exit of its block calls the close the class's dispose names, which is C's:
-   * `ffi` is exercised there, named at the `using`, as a call written there
-   * would be (`addCallee`).
+   * WP53 H1.2: a `new` of a handle class, or a call a `using` takes its handle
+   * from (`noteUsingCloses`). Every exit of the `using`'s block calls the close
+   * the class's dispose names, which is C's: `ffi` is exercised there, named at
+   * the `using`, as a call written there would be (`addCallee`).
+   * `FileWriter`'s close is the one that is not C's: it is part of
+   * `fileCreate`, and so `fs.write` (WP56), offered outside the builder module
+   * alone, as `addCallee` offers it.
    */
   noteHandleClose(node: Node): void {
     const info = openedHandle(this.unit.program, this.table, node)
@@ -4980,7 +4987,25 @@ class FactCollector {
       this.facts.callees.add(close.name)
       this.facts.wholeCallees.add(close.name)
       if (this.known !== null) {
-        this.facts.offerCapability(CAP_FFI, close.sourceName, node, 0)
+        if (close.foreign()) {
+          this.facts.offerCapability(CAP_FFI, close.sourceName, node, 0)
+        } else if (!this.unit.program.isBuilderLibrary()) {
+          this.facts.offerCapability(CAP_FS_WRITE, "fileCreate", node, 0)
+        }
+      }
+    }
+  }
+
+  /**
+   * Each `using` of `node` whose handle a call opens: the block that holds it
+   * calls the close, so the module needs that close declared or copied in
+   * (`libraryReach`), whether or not it calls what made the handle itself.
+   */
+  noteUsingCloses(node: Node): void {
+    for (const decl of node.children[0].children) {
+      const init = unwrapParens(decl.children[2])
+      if (init.kind !== NodeKind.New) {
+        this.noteHandleClose(init)
       }
     }
   }
@@ -5000,6 +5025,11 @@ class FactCollector {
    */
   addCallee(callee: FunctionSig, call: Node): void {
     if (!callee.foreign()) {
+      // WP56: a write handle's `fs.write` is the program's that calls it. Offered
+      // in the builder module's own functions, it would be every builder's.
+      if (this.known !== null && reachesFileWriter(this.unit.program, this.table, callee)) {
+        this.facts.offerCapability(CAP_FS_WRITE, callee.sourceName, call, 0)
+      }
       this.addComposedCallee(callee.name, call)
       this.noteArguments(call, callee)
       return
@@ -5343,6 +5373,10 @@ class FactCollector {
       } else {
         this.facts.readsMemory = true
       }
+      return
+    }
+    if (node.kind === NodeKind.Var && (node.flags & FLAG_USING) !== 0) {
+      this.noteUsingCloses(node)
       return
     }
     if (node.kind === NodeKind.New) {
@@ -6708,12 +6742,17 @@ const markRegionIntrinsic = (facts: FunctionFacts): BodilessStance => {
  * thread's builder stack is allocator state, as the arena is, and counts as no
  * shared write. `textOf` writes only the string it answers, a fresh one. A
  * growth can end the program (`nish_oom`), so only `clearIn`, one store,
- * surely returns.
+ * surely returns. A write handle's four (`isFileRole`) write a file and no
+ * memory a program sees: the `fs.write` that is, `addCallee` offers where a
+ * program calls `fileCreate` or the handle.
  */
 const markBuilderIntrinsic = (facts: FunctionFacts, role: BuilderCall): BodilessStance => {
   facts.effect = EFFECT_WRITE
   facts.readsMemory = true
   facts.willReturn = role === BuilderCall.Clear
+  if (isFileRole(role)) {
+    return new BodilessStance(statesNothing(), statesNothing(), false)
+  }
   if (role === BuilderCall.Open) {
     facts.makesBuilders = true
   }

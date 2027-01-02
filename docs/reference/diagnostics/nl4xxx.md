@@ -2,7 +2,7 @@
 
 # NL4xxx\: the interop sidecars
 
-The 36 codes of band 4. [Diagnostics](../diagnostics.md) says what a code promises and how a rule's fragment is matched.
+The 37 codes of band 4. [Diagnostics](../diagnostics.md) says what a code promises and how a rule's fragment is matched.
 
 ## NL4001
 
@@ -991,4 +991,12 @@ export class Counter {
 
 ```log
 Method `put` of the store class `Counter` takes `percent` as `integer<0, 100>`, and the page can pass a number outside that range: take an `i32` and enter the range in the body, behind a guard
+```
+
+## NL4037
+
+The message of an error contains:
+
+```log
+` takes or answers a `FileWriter`, which a C header has no close for: open the file and do the writes in one exported function
 ```

@@ -112,7 +112,7 @@ clocks. The command lines above stay as they are.
   ([`nish:net`](reference/language/builtins.md#nishnet-addresses-non-blocking-tcp-and-udp-and-the-readiness-loop)). A
   `nish:net` import does not resolve under Node at all, nor does any other
   `nish:` import but `nish:term`, `nish:unsafe`, `nish:simd`, `nish:compact`,
-  `nish:secret`, `nish:async`, `nish:region` and `nish:string`; the globals are what the prelude can answer
+  `nish:secret`, `nish:async`, `nish:region`, `nish:string` and `nish:fs`; the globals are what the prelude can answer
 - `isTerminal`, `terminalSize` — `tty.isatty(fd)`, and the `columns` and
   `rows` Node keeps for stdout, or for stderr when stdout is not a terminal,
   `[-25, 0]` when neither is: the native answers
@@ -158,6 +158,14 @@ clocks. The command lines above stay as they are.
   range that cuts a character in two, decodes each broken sequence to U+FFFD,
   where the native bytes are kept as they are
   ([`nish:string`](reference/language/builtins.md#builders-nishstring))
+- `fileCreate` and its `FileWriter` from `nish:fs` — resolved to
+  `runtime/core.mjs` too, where `write` writes a builder's joined text. On Node
+  22 `using` does not close the file: it stays open until the program exits, so
+  a loop that creates one file a pass ends in `Err(24)` (EMFILE) at the
+  process's descriptor limit, where the native program closes each one. A
+  `FileWriter` held in a field of a class is not closed on any version of Node:
+  `using` there calls only that class's own `[Symbol.dispose]`, which is empty,
+  where the native close reaches the field
 - `nish:secret` — resolved to `runtime/shim.mjs`, where a `Secret` is a plain
   wrapper and `wipe` zero-fills what it holds; the checker's rules about a
   `Secret` are not enforced under Node, and a zero-fill there promises nothing
@@ -297,8 +305,12 @@ below zero nor at or above it) and runs the task with nothing to store; an
 arrow task's captures are the `const`s its closure reads, which cannot
 change. `using` itself needs `--js-explicit-resource-management` on Node
 22 and is native from Node 24; Node 22's flagged `using` never calls
-`[Symbol.dispose]`, and nothing here needs it to, because every task has run
-by the time the block ends.
+`[Symbol.dispose]`, and nothing in a `scope` needs it to, because every task
+has run by the time the block ends.
+
+A `FileWriter` does need `[Symbol.dispose]`. On Node 22 its file stays open
+until the program exits. So does the file of a `FileWriter` held in a field of
+another class, on every version of Node.
 
 **A `Mutex`'s lock waits for nothing under Node.** `lock()` answers the guard
 at once and its `[Symbol.dispose]` does nothing, because the tasks run one at

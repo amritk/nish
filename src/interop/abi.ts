@@ -28,7 +28,7 @@ import { CLI } from "../driver/branding"
 import { Compilation, ModuleUnit } from "../driver/compilation"
 import { Options } from "../driver/options"
 import { privateAbi } from "../codegen/result"
-import { firstHolder, holdsBuilder } from "../features/builder/check"
+import { firstHolder, holdsBuilder, namesFileWriter } from "../features/builder/check"
 import {
   HandleFinding,
   handleFreeSymbol,
@@ -1706,6 +1706,9 @@ export const acceptsSidecars = (
     ok = false
   }
   if (opts.emitHeader.length > 0) {
+    if (!refuseFileWriters(compilation, fns)) {
+      ok = false
+    }
     const handles = headerHandles(compilation, fns)
     for (const h of handles) {
       h.info.offersFree = true
@@ -1936,6 +1939,37 @@ const refuseBuilders = (compilation: Compilation, fns: ExternalFunction[]): bool
     at.start,
     at.end,
     `\`${fn.sig.sourceName}\` takes or answers a \`Builder\` (\`${table.typeName(type)}\`), which no host can make or free: export a function that answers its \`toString()\``
+  )
+  return false
+}
+
+/**
+ * Refuses a `FileWriter` in the signature of a function a C header describes.
+ * The header would offer `FileWriter_free`, and each module defines the free of
+ * its own classes: the builder module is copied into the modules that use it
+ * and is no object of its own, so nothing would define this one. True when
+ * there is none; otherwise the first is reported.
+ */
+const refuseFileWriters = (compilation: Compilation, fns: ExternalFunction[]): boolean => {
+  const table = compilation.table
+  // The loop only finds the first offender; the message is built once, after it.
+  let fn: ExternalFunction | null = null
+  for (const each of fns) {
+    const program = each.unit.checker.program
+    if (namesFileWriter(program, table, each.sig)) {
+      fn = each
+      break
+    }
+  }
+  if (fn === null) {
+    return true
+  }
+  const at = sigNameNode(fn.sig)
+  compilation.sink.report(
+    fn.unit.source,
+    at.start,
+    at.end,
+    `\`${fn.sig.sourceName}\` takes or answers a \`FileWriter\`, which a C header has no close for: open the file and do the writes in one exported function`
   )
   return false
 }

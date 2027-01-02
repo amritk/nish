@@ -1,0 +1,1 @@
+A `FileWriter` cannot be used here: a handle may only be opened by `using`

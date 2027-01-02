@@ -1,4 +1,6 @@
 %struct.Builder = type { i64, i32, i32, i64 }
+%struct.FileWriter = type { i32 }
+%struct.nish_result.void.i32 = type { i1, i32 }
 %struct.nish_array = type { i64, i64, i8* }
 %frame.word = type { i32, i32, i8*, %frame.word.rest }
 %frame.word.rest = type { [0 x <2 x i64>], i64 }

@@ -752,7 +752,7 @@ function gfxTakeAdapter(app: App, native: GfxNative, gpu: GpuContext): void -> @
 function gfxRun(app: App): Result<i32, GpuError> -> @nish.gfxRun
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=16
   sharedWrite: +0:3
-  calls: nish.GfxNative.constructor nish.GfxNative.fullscreen nish.GfxNative.keepAwake nish.GfxNative.presentMode nish.GpuContext.lost nish.GpuContext.nextError nish.GpuContext.ready nish.gfxLoop nish.gfxTakeAdapter nish.openGpu nish.openOffscreenGpu nish_alloc_struct nish_str_concat nish_write
+  calls: nish.GfxNative.constructor nish.GfxNative.fullscreen nish.GfxNative.keepAwake nish.GfxNative.presentMode nish.GpuContext.lost nish.GpuContext.nextError nish.GpuContext.ready nish.gfxLoop nish.gfxTakeAdapter nish.openGpu nish.openOffscreenGpu nish_alloc_struct nish_str_concat nish_write nishgfx_adapter_release nishgfx_device_release nishgfx_instance_release nishgfx_surface_release nishgfx_window_release
   pointer app: size=176 writesThrough=true captured=false passedTo=nish.gfxTakeAdapter#0 nish.gfxLoop#2
   stackSites=1 stackLocals=1
   local +6:9 width: i32 (const)

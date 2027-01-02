@@ -36,16 +36,25 @@
  *     size and wasm build profiles, Node wasm host, and the browser harness in
  *     web/ compiling with the compiler's own wasi build.
  */
+import { spawnSync } from "node:child_process"
+import fs from "node:fs"
+import path from "node:path"
 import {
   DEALT_SECTIONS,
   SHARD,
+  buildDir,
   delegate,
   irDelegated,
+  linkDir,
   linkShard,
   only,
   pickedLinkTests,
+  reportCase,
+  root,
+  runFixtureUnderNode,
   sectionShard,
   shardJob,
+  spawnNish,
   summarise,
 } from "./suite/harness.js"
 import { ciCostSections } from "./suite/ci-cost.js"
@@ -228,6 +237,62 @@ await memAwfySections()
 portabilitySections()
 const linkDealtAway = pickedLinkTests.filter((name) => linkShard(name) !== SHARD)
 await poolLinkSelectedSections()
+
+// `tests/link/builder_file_text` and `file_create_text` again, natively and
+// under Node, for the file each leaves rather than what it prints (#3842): the
+// link programs check its output, which says nothing about the bytes. Each runs
+// where that program does, and is reported as part of it.
+const comparedFiles = ["builder_file_text", "file_create_text"]
+// The twin's constructor is public JavaScript, so it is what refuses the
+// descriptor the checker refuses in a program (NL2407).
+const forgedUnderNode = () => {
+  const ran = spawnSync(
+    process.execPath,
+    [
+      "--input-type=module",
+      "-e",
+      'const { FileWriter } = await import("./runtime/core/host.mjs"); try { new FileWriter(1) } catch (e) { console.log(String(e)) }',
+    ],
+    { cwd: root, encoding: "utf8", timeout: 60000 }
+  )
+  return {
+    kind: "check",
+    label: "link/file_create_text: `new FileWriter(1)` throws under Node",
+    ok: ran.status === 0 && ran.stdout === "TypeError: a FileWriter is made by fileCreate(path)\n",
+    detail: `exit ${ran.status}\n${ran.stdout}${ran.stderr}`,
+  }
+}
+for (const name of pickedLinkTests.filter((n) => comparedFiles.includes(n) && linkShard(n) === SHARD)) {
+  const entry = path.join(linkDir, name, "main.ts")
+  const exe = path.join(buildDir, `${name}-bytes`)
+  const wrote = path.join(buildDir, `${name}.txt`)
+  const built = spawnNish([entry, "--link", exe, "-o", `${exe}-ir/`], {
+    cwd: root,
+    encoding: "utf8",
+    timeout: 60000,
+  })
+  const fileFrom = (run) => {
+    fs.rmSync(wrote, { force: true })
+    const ran = run()
+    const bytes = fs.existsSync(wrote) ? fs.readFileSync(wrote) : Buffer.alloc(0)
+    return { ok: ran.status === 0, bytes, said: `exit ${ran.status}, ${bytes.length} bytes\n${ran.stderr}` }
+  }
+  const native = fileFrom(() =>
+    built.status === 0 ? spawnSync(exe, { cwd: root, encoding: "utf8", timeout: 60000 }) : built
+  )
+  const hosted = fileFrom(() => runFixtureUnderNode(entry, "utf8"))
+  reportCase({
+    steps: [
+      {
+        kind: "check",
+        label: `link/${name}: the file it writes is the same natively and under Node`,
+        ok: native.ok && hosted.ok && native.bytes.length > 0 && native.bytes.equals(hosted.bytes),
+        detail: `native: ${native.said}\nNode: ${hosted.said}`,
+      },
+      ...(name === "file_create_text" ? [forgedUnderNode()] : []),
+    ],
+  })
+}
 await selfHostingSections()
 
 // The end of a sharded run's split: shard 1 names the link programs it dealt

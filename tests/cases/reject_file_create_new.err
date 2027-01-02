@@ -1,0 +1,1 @@
+A `FileWriter` is made by `fileCreate(path)` from `nish:fs`, which opens the file the handle closes, not by `new` or an object literal

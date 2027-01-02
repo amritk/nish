@@ -2533,17 +2533,21 @@ path, one index earlier than Node), `process.platform`, `process.arch`,
 missing), and a dropped one is refused: `.orReturn()` it, or read `.value`
 after `isOk()`.
 `readFileSync(path)`, `readBytesSync(path)` (`u8[]`),
-`writeFileSync(path, data)` (a `string` or `u8[]`; with a third argument,
-`mode`, a `string` only),
+`writeFileSync(path, data)` (a `string`, a `u8[]` or a `Builder`; with a third
+argument, `mode`, a `string` only),
 `createFileSync(path, data, mode)` (`Err(17)` if it exists),
-`appendFileSync(path, data)`, `renameSync(from, to)` (atomic on one
-filesystem), `unlinkSync(path)`, `mkdirSync(path)`, `mkdirSyncMode(path, mode)`,
+`appendFileSync(path, data)` (a `string` or a `Builder`), `renameSync(from, to)`
+(atomic on one filesystem), `unlinkSync(path)`, `mkdirSync(path)`, `mkdirSyncMode(path, mode)`,
 `readdirSync(path)`, `realpathSync(path)`, `statMtimeSync(path)`,
 `lstatOwnerModeSync(path)`; a window at a time, `fileOpen(path)`,
 `fileSize(fd)`, `fileReadAt(fd, buf, off, len, pos)` (short reads: loop to
 `Ok(0)`), `fileClose(fd)` (once only); `fileOpenNoLinks(path)` (`Err(40)` for a
 symlink anywhere in the path; Linux 5.6 or later, `Err(38)` or `Err(1)` means
-not checked), `fileMtime(fd)`. Not `Result`s: `isDirectorySync(path)`,
+not checked), `fileMtime(fd)`. To write a part at a time, import `fileCreate`
+from `nish:fs`: `using file = fileCreate(path).orReturn()`, then
+`file.write(sb).orReturn(); sb.clear()` with a `Builder`, or
+`file.writeBytes(bytes, start, end)`; the end of the block closes it (under Node it can
+stay open until the program exits). Not `Result`s: `isDirectorySync(path)`,
 `isExecutableSync(path)`, `geteuid()`, `writeBytes(bytes, off, len)` (to
 stdout). `readFileBytesSync`, `writeFileBytesSync`, `writeFileSyncMode`,
 `createFileExclusiveSync` and every `…Result` name are gone.

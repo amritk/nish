@@ -1501,6 +1501,19 @@ declare function fileClose(fd: i32): Result<void, i32>;
  */
 declare function writeFileSync(path: string, data: string): Result<void, i32>;
 /**
+ * The file's contents replaced by the builder's, created at 0644 when missing:
+ * the bytes go out of the builder's own block, so no string of them is built,
+ * and the builder keeps its text. It answers as the string form does, a
+ * symbolic link as the last component refused with `Err(40)` (ELOOP). Under
+ * Node it writes `text.toString()`, so more memory is held and an `appendBytes`
+ * range that is not whole UTF-8 is written as U+FFFD. Capability: fs.write.
+ *
+ * @param path the file to write.
+ * @param text the builder whose text becomes its contents.
+ * @returns `Ok()`, or `Err` of a positive errno.
+ */
+declare function writeFileSync(path: string, text: import("nish:string").Builder): Result<void, i32>;
+/**
  * The file's contents replaced by `bytes`, created at 0644 when missing, every
  * byte written as it is, 0x00 and 0x80 to 0xff included: `readBytesSync`'s
  * other half. A symbolic link as the last component is refused with `Err(40)`
@@ -1550,6 +1563,18 @@ declare function writeFileSync(path: string, data: string, mode: i32): Result<vo
  * @returns `Ok()`, or `Err` of a positive errno.
  */
 declare function appendFileSync(path: string, data: string): Result<void, i32>;
+/**
+ * The builder's text added at the end of the file, created at 0644 when
+ * missing, out of the builder's own block. With `clear()` after it, a large
+ * file is written a part at a time. It answers as the string form does, and
+ * under Node it writes `text.toString()`, as `writeFileSync` of a builder does.
+ * Capability: fs.write.
+ *
+ * @param path the file to extend.
+ * @param text the builder whose text is appended.
+ * @returns `Ok()`, or `Err` of a positive errno.
+ */
+declare function appendFileSync(path: string, text: import("nish:string").Builder): Result<void, i32>;
 /**
  * `rename(2)`: `from` takes the name `to`, replacing a file already there in
  * one step on one file system, so a reader sees the old file or the new one and
@@ -3144,10 +3169,11 @@ declare var crypto: {
  *       }
  *     }
  *
- * Each export is the global of the same name, renamed: the compiler emits the
- * same IR for either spelling. Paths are relative to the working directory.
- * Every call that can fail answers a `Result`, its `Err` the positive errno,
- * on every host, and a result the program drops is refused. Under Node,
+ * Each export but `fileCreate` and `FileWriter` is the global of the same name,
+ * renamed: the compiler emits the same IR for either spelling. Paths are
+ * relative to the working directory. Every call that can fail answers a
+ * `Result`, its `Err` the positive errno, on every host, and a result the
+ * program drops is refused. Under Node,
  * `runtime/nish.mjs` takes the errno from the `code` of the error Node throws
  * (`ERR_INVALID_ARG_VALUE`, Node's refusal of a NUL in a path, is `22`).
  *
@@ -3276,6 +3302,61 @@ declare module "nish:fs" {
    */
   export function fileClose(fd: i32): Result<void, i32>;
   /**
+   * A file being written a part at a time, made only by `fileCreate`. It holds
+   * the descriptor, so a write names no path and opens nothing.
+   *
+   * It is a handle: a `using` declaration holds it, and the end of that scope
+   * closes the file. A handle nothing closes, and a use of one after its close,
+   * are refused when the program is compiled, so neither is checked when it runs.
+   * The close answers nothing, so an error the file system reports only then is
+   * lost; each write answers for the bytes it wrote.
+   *
+   * Under Node 22 the flagged `using` never closes it, so the file stays open
+   * until the program exits. Under any version of Node, so does the file of a
+   * `FileWriter` that a field of another class holds.
+   */
+  export class FileWriter {
+    /** Private, so that only `fileCreate` makes one. */
+    private constructor();
+    /**
+     * Writes the builder's text where the last write ended, out of the builder's
+     * own block, and leaves the builder as it was: `clear()` after it keeps the
+     * block for the next part. A failed write may have written a part of the
+     * text. A result the program drops is refused. Under Node it writes
+     * `text.toString()`. Capability: fs.write.
+     *
+     * @param text the builder whose text is written.
+     * @returns `Ok()`, or `Err` of a positive errno, such as `28` ENOSPC.
+     */
+    write(text: import("nish:string").Builder): Result<void, i32>;
+    /**
+     * Writes `bytes[start]` up to, not including, `bytes[end]`, as they are, where
+     * the last write ended. A range that is not `0 <= start <= end <=
+     * bytes.length` stops the program with `slice out of range: [start, end) of
+     * length n`. A result the program drops is refused. Capability: fs.write.
+     *
+     * @param bytes the array to write from.
+     * @param start the first byte to write.
+     * @param end the byte to stop before.
+     * @returns `Ok()`, or `Err` of a positive errno.
+     */
+    writeBytes(bytes: readonly u8[], start: i32, end: i32): Result<void, i32>;
+    /** Closes the file. `using` calls it at the end of the scope. */
+    [Symbol.dispose](): void;
+  }
+  /**
+   * Create or truncate the file at mode `0644` and keep it open for writing, for
+   * output that goes out a part at a time. Hold it with `using`, which closes it:
+   * `using file = fileCreate(path).orReturn()`. A symbolic link as the last
+   * component of `path` is refused, as `writeFileSync` refuses it. A `wasm32`
+   * build has no write handle (NL2916). Capability: fs.write.
+   *
+   * @param path the file to write.
+   * @returns `Ok` of the open file, or `Err` of a positive errno: `2` ENOENT for a
+   *   missing directory, `13` EACCES, `24` EMFILE, `40` ELOOP.
+   */
+  export function fileCreate(path: string): Result<FileWriter, i32>;
+  /**
    * Create or truncate the file at mode `0644` and write `data`. A symbolic
    * link as the last component of `path` is refused with `Err(40)`, where Node
    * follows it; any other failure answers its errno. A dropped result is
@@ -3286,6 +3367,19 @@ declare module "nish:fs" {
    * @returns `Ok()`, or `Err` of a positive errno.
    */
   export function writeFileSync(path: string, data: string): Result<void, i32>;
+  /**
+   * The file's contents replaced by the builder's, created at 0644 when missing:
+   * the bytes go out of the builder's own block, so no string of them is built,
+   * and the builder keeps its text. It answers as the string form does, a
+   * symbolic link as the last component refused with `Err(40)` (ELOOP). Under
+   * Node it writes `text.toString()`, so more memory is held and an `appendBytes`
+   * range that is not whole UTF-8 is written as U+FFFD. Capability: fs.write.
+   *
+   * @param path the file to write.
+   * @param text the builder whose text becomes its contents.
+   * @returns `Ok()`, or `Err` of a positive errno.
+   */
+  export function writeFileSync(path: string, text: import("nish:string").Builder): Result<void, i32>;
   /**
    * Create or truncate the file at mode `0644` and write the array's bytes as
    * they are: `readBytesSync`'s other half. A symbolic link as the last
@@ -3323,6 +3417,18 @@ declare module "nish:fs" {
    * @returns `Ok()`, or `Err` of a positive errno.
    */
   export function appendFileSync(path: string, data: string): Result<void, i32>;
+  /**
+   * The builder's text added at the end of the file, created at 0644 when
+   * missing, out of the builder's own block. With `clear()` after it, a large
+   * file is written a part at a time. It answers as the string form does, and
+   * under Node it writes `text.toString()`, as `writeFileSync` of a builder does.
+   * Capability: fs.write.
+   *
+   * @param path the file to extend.
+   * @param text the builder whose text is appended.
+   * @returns `Ok()`, or `Err` of a positive errno.
+   */
+  export function appendFileSync(path: string, text: import("nish:string").Builder): Result<void, i32>;
   /**
    * `rename(2)`: `from` takes the name `to`, replacing a file already there in
    * one step on one file system, so a reader sees the old file or the new one and

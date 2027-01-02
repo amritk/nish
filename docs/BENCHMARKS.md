@@ -11338,3 +11338,99 @@ One more was designed and not built: lending a file's bytes to the stream, rathe
 than copying what does not fit its buffer. The copy was 0.96 µs of a 50.53 µs
 request in a single profiling round, under 2%, which does not pay for a lifetime
 rule across three modules.
+
+## WP56 S3: a file generator that writes as it builds
+
+The generator of
+[WP56 S2](#wp56-s2-a-file-generator-with-a-string-builder), run again once a
+builder can be written to a file without `toString`:
+`bash bench/wp56-generator/run.sh`. `builder.ts` now passes each builder to
+`writeFileSync` as it stands, and appends its index 64 KiB at a time with
+`appendFileSync`. `flush.ts` is new: it is `builder.ts` with the index, and the
+single file, written through a `fileCreate` handle whenever the builder passes
+64 KiB. All four programs write the same files, which the script checks. "Over
+the 0-file run" is what generation added on top of the spec and the model.
+
+**`builder.ts` misses the limit S3 was given**, a peak of at most 85.14 MB at
+8,000 files: it peaks at 85.41 MB, 0.27 MB over. This container cannot judge
+that limit, though. 85.14 MB is what S2 measured for the same program with no
+index, and that baseline peaks at 85.27 MB here. `builder.ts` with no files at
+all peaks at 85.15 MB.
+
+The run: Intel(R) Xeon(R) Processor @ 2.30GHz, 4 threads, `taskset -c 1`, 5
+interleaved rounds. Each figure is a median with its spread, MB is 1,000,000
+bytes, and a `band` is the largest gap in any one round between a program and
+a byte-identical copy of itself. The bench code is the squash commit on `main`
+that adds this section; both runs below were at a pre-squash branch commit
+whose bench code the squash carries unchanged.
+
+| generator | output | written, MB | peak RSS, MB | spread | band | over the 0-file run, MB | wall, ms | spread | band |
+| --- | --- | ---: | ---: | --- | ---: | ---: | ---: | --- | ---: |
+| `naive.ts` | 0 files | 0.00 | 85.14 | 85.13 to 85.19 | 0.07 | 0.00 | 73 | 71 to 73 | 2 |
+| `naive.ts` | 1,000 files | 2.56 | 164.86 | 164.76 to 165.17 | 0.44 | 79.72 | 105 | 103 to 107 | 55 |
+| `naive.ts` | 2,000 files | 5.12 | 282.35 | 282.05 to 282.41 | 0.37 | 197.21 | 149 | 143 to 156 | 3 |
+| `naive.ts` | 4,000 files | 10.25 | 599.69 | 599.42 to 599.77 | 0.28 | 514.55 | 250 | 233 to 257 | 11 |
+| `naive.ts` | 8,000 files | 20.50 | 1613.91 | 1613.66 to 1614.13 | 0.44 | 1528.77 | 551 | 541 to 570 | 23 |
+| `today.ts` | 0 files | 0.00 | 85.14 | 85.13 to 85.15 | 0.02 | 0.00 | 71 | 70 to 73 | 3 |
+| `today.ts` | 1,000 files | 2.56 | 85.27 | 85.25 to 85.28 | 0.03 | 0.13 | 83 | 80 to 83 | 11 |
+| `today.ts` | 2,000 files | 5.12 | 85.40 | 85.38 to 85.42 | 0.08 | 0.26 | 94 | 87 to 94 | 2 |
+| `today.ts` | 4,000 files | 10.25 | 85.53 | 85.51 to 85.54 | 0.09 | 0.39 | 110 | 109 to 113 | 6 |
+| `today.ts` | 8,000 files | 20.50 | 85.94 | 85.93 to 85.97 | 0.14 | 0.80 | 151 | 146 to 158 | 14 |
+| `today.ts` | one file, 3,951 schemas | 10.00 | 155.41 | 155.40 to 155.42 | 0.08 | 70.28 | 102 | 100 to 116 | 16 |
+| `builder.ts` | 0 files | 0.00 | 85.15 | 85.14 to 85.16 | 0.05 | 0.00 | 71 | 70 to 75 | 1 |
+| `builder.ts` | 1,000 files | 2.56 | 85.27 | 85.27 to 85.29 | 0.02 | 0.12 | 79 | 77 to 84 | 2 |
+| `builder.ts` | 2,000 files | 5.12 | 85.27 | 85.25 to 85.27 | 0.02 | 0.12 | 91 | 86 to 93 | 8 |
+| `builder.ts` | 4,000 files | 10.25 | 85.39 | 85.26 to 85.42 | 0.02 | 0.24 | 107 | 102 to 115 | 3 |
+| `builder.ts` | 8,000 files | 20.50 | 85.41 | 85.26 to 85.41 | 0.14 | 0.25 | 143 | 137 to 152 | 9 |
+| `builder.ts` | one file, 3,951 schemas | 10.00 | 95.29 | 95.29 to 95.31 | 0.13 | 10.14 | 82 | 79 to 84 | 3 |
+| `flush.ts` | 0 files | 0.00 | 85.15 | 85.13 to 85.18 | 0.02 | 0.00 | 72 | 69 to 74 | 12 |
+| `flush.ts` | 1,000 files | 2.56 | 85.25 | 85.16 to 85.27 | 0.08 | 0.10 | 80 | 78 to 81 | 2 |
+| `flush.ts` | 2,000 files | 5.12 | 85.27 | 85.26 to 85.31 | 0.04 | 0.13 | 91 | 86 to 94 | 10 |
+| `flush.ts` | 4,000 files | 10.25 | 85.41 | 85.39 to 85.42 | 0.14 | 0.26 | 110 | 106 to 112 | 6 |
+| `flush.ts` | 8,000 files | 20.50 | 85.38 | 85.28 to 85.41 | 0.15 | 0.23 | 142 | 140 to 145 | 4 |
+| `flush.ts` | one file, 3,951 schemas | 10.00 | 85.28 | 85.27 to 85.29 | 0.02 | 0.13 | 80 | 79 to 96 | 14 |
+
+| gate | `naive.ts` | `today.ts` | `builder.ts` | `flush.ts` |
+| --- | --- | --- | --- | --- |
+| G1: 8,000 files peak within the band of 1,000 | missed: 1449.05 MB over, band 0.44 | missed: 0.67 MB over, band 0.14 | met: 0.14 MB over, band 0.14 | met: 0.13 MB over, band 0.15 |
+| S3's limit for G1: at most 85.14 MB at 8,000 files | not set for it | not set for it | missed: 85.41 MB | not set for it |
+| G2: one 10 MB file within 2.5× its size over the 0-file run, or 1 MB for `flush.ts` | not run: it has no single-file mode | missed: 155.41 MB, limit 110.14 MB | met: 95.29 MB, limit 110.15 MB | met: 85.28 MB, limit 86.15 MB |
+
+The script's G1 is met by `builder.ts` only at the edge of its band. S2's bands
+for `builder.ts` were 0.00 MB, and against those the same 0.14 MB would be a
+miss. The growth itself fell from S2's 0.66 MB.
+
+`builder.ts` meets G2 with 10.14 MB over the 0-file run for its one 10.00 MB
+file, against 20.05 MB in S2: the text is held once, in the builder.
+`flush.ts` adds 0.13 MB for the same file.
+
+`bash bench/wp56-generator/run.sh --no-index` measures copies of the four
+programs that write no index. It was run straight after the run above, on the
+same CPU, with 5 interleaved rounds:
+
+| generator | output | written, MB | peak RSS, MB | spread | band | over the 0-file run, MB | wall, ms | spread | band |
+| --- | --- | ---: | ---: | --- | ---: | ---: | ---: | --- | ---: |
+| `naive-no-index.ts` | 0 files | 0.00 | 85.13 | 85.11 to 85.14 | 0.03 | 0.00 | 73 | 71 to 75 | 1 |
+| `naive-no-index.ts` | 1,000 files | 2.53 | 85.24 | 85.24 to 85.27 | 0.03 | 0.11 | 83 | 82 to 84 | 3 |
+| `naive-no-index.ts` | 2,000 files | 5.06 | 85.26 | 85.17 to 85.28 | 0.07 | 0.13 | 93 | 91 to 98 | 3 |
+| `naive-no-index.ts` | 4,000 files | 10.12 | 85.26 | 85.25 to 85.27 | 0.03 | 0.13 | 114 | 111 to 117 | 2 |
+| `naive-no-index.ts` | 8,000 files | 20.25 | 85.39 | 85.27 to 85.41 | 0.15 | 0.25 | 156 | 149 to 157 | 8 |
+| `today-no-index.ts` | 0 files | 0.00 | 85.14 | 85.11 to 85.14 | 0.05 | 0.00 | 74 | 70 to 77 | 3 |
+| `today-no-index.ts` | 1,000 files | 2.53 | 85.20 | 85.14 to 85.27 | 0.12 | 0.06 | 84 | 81 to 86 | 2 |
+| `today-no-index.ts` | 2,000 files | 5.06 | 85.27 | 85.14 to 85.27 | 0.14 | 0.13 | 93 | 87 to 95 | 2 |
+| `today-no-index.ts` | 4,000 files | 10.12 | 85.27 | 85.25 to 85.28 | 0.04 | 0.13 | 113 | 108 to 118 | 4 |
+| `today-no-index.ts` | 8,000 files | 20.25 | 85.26 | 85.26 to 85.27 | 0.06 | 0.12 | 146 | 144 to 152 | 16 |
+| `builder-no-index.ts` | 0 files | 0.00 | 85.13 | 85.11 to 85.20 | 0.08 | 0.00 | 73 | 70 to 76 | 3 |
+| `builder-no-index.ts` | 1,000 files | 2.53 | 85.25 | 85.14 to 85.25 | 0.12 | 0.12 | 81 | 79 to 83 | 3 |
+| `builder-no-index.ts` | 2,000 files | 5.06 | 85.14 | 85.13 to 85.25 | 0.11 | 0.02 | 92 | 86 to 97 | 6 |
+| `builder-no-index.ts` | 4,000 files | 10.12 | 85.27 | 85.18 to 85.27 | 0.15 | 0.14 | 110 | 105 to 112 | 4 |
+| `builder-no-index.ts` | 8,000 files | 20.25 | 85.27 | 85.25 to 85.28 | 0.04 | 0.14 | 144 | 139 to 156 | 5 |
+| `flush-no-index.ts` | 0 files | 0.00 | 85.14 | 85.11 to 85.15 | 0.03 | 0.00 | 73 | 71 to 74 | 2 |
+| `flush-no-index.ts` | 1,000 files | 2.53 | 85.18 | 85.14 to 85.26 | 0.13 | 0.04 | 82 | 79 to 86 | 3 |
+| `flush-no-index.ts` | 2,000 files | 5.06 | 85.20 | 85.13 to 85.26 | 0.12 | 0.06 | 90 | 87 to 94 | 5 |
+| `flush-no-index.ts` | 4,000 files | 10.12 | 85.27 | 85.27 to 85.29 | 0.15 | 0.14 | 107 | 104 to 109 | 2 |
+| `flush-no-index.ts` | 8,000 files | 20.25 | 85.27 | 85.24 to 85.34 | 0.09 | 0.14 | 145 | 139 to 146 | 8 |
+
+Without the index, all four programs meet G1. At 8,000 files `builder.ts` peaks
+0.14 MB higher with its index than without it. Wall time is listed for scale
+and no gate reads it.

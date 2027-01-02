@@ -1,0 +1,142 @@
+{
+  "version": 1,
+  "entry": "main.ts",
+  "deterministic": true,
+  "capabilities": [],
+  "packages": [
+    {
+      "name": "<root>",
+      "capabilities": [],
+      "modules": [
+        {
+          "path": "greeting.ts",
+          "capabilities": [],
+          "functions": [
+            {
+              "name": "greet",
+              "exported": true,
+              "capabilities": [],
+              "witnesses": {},
+              "panics": []
+            }
+          ]
+        },
+        {
+          "path": "main.ts",
+          "capabilities": [],
+          "functions": [
+            {
+              "name": "main",
+              "exported": true,
+              "capabilities": [],
+              "witnesses": {},
+              "panics": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "nish",
+      "capabilities": [],
+      "modules": [
+        {
+          "path": "std/string.ts",
+          "capabilities": [],
+          "functions": [
+            {
+              "name": "Builder.append",
+              "exported": true,
+              "capabilities": [],
+              "witnesses": {},
+              "panics": []
+            },
+            {
+              "name": "Builder.appendBuilder",
+              "exported": true,
+              "capabilities": [],
+              "witnesses": {},
+              "panics": []
+            },
+            {
+              "name": "Builder.appendBytes",
+              "exported": true,
+              "capabilities": [],
+              "witnesses": {},
+              "panics": [
+                { "kind": "panic", "at": "std/string.ts:17:7", "proven": true },
+                { "kind": "oom", "at": "std/string.ts:17:13", "allowed": true }
+              ]
+            },
+            {
+              "name": "Builder.clear",
+              "exported": true,
+              "capabilities": [],
+              "witnesses": {},
+              "panics": []
+            },
+            {
+              "name": "Builder.reserve",
+              "exported": true,
+              "capabilities": [],
+              "witnesses": {},
+              "panics": []
+            },
+            {
+              "name": "Builder.toString",
+              "exported": true,
+              "capabilities": [],
+              "witnesses": {},
+              "panics": []
+            },
+            {
+              "name": "FileWriter.constructor",
+              "exported": true,
+              "capabilities": [],
+              "witnesses": {},
+              "panics": []
+            },
+            {
+              "name": "FileWriter.write",
+              "exported": true,
+              "capabilities": [],
+              "witnesses": {},
+              "panics": []
+            },
+            {
+              "name": "FileWriter.writeBytes",
+              "exported": true,
+              "capabilities": [],
+              "witnesses": {},
+              "panics": [
+                { "kind": "panic", "at": "std/string.ts:60:7", "proven": true },
+                { "kind": "oom", "at": "std/string.ts:60:13", "allowed": true }
+              ]
+            },
+            {
+              "name": "builder",
+              "exported": true,
+              "capabilities": [],
+              "witnesses": {},
+              "panics": [
+                { "kind": "oom", "at": "std/string.ts:89:13", "allowed": true }
+              ]
+            },
+            {
+              "name": "fileCreate",
+              "exported": true,
+              "capabilities": [],
+              "witnesses": {},
+              "panics": [
+                { "kind": "oom", "at": "std/string.ts:83:12", "allowed": true },
+                { "kind": "overflow", "at": "std/string.ts:83:16", "proven": true },
+                { "kind": "oom", "at": "std/string.ts:85:10", "allowed": true },
+                { "kind": "oom", "at": "std/string.ts:85:13", "allowed": true }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

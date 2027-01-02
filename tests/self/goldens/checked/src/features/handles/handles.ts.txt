@@ -4690,6 +4690,8 @@ import OwnedField from "../../checker/program" -> struct OwnedField
 import ROLE_CONSTRUCTOR from "../../checker/program" -> const ROLE_CONSTRUCTOR
 import ROLE_FUNCTION from "../../checker/program" -> const ROLE_FUNCTION
 import StructInfo from "../../checker/program" -> struct StructInfo
+import builderRoleIn from "../builder/check" -> function @builderRoleIn
+import isFileRole from "../builder/check" -> function @isFileRole
 import DISPOSE_METHOD from "../parallel/parallel" -> const DISPOSE_METHOD
 import Local from "../../checker/symbols" -> struct Local
 import sourceLocal from "../../checker/symbols" -> function @sourceLocal
@@ -4951,16 +4953,25 @@ function functionNamed(program: CheckedProgram, name: string): FunctionSig | nul
   pointer program: size=1176 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:14 sig: FunctionSig (const)
+function opensHandles(program: CheckedProgram, sig: FunctionSig): boolean -> @opensHandles
+  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  calls: FunctionSig.foreign builderRoleIn isFileRole
+  pointer program: size=1176 writesThrough=false captured=false passedTo=builderRoleIn#0
+  pointer sig: size=360 writesThrough=false captured=false passedTo=FunctionSig.foreign#0 builderRoleIn#1
+  stackSites=0 stackLocals=0
+  callee +0:3 FunctionSig.foreign -> @FunctionSig.foreign
+  callee +0:20 isFileRole -> @isFileRole
+  callee +0:31 builderRoleIn -> @builderRoleIn
 function foreignNamed(program: CheckedProgram, name: string): FunctionSig | null -> @foreignNamed
   facts: effect=read willReturn=true hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: name
-  calls: FunctionSig.foreign nish_str_eq src_features_handles_handles$.functionNamed
-  pointer program: size=1176 writesThrough=false captured=false passedTo=src_features_handles_handles$.functionNamed#0
+  calls: nish_str_eq opensHandles src_features_handles_handles$.functionNamed
+  pointer program: size=1176 writesThrough=false captured=false passedTo=src_features_handles_handles$.functionNamed#0 opensHandles#0
   stackSites=0 stackLocals=0
   local +0:7 sig: FunctionSig | null (let)
   callee +0:13 functionNamed -> @src_features_handles_handles$.functionNamed
   local +2:16 binding: ImportBinding (const)
-  callee +8:26 FunctionSig.foreign -> @FunctionSig.foreign
+  callee +8:26 opensHandles -> @opensHandles
 function closeStepFinding(program: CheckedProgram, table: TypeTable, info: StructInfo, step: DisposeStep, owned: OwnedField): HandleFinding | null -> @closeStepFinding
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:3
@@ -5204,13 +5215,13 @@ function indexIn(list: Node, child: Node): i32 -> @src_features_handles_handles$
   local +0:12 i: i32 (let)
 function foreignCallOf(walk: HandleWalk, up: i32): Node | null -> @foreignCallOf
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
-  calls: FunctionSig.foreign HandleWalk.parent nish_panic_index nish_panic_overflow
+  calls: HandleWalk.parent nish_panic_index nish_panic_overflow opensHandles
   pointer walk: size=112 writesThrough=false captured=false passedTo=HandleWalk.parent#0
   stackSites=0 stackLocals=0
   local +0:9 call: Node | null (const)
   callee +0:16 HandleWalk.parent -> @HandleWalk.parent
   local +4:9 sig: FunctionSig | null (const)
-  callee +5:26 FunctionSig.foreign -> @FunctionSig.foreign
+  callee +5:26 opensHandles -> @opensHandles
 function refuseClose(walk: HandleWalk, call: Node): void -> @refuseClose
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
@@ -5237,12 +5248,13 @@ function topWrite(walk: HandleWalk, member: Node, name: string): boolean -> @top
   callee +7:5 unwrapParens -> @unwrapParens
 function foreignOpen(walk: HandleWalk, node: Node): boolean -> @foreignOpen
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
-  calls: FunctionSig.foreign nish_panic_index
+  calls: CheckedProgram.isBuilderLibrary FunctionSig.foreign nish_panic_index
   pointer walk: size=112 writesThrough=false captured=false
   pointer node: size=40 writesThrough=false captured=false
   stackSites=0 stackLocals=0
-  local +0:9 sig: FunctionSig | null (const)
-  callee +1:57 FunctionSig.foreign -> @FunctionSig.foreign
+  callee +0:7 CheckedProgram.isBuilderLibrary -> @CheckedProgram.isBuilderLibrary
+  local +3:9 sig: FunctionSig | null (const)
+  callee +4:57 FunctionSig.foreign -> @FunctionSig.foreign
 function foreignOpenOrNull(walk: HandleWalk, arm: Node): boolean -> @foreignOpenOrNull
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: foreignOpen unwrapParens

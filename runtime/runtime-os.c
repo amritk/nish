@@ -401,7 +401,7 @@ static int32_t nish_truncate_h(HANDLE h) {
    file is opened at the path, refusing a link there (§4.3); a write opens
    with OPEN_ALWAYS and empties the file only after that test, and an append
    holds FILE_APPEND_DATA alone, so every write lands at the end. */
-static int32_t nish_put_file(const nish_str *path, const nish_str *data, int append) {
+static int32_t nish_put_file(const nish_str *path, const char *data, uint64_t n, int append) {
   int err = 0;
   wchar_t *w = nish_wpath(path, &err);
   if (!w) return err;
@@ -410,12 +410,12 @@ static int32_t nish_put_file(const nish_str *path, const nish_str *data, int app
   free(w);
   if (!h) return err;
   int32_t r = append ? 0 : nish_truncate_h(h);
-  if (!r) r = nish_put_all_h(h, data->data, data->len);
+  if (!r) r = nish_put_all_h(h, data, n);
   CloseHandle(h);
   return -r;
 }
-int32_t nish_write_file(const nish_str *path, const nish_str *data) { return nish_put_file(path, data, 0); }
-int32_t nish_append_file(const nish_str *path, const nish_str *data) { return nish_put_file(path, data, 1); }
+#define NISH_PUT_TRUNCATE 0
+#define NISH_PUT_APPEND 1
 
 /* An absolute path for FILE_RENAME_INFO, which the NT layer resolves without
    a current directory. */
@@ -541,6 +541,27 @@ int32_t nish_file_open(const nish_str *path) {
   int fd = _open_osfhandle((intptr_t)h, _O_RDONLY | _O_BINARY);
   if (fd < 0) { CloseHandle(h); return -24; }
   return fd;
+}
+
+/* `fileCreate(path)`: opened as `nish_put_file` opens a file to truncate it,
+   behind a descriptor as a streaming read is, or a negative errno. */
+int32_t nish_file_create(const nish_str *path) {
+  int err = 0;
+  wchar_t *w = nish_wpath(path, &err);
+  if (!w) return -err;
+  HANDLE h = nish_open_w(w, GENERIC_WRITE, OPEN_ALWAYS, 0, 0, 1, &err);
+  free(w);
+  if (!h) return -err;
+  int32_t r = nish_truncate_h(h);
+  int fd = r ? r : _open_osfhandle((intptr_t)h, _O_BINARY);
+  if (fd >= 0) return fd;
+  CloseHandle(h);
+  return r ? r : -24;
+}
+
+/* A `FileWriter`'s write: 0 or a positive errno, as `writeFileSync` answers. */
+int32_t nish_file_write(int32_t fd, const char *data, int64_t n) {
+  return -nish_put_all_h((HANDLE)_get_osfhandle(fd), data, (uint64_t)n);
 }
 
 int32_t nish_file_read_at(int32_t fd, nish_array *buf, int64_t off, int64_t len, int64_t pos) {
@@ -1906,15 +1927,26 @@ static int32_t nish_put_all(int fd, const char *p, uint64_t n) {
    success over a silently short file. `writeFileSync` and `appendFileSync`
    answer 0 or a positive errno, which the builtin makes its `Result`: what
    `open` or `write` answered (`ENOENT` for a path holding a NUL). */
-static int32_t nish_put_file(const nish_str *path, const nish_str *data, int flags) {
+static int32_t nish_put_file(const nish_str *path, const char *data, uint64_t n, int flags) {
   int fd = open(nish_cpath(path), O_WRONLY | O_CREAT | O_NOFOLLOW | O_CLOEXEC | flags, 0644);
   if (fd < 0) return errno;
-  int32_t r = nish_put_all(fd, data->data, data->len);
+  int32_t r = nish_put_all(fd, data, n);
   close(fd);
   return -r;
 }
-int32_t nish_write_file(const nish_str *path, const nish_str *data) { return nish_put_file(path, data, O_TRUNC); }
-int32_t nish_append_file(const nish_str *path, const nish_str *data) { return nish_put_file(path, data, O_APPEND); }
+#define NISH_PUT_TRUNCATE O_TRUNC
+#define NISH_PUT_APPEND O_APPEND
+
+/* `fileCreate(path)` and its `FileWriter` (WP56): the descriptor of a file
+   opened as `nish_put_file` opens one to truncate it, kept open between
+   writes, or a negative errno. A write answers 0 or a positive errno, as
+   `writeFileSync` does, and `nish_file_close` closes. */
+int32_t nish_file_create(const nish_str *path) {
+  int fd = open(nish_cpath(path), O_WRONLY | O_CREAT | O_NOFOLLOW | O_CLOEXEC | O_TRUNC, 0644);
+  return fd < 0 ? -errno : fd;
+}
+
+int32_t nish_file_write(int32_t fd, const char *data, int64_t n) { return -nish_put_all(fd, data, (uint64_t)n); }
 
 /* ---- Replacing and removing files: `renameSync`, `unlinkSync` and
    `writeFileSync(path, bytes)`. Each answers 0
@@ -2996,3 +3028,23 @@ NISH_TEXT(nish_arch_text, "unknown");
 const nish_str *nish_platform(void) { return (const nish_str *)&nish_platform_text; }
 const nish_str *nish_arch(void) { return (const nish_str *)&nish_arch_text; }
 #endif /* _WIN32 */
+
+/* `writeFileSync` and `appendFileSync` of a string and, WP56, of a
+   `nish:string` builder, whose bytes go out of its own block: no string of
+   them is built first. Each answers what the platform's `nish_put_file` above
+   does, 0 or a positive errno. */
+int32_t nish_write_file(const nish_str *path, const nish_str *data) {
+  return nish_put_file(path, data->data, data->len, NISH_PUT_TRUNCATE);
+}
+int32_t nish_append_file(const nish_str *path, const nish_str *data) {
+  return nish_put_file(path, data->data, data->len, NISH_PUT_APPEND);
+}
+int32_t nish_write_file_builder(const nish_str *path, const nish_builder *text) {
+  return nish_put_file(path, text->data, text->length, NISH_PUT_TRUNCATE);
+}
+int32_t nish_append_file_builder(const nish_str *path, const nish_builder *text) {
+  return nish_put_file(path, text->data, text->length, NISH_PUT_APPEND);
+}
+int32_t nish_file_write_builder(int32_t fd, const nish_builder *text) {
+  return nish_file_write(fd, text->data, text->length);
+}

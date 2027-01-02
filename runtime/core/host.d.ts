@@ -5,6 +5,7 @@
  */
 import type { f64, i32, i64, u8 } from "./numbers.js";
 import type { Result } from "./result.js";
+import type { Builder } from "./strings.js";
 
 /** What an adapter installs: `exit` never returns, and `call` answers the builtin `name`. */
 export interface Host {
@@ -58,6 +59,8 @@ export declare function fileMtime(fd: i32): Result<f64, i32>;
 export declare function fileClose(fd: i32): Result<void, i32>;
 /** `writeFileSync(path, data)`: `Ok`, or `Err(errno)`. */
 export declare function writeFileSync(path: string, data: string): Result<void, i32>;
+/** `writeFileSync(path, text)`: a `nish:string` builder's bytes, `Ok`, or `Err(errno)`. */
+export declare function writeFileSync(path: string, text: Builder): Result<void, i32>;
 /** `writeFileSync(path, bytes)`: the bytes as they are, `Ok`, or `Err(errno)`. */
 export declare function writeFileSync(path: string, bytes: readonly u8[]): Result<void, i32>;
 /** `writeFileSync(path, data, mode)`: the mode set before the first byte, `Ok`, or `Err(errno)`. */
@@ -66,6 +69,17 @@ export declare function writeFileSync(path: string, data: string, mode: i32): Re
 export declare function createFileSync(path: string, data: string, mode: i32): Result<void, i32>;
 /** `appendFileSync(path, data)`: `Ok`, or `Err(errno)`. */
 export declare function appendFileSync(path: string, data: string): Result<void, i32>;
+/** `appendFileSync(path, text)`: a `nish:string` builder's bytes, `Ok`, or `Err(errno)`. */
+export declare function appendFileSync(path: string, text: Builder): Result<void, i32>;
+/** `nish:fs`'s write handle, documented in `runtime/nish.d.ts`. */
+export declare class FileWriter {
+  private constructor();
+  write(text: Builder): Result<void, i32>;
+  writeBytes(bytes: readonly u8[], start: i32, end: i32): Result<void, i32>;
+  [Symbol.dispose](): void;
+}
+/** `fileCreate(path)`: `Ok` with the write handle, or `Err(errno)`. */
+export declare function fileCreate(path: string): Result<FileWriter, i32>;
 /** `renameSync(from, to)`: `Ok`, or `Err(errno)`. */
 export declare function renameSync(from: string, to: string): Result<void, i32>;
 /** `unlinkSync(path)`: `Ok`, or `Err(errno)`. */

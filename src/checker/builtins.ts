@@ -15,6 +15,7 @@
 
 import { typedArrayElement } from "./annotations"
 import { readonlyWriteMessage, typedArraySpelling } from "./arrays"
+import { isFileText } from "../features/builder/check"
 import { DATE_UTC_LOCAL } from "../features/compat/date"
 import { CheckContext } from "./context"
 import { fitArguments } from "./declarations"
@@ -1419,7 +1420,14 @@ export const checkBuiltinFunctionNamed = (
   if (name === "appendFileSync") {
     if (checkBuiltinArity(ctx, call, name, args, 2)) {
       checkArgumentType(ctx, args.children[0], scope, name, T_STRING)
-      checkArgumentType(ctx, args.children[1], scope, name, T_STRING)
+      const text = args.children[1]
+      const got = checkExpression(ctx, text, scope, T_STRING)
+      if (got !== T_ERROR && !isFileText(ctx.program, ctx.table, got)) {
+        ctx.error(
+          text,
+          `\`${name}\` expects an argument of type string or Builder, got ${ctx.table.typeName(got)}`
+        )
+      }
     }
     return ctx.table.resultOf(T_VOID, T_I32, R_UNKNOWN)
   }
@@ -1771,12 +1779,12 @@ const checkNet = (ctx: CheckContext, call: Node, scope: Scope, name: string): i3
 }
 
 /**
- * `writeFileSync`'s three forms, each answering `Result<void, i32>`:
- * `(path, text)`, `(path, bytes)` with a `u8[]` written as it is, and
- * `(path, text, mode)` with the mode set before the first byte. A
- * freestanding wasm32 build refuses the bytes and mode forms, which need the
- * host's file system; an array literal is checked as the buffer it can only
- * be.
+ * `writeFileSync`'s four forms, each answering `Result<void, i32>`:
+ * `(path, text)` with a string or a `nish:string` builder, `(path, bytes)` with
+ * a `u8[]` written as it is, and `(path, text, mode)` with the mode set before
+ * the first byte. A freestanding wasm32 build refuses the bytes and mode forms,
+ * which need the host's file system; an array literal is checked as the buffer
+ * it can only be.
  */
 const checkWriteFileSync = (ctx: CheckContext, call: Node, scope: Scope, args: Node): i32 => {
   const name = "writeFileSync"
@@ -1803,14 +1811,17 @@ const checkWriteFileSync = (ctx: CheckContext, call: Node, scope: Scope, args: N
   }
   checkArgumentType(ctx, args.children[0], scope, name, T_STRING)
   const got = checkExpression(ctx, data, scope, T_STRING)
-  if (got === T_ERROR || got === T_STRING) {
+  if (got === T_ERROR || isFileText(ctx.program, ctx.table, got)) {
     return answer
   }
   if (ctx.table.isArray(got) && ctx.table.refOf(got) === T_U8) {
     refuseOnFreestandingWasm(ctx, call, name)
     return answer
   }
-  ctx.error(data, `\`${name}\` expects an argument of type string, got ${ctx.table.typeName(got)}`)
+  ctx.error(
+    data,
+    `\`${name}\` expects an argument of type string, u8[] or Builder, got ${ctx.table.typeName(got)}`
+  )
   return answer
 }
 

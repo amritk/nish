@@ -154,6 +154,11 @@ Until #2981 these six answered a negative number, `false` or `null`. Their
 old `…Result` names (`renameSyncResult`, `mkdirSyncResult`, …) are gone, and
 a call to one is refused with the plain name to call instead.
 
+Both writers also take a `Builder` from `nish:string`:
+`writeFileSync(path, out)` and `appendFileSync(path, out)` write its bytes
+without making a string of them first, and leave the builder as it was. See
+[Generating files](generating-files.md).
+
 Bytes that are not text go in and out as they are: `readBytesSync(path)`
 answers `Result<u8[], i32>`, and `writeFileSync(path, bytes)` writes a `u8[]`
 from it or a codec. On stdout, `writeBytes` from
@@ -227,6 +232,24 @@ A read may come back short, so loop on the count rather than on
 HTTP this way. All four need `fs.read`, work natively, under Node and under
 `--profile wasi`, and are refused on freestanding `wasm32` (NL2718); see
 [File I/O](../../reference/language/builtins.md#a-file-a-window-at-a-time).
+
+To write a file a part at a time, import `fileCreate` from `nish:fs`. It
+answers a handle that `using` closes, with a `write` for a
+[builder](generating-files.md#write-a-big-file-in-parts) and a `writeBytes`
+for a range of a `u8[]`:
+
+<!-- nish:ok -->
+```ts
+import { fileCreate } from "nish:fs";
+
+const copyHead = (path: string, bytes: u8[]): Result<void, i32> => {
+  using file = fileCreate(path).orReturn();
+  if (bytes.length >= 16) {
+    file.writeBytes(bytes, 0, 16).orReturn();
+  }
+  return Ok();
+};
+```
 
 `fileSize(fd)` answers a `Result<i64, i32>`, and `lstatOwnerModeSync` and
 `statMtimeSync` answer `Result<i64, i32>` and `Result<f64, i32>`, `Err` of

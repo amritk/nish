@@ -193,6 +193,17 @@ if (compactList === null) {
     `nish-modules.ts: \`nish:compact\` exports \`${compactList[1]}\`, not the layout markers \`${COMPACT_EXPORTS}\` this check knows`
   )
 }
+// `nish:fs` exports `fileCreate` and its class `FileWriter` from the source of
+// `nish:string` (WP56), so neither is a builtin with a row here. What `fileCreate`
+// reaches is pinned by `tests/cases/file_create.caps.json`. The check is that the
+// source exports are exactly those two.
+const SOURCE_EXPORTS = "fileCreate, FileWriter"
+const sourceExports = comparedNames(declaration(modules, "isFileWriterImport", "nish-modules.ts")).join(", ")
+if (sourceExports !== SOURCE_EXPORTS) {
+  problems.push(
+    `nish-modules.ts: \`isFileWriterImport\` names \`${sourceExports}\`, not the source exports \`${SOURCE_EXPORTS}\` this check knows`
+  )
+}
 /** Whether `list` is the export list `found` matched. */
 const isList = (list, found) => found !== null && list.index === found.index + found[0].indexOf("return")
 const exportLists = [...moduleExports.matchAll(/return "([^"]+)"/g)].filter(
@@ -201,8 +212,14 @@ const exportLists = [...moduleExports.matchAll(/return "([^"]+)"/g)].filter(
 if (exportLists.length === 0) {
   problems.push("nish-modules.ts: no export list to read in `nishModuleExports`")
 }
+// Only the `nish:fs` list, the one that names `readFileSync`, may hold the source exports.
 for (const list of exportLists) {
-  for (const name of list[1].split(", ")) {
+  const names = list[1].split(", ")
+  const isFs = names.includes("readFileSync")
+  for (const name of names) {
+    if (isFs && SOURCE_EXPORTS.split(", ").includes(name)) {
+      continue
+    }
     if (!accepted.has(name) && !accepted.has(`process.${name}`)) {
       problems.push(`nish-modules.ts: the export \`${name}\` renames no builtin this check knows`)
     }

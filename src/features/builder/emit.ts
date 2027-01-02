@@ -13,7 +13,7 @@ import { Emitter } from "../../codegen/emit"
 import { paramValue } from "../../codegen/ir"
 import { boolText, loadStringLength, stringData, stringifyCallee } from "../../codegen/strings"
 import { templateParts } from "../../codegen/util"
-import { BuilderCall } from "./check"
+import { BuilderCall, isFileRole } from "./check"
 
 /** The depth of the thread's builder stack, read inline: a scope's bracket is one load on its way in. */
 export const loadBuilderDepth = (emitter: Emitter): string => {
@@ -78,33 +78,54 @@ export const releaseBlockBuilders = (emitter: Emitter, from: i32): void => {
 const headerOf = (emitter: Emitter, sig: FunctionSig, at: i32): string =>
   emitter.fn.emitValue(`bitcast ${emitter.llvm(sig.paramTypes[at])} ${paramValue(sig.paramNames[at])} to i8*`)
 
-/** Append the `n` bytes at `at` to the builder at `b`. */
-const appendRaw = (emitter: Emitter, b: string, at: string, n: string): void => {
-  emitter.fn.emit(`call void ${emitter.useRuntime("nish_builder_append")}(i8* ${b}, i8* ${at}, i64 ${n})`)
+/** Append `bytes`, a pointer and a byte count, to the builder at `b`. */
+const appendRaw = (emitter: Emitter, b: string, bytes: string): void => {
+  emitter.fn.emit(`call void ${emitter.useRuntime("nish_builder_append")}(i8* ${b}, ${bytes})`)
 }
 
 /** Append the bytes of the string `text`. */
 const appendString = (emitter: Emitter, b: string, text: string): void => {
   const n = loadStringLength(emitter, text)
-  appendRaw(emitter, b, stringData(emitter, text), n)
+  appendRaw(emitter, b, `i8* ${stringData(emitter, text)}, i64 ${n}`)
 }
 
 /**
- * `appendRange(b, bytes, start, end)`: one copy into the block. `appendBytes`,
- * its only caller, has checked the range (`src/features/builder/module.ts`).
+ * The window of the `u8[]` parameter `at` of `sig` that the two after it bound,
+ * as the pointer and byte count a runtime call takes. `appendBytes` and
+ * `writeBytes`, the only callers, have checked the range
+ * (`src/features/builder/module.ts`).
  */
-const appendWindow = (emitter: Emitter, sig: FunctionSig, b: string): void => {
+const windowOf = (emitter: Emitter, sig: FunctionSig, at: i32): string => {
   const fn = emitter.fn
-  const bytes = paramValue(sig.paramNames[1])
-  const from = fn.emitValue(`sext i32 ${paramValue(sig.paramNames[2])} to i64`)
-  const to = fn.emitValue(`sext i32 ${paramValue(sig.paramNames[3])} to i64`)
-  const at = fn.emitValue(`getelementptr inbounds i8, i8* ${loadData(emitter, bytes)}, i64 ${from}`)
-  appendRaw(emitter, b, at, fn.emitValue(`sub i64 ${to}, ${from}`))
+  const from = fn.emitValue(`sext i32 ${paramValue(sig.paramNames[at + 1])} to i64`)
+  const to = fn.emitValue(`sext i32 ${paramValue(sig.paramNames[at + 2])} to i64`)
+  const data = loadData(emitter, paramValue(sig.paramNames[at]))
+  const first = fn.emitValue(`getelementptr inbounds i8, i8* ${data}, i64 ${from}`)
+  return `i8* ${first}, i64 ${fn.emitValue(`sub i64 ${to}, ${from}`)}`
+}
+
+/** The one runtime call that is the body of a write handle's intrinsic: each answers a descriptor or an errno. */
+const fileCall = (emitter: Emitter, sig: FunctionSig, role: BuilderCall): string => {
+  const first = paramValue(sig.paramNames[0])
+  if (role === BuilderCall.Create) {
+    return `${emitter.useRuntime("nish_file_create")}(i8* ${first})`
+  }
+  if (role === BuilderCall.Write) {
+    return `${emitter.useRuntime("nish_file_write_builder")}(i32 ${first}, i8* ${headerOf(emitter, sig, 1)})`
+  }
+  if (role === BuilderCall.WriteRange) {
+    return `${emitter.useRuntime("nish_file_write")}(i32 ${first}, ${windowOf(emitter, sig, 1)})`
+  }
+  return `${emitter.useRuntime("nish_file_close")}(i32 ${first})`
 }
 
 /** The body of the intrinsic `role` names: one runtime call, or `clear`'s store. */
 export const emitBuilderBody = (emitter: Emitter, sig: FunctionSig, role: BuilderCall): void => {
   const fn = emitter.fn
+  if (isFileRole(role)) {
+    fn.emit(`ret i32 ${fn.emitValue(`call i32 ${fileCall(emitter, sig, role)}`)}`)
+    return
+  }
   const b = headerOf(emitter, sig, 0)
   if (role === BuilderCall.TextOf) {
     fn.emit(`ret i8* ${fn.emitValue(`call i8* ${emitter.useRuntime("nish_builder_to_string")}(i8* ${b})`)}`)
@@ -119,7 +140,7 @@ export const emitBuilderBody = (emitter: Emitter, sig: FunctionSig, role: Builde
   } else if (role === BuilderCall.Append) {
     appendString(emitter, b, paramValue(sig.paramNames[1]))
   } else if (role === BuilderCall.AppendRange) {
-    appendWindow(emitter, sig, b)
+    appendRaw(emitter, b, windowOf(emitter, sig, 1))
   } else if (role === BuilderCall.AppendOther) {
     const other = headerOf(emitter, sig, 1)
     fn.emit(`call void ${emitter.useRuntime("nish_builder_append_builder")}(i8* ${b}, i8* ${other})`)
