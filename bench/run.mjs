@@ -1323,6 +1323,10 @@ const STD_COUNTED = [
     what: "models made in code: one of every shape of nish/gfx/solids a round, and four placed and coloured copies of each folded into one mesh",
   },
   {
+    name: "std-gfx-models.curves",
+    what: "one curve of every kind of nish/gfx/curve a round, the three shapes of nish/gfx/sweep along them, and a ride along the smooth one",
+  },
+  {
     name: "std-gfx-drawing",
     what: "nish/gfx/drawing painting a grass texture: 15,000 short strokes on a 1,024 by 1,024 picture under 90 radial gradients, and a scoreboard of four lines of text repainted 20 times",
     fixture: fontFile,
