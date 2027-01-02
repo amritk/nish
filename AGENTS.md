@@ -254,9 +254,13 @@ step summaries of `scope` and `moved` say why
 [the programs that moved](docs/wp10-ci.md#only-the-link-programs-that-moved)).
 The shards start after the `quick` job, which runs the cheap sections, so a red
 `quick` leaves the shards skipped, not proved. Read the summary
-of `quick` and of each shard as you would a local one — no `DEGRADED:` banner, no
-skip outside the environmental ones below — because green rows with skips in them have proved no
-more than one degraded local run. A shard's summary also
+of `quick` and of each shard as you would a local one, with no `DEGRADED:` banner,
+because green rows with skips in them have proved no
+more than one degraded local run. A skip that `tests/suite/ci-skips.js` does not
+list for its job fails the job, so the skips left in a green row are the ones
+written down there, each with its reason: read that list to learn what CI never
+runs. The `bootstrap` rows run `tests/nish/cli.ts` outside the suite, so their
+skips are counted in their summary and held to no list. A shard's summary also
 ends `…, K delegated.`: the checks dealt to the other shards or to `quick`, and the
 bootstrap's fixed point, which the job hands to the `bootstrap (x86_64-linux)`
 row while the same run has one, rather than proving it twice. A delegation is not a skip;
@@ -302,11 +306,12 @@ assumed:
 - `ci-gate` green on the current head, from the run that making the pull request
   ready started or a later one, and no CI `test` row **degraded**. Read each shard's skip count, per *Trusting a
   test run* above: a `DEGRADED:`
-  banner, or a skip that is not one of the three environmental ones (no WASI
-  sysroot on a local machine, though never in CI, whose `test` job installs
-  one; `NISH_BOOTSTRAP` unset; no `jq` for the WP19 seed-matrix states), means
-  the run did not prove what a green summary looks like it proved, and the
-  change is therefore untested whatever the exit code said. A change to the
+  banner means the run did not prove what a green summary looks like it proved,
+  and the change is therefore untested whatever the exit code said. So does a
+  skip of a check that covers the change, though CI's list allows it. On a local
+  machine no list is applied: a skip there is fine only when it is
+  environmental (no WASI sysroot, `NISH_BOOTSTRAP` unset, no `jq` for the WP19
+  seed-matrix states). A change to the
   suite itself, or a fork PR whose CI does not run, runs the whole `npm test`
   locally instead and says so in the PR body.
 - `npm run lint` and `npm run lint:dead` clean: every rule is an error.

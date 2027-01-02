@@ -23,6 +23,7 @@ import {
   twoFixes,
 } from "../suite-budget.js"
 import { SHARE_MIN, readGroups } from "../link-groups.js"
+import { CI_SKIPS, judgedJob, unlistedSkips } from "./ci-skips.js"
 import { DEALT_SECTIONS, HAS_OPT, buildDir, check, linkTests, picks, root, selects, skip } from "./harness.js"
 import { KEYED_SECTIONS } from "./sections.js"
 import { isRecording } from "./std-reads.js"
@@ -247,6 +248,7 @@ const suiteRun = (args, late, { bin, seed, lateReads = [], env = {} }) => {
     }`
   const inherited = { ...process.env }
   delete inherited.NISH_SKIP_REPORT
+  delete inherited.GITHUB_JOB
   const command = [
     "--import",
     `data:text/javascript,${encodeURIComponent(clock)}`,
@@ -278,6 +280,46 @@ const suiteRun = (args, late, { bin, seed, lateReads = [], env = {} }) => {
 
 /** The file whose reading makes the link program `name` late, once it is built. */
 const ranFile = (name) => path.join(root, "tests", "link", name, "expected.code")
+
+/** The list of the skips CI allows (tests/suite/ci-skips.js), and what is made of made-up ones. */
+const skipListChecks = () => {
+  // What is above `jobs:` holds keys at the same depth, which name events.
+  const [, listed] = fs.readFileSync(path.join(root, ".github/workflows/ci.yml"), "utf8").split("\njobs:\n")
+  const jobs = new Set([...listed.matchAll(/^ {2}([\w-]+):$/gm)].map((m) => m[1]))
+  const wrong = CI_SKIPS.filter(
+    (entry) => entry.jobs.length === 0 || !entry.why || entry.jobs.some((job) => !jobs.has(job))
+  )
+  check(
+    "ci-skips: every entry names jobs of ci.yml, and says why they cannot run the check",
+    wrong.length === 0,
+    wrong.map((entry) => `${entry.jobs.join()}: ${entry.reason}`).join("\n")
+  )
+  const gdb = "compact debugger: gdb is not installed"
+  const tls =
+    "net_tls_record_size_limit: OpenSSL 9: s_client has no -record_size_limit, so the interop run did not happen"
+  const allowed = [
+    ["ref32-macos", gdb],
+    ["quick", tls],
+    ["test", tls],
+  ]
+  const refused = [
+    ["test", gdb],
+    ["test", `${tls} at all`],
+    ["test", `so ${tls}`],
+    ["ref32-macos", `${gdb} `],
+    ["a-new-job", tls],
+  ]
+  check(
+    "ci-skips: a skip is allowed in the jobs its entry names and no other, and only as a whole",
+    allowed.every(([job, reason]) => unlistedSkips(job, [reason]).length === 0) &&
+      refused.every(([job, reason]) => isDeepStrictEqual(unlistedSkips(job, [reason, reason]), [reason]))
+  )
+  const env = { GITHUB_ACTIONS: "true", GITHUB_JOB: "test" }
+  check(
+    "ci-skips: a run in CI is judged as its job, and the suites it starts are not",
+    judgedJob(env) === "test" && judgedJob(env) === null && judgedJob({ GITHUB_JOB: "test" }) === null
+  )
+}
 
 /** Whole runs of the suite, each of a few cheap pieces, held to the budget as CI's jobs are. */
 const wiredChecks = (costs, runner) => {
@@ -468,6 +510,30 @@ const wiredChecks = (costs, runner) => {
           ["NOTE  section reads: not checked here, only on L"]
         ),
       elsewhere.shown
+    )
+  }
+
+  // The third check that ends a run, on the skips (tests/suite/ci-skips.js). `which` finds no wasm-ld
+  // here, so the section skips its one check.
+  const skipsIn = (env) => suiteRun(["--sections", "fnrefWasi"], [], { bin, seed, env })
+  const inCi = skipsIn({ GITHUB_JOB: "test" })
+  check(
+    "ci-skips: a run of the suite in CI fails for a skip the list does not name, and says which, where and what to do",
+    inCi.status === 1 &&
+      inCi.failed.length === 1 &&
+      inCi.failed[0].startsWith("skip not listed for the CI job test: skipped: fnref_generic_alias: ") &&
+      inCi.stdout.includes("tests/suite/ci-skips.js"),
+    inCi.shown
+  )
+  for (const [what, env] of [
+    ["outside CI", { GITHUB_JOB: "test", GITHUB_ACTIONS: "" }],
+    ["that a section of the suite started", {}],
+  ]) {
+    const off = skipsIn(env)
+    check(
+      `ci-skips: a run ${what} only skips`,
+      off.status === 0 && /^SKIP {2}skipped: fnref_generic_alias: /m.test(off.stdout),
+      off.shown
     )
   }
 
@@ -747,5 +813,6 @@ export const suiteBudgetSections = () => {
   )
 
   refitChecks()
+  skipListChecks()
   wiredChecks(costs, read("runner-costs.json"))
 }
