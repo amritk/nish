@@ -908,6 +908,46 @@ export const websocketChecks = (): i32 => {
   t.eqStr("with its reason", after.closeReason, "an unmasked frame from a client");
   t.eqI32("and is final", after.next(), WS_ERROR);
 
+  // --- A close's reason, read and not ------------------------------------------
+  // 1000 and a reason of one to four byte characters; then 1000 and 123 bytes.
+  const mixed: u8[] = fromHex("880c 03e8 24c2a2e282acf0908d88");
+  const longest: u8[] = fromHex("887d 03e8");
+  for (let k: i32 = 0; k < 123; k++) {
+    longest.push(toU8(toI32(97) + (k % 26)));
+  }
+  const kept: WsDecoder = new WsDecoder(false, 100);
+  t.eqBool("a decoder keeps the reason unless told not to", kept.keepCloseReason, true);
+  kept.feed(mixed, zero, toI32(mixed.length));
+  t.eqI32("a close with a reason in UTF-8", kept.next(), WS_CLOSE);
+  const first: string = kept.closeReason;
+  t.eqStr("gives it as text", first, "$\u00a2\u20ac\u{10348}");
+  kept.reset();
+  kept.feed(longest, zero, toI32(longest.length));
+  kept.next();
+  t.eqI32("the longest reason is given whole", toI32(kept.closeReason.length), toI32(123));
+  t.eqStr("and the reason before it, which the program stored, is as it was", first, "$\u00a2\u20ac\u{10348}");
+  const unread: WsDecoder = new WsDecoder(false, 100);
+  unread.keepCloseReason = false;
+  let moved: i32 = 0;
+  let wrong: i32 = 0;
+  for (let k: i32 = 0; k < 1000; k++) {
+    const frame: u8[] = k % 2 === 0 ? longest : mixed;
+    const before: i64 = Arena.mark();
+    unread.reset();
+    unread.feed(frame, zero, toI32(frame.length));
+    const event: i32 = unread.next();
+    // The first grows the buffer the decoder keeps.
+    if (k > 0 && Arena.mark() !== before) {
+      moved += 1;
+    }
+    const last: i32 = toI32(frame.length) - 1;
+    if (event !== WS_CLOSE || unread.closeCode !== 1000 || unread.closeReason !== "" || unread.dataLen !== last - 1 || unread.data[unread.dataLen - 1] !== frame[last]) {
+      wrong += 1;
+    }
+  }
+  t.eqI32("told not to, it gives the code, no text, and the reason's bytes in data, a thousand times", wrong, zero);
+  t.eqI32("and keeps nothing of any of them", moved, zero);
+
   // --- UTF-8 -------------------------------------------------------------------
   const utf8: u8[] = fromHex("24 c2a2 e282ac f0908d88 00 7f efbfbf f48fbfbf");
   t.eqBool("UTF-8 of one to four bytes, NUL and the largest code point", websocketIsUtf8(utf8, zero, toI32(utf8.length)), true);

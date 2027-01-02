@@ -931,10 +931,11 @@ class WsDecoder
 | --- | --- |
 | `new WsDecoder(expectMasked: boolean, maxMessage: i32)` | A decoder with nothing fed yet. |
 | `closeCode: i32` | The peer's status code after `WS_CLOSE` (`WS_CLOSE_NO_STATUS` when it sent none), or the one to send after `WS_ERROR`. |
-| `closeReason: string` | The peer's close reason after `WS_CLOSE`, or what was wrong after `WS_ERROR`. |
+| `closeReason: string` | The peer's close reason after `WS_CLOSE`, or what was wrong after `WS_ERROR`. While `keepCloseReason` is false, as it is in the decoder of an `Http1Connection`, it is "" after `WS_CLOSE` whatever the peer sent. |
 | `data: u8[]` | The last event's payload is `data[0 .. dataLen)`, valid until the next `next()`. |
 | `dataLen: i32` | How many bytes of `data` the last event filled. |
 | `expectMasked: boolean` | Whether every frame must be masked, as a server requires of a client. |
+| `keepCloseReason: boolean` | Whether `closeReason` is set after `WS_CLOSE`: one string for each close that gives a reason, up to 123 bytes the peer chose, which lives as long as the arena it was made in. Set it to false in a decoder that serves many connections through `reset()` and never reads the reason: `closeReason` is then "" after `WS_CLOSE`, the close allocates nothing, and the reason's bytes are still at `data[2 .. dataLen)` until the next `next()`. `reset()` leaves it as it is. |
 | `maxMessage: i32` | The longest message accepted, in bytes; a longer one is refused with 1009. |
 | `opcode: i32` | The last event's opcode: `WS_OP_TEXT` or `WS_OP_BINARY` for a message, the control opcode otherwise. |
 | `feed(data: u8[], off: i32, len: i32): void` | Appends `data[off .. off + len)` to the input. A window outside `data` fails the decoder, so `next()` answers `WS_ERROR` with close code 1011; after `WS_CLOSE` or `WS_ERROR` the input is dropped. |

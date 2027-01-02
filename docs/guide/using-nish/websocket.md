@@ -23,6 +23,11 @@ the slot's `next()` answers `H1_WS_MESSAGE` (the message in `conn.data`,
 `conn.sendFrame(fin, opcode, buf, off, len)` and end with
 `conn.closeWebSocket(code)`.
 
+A close's code is in `conn.status`. Its reason is dropped, and
+`conn.ws.closeReason` is `""`: kept, it would be one string for each close for
+as long as the server runs. To read it, set `conn.ws.keepCloseReason = true`
+once `acceptWebSocket` has answered 0. That holds for the one connection.
+
 The examples on this page build without a flag: nothing they call can panic.
 `nish/net/websocket` answers a malformed frame or handshake with a code, and a
 window outside its buffer, a bug in the caller, too. `websocketIsUtf8` answers
@@ -132,6 +137,11 @@ The client's side is six steps over a connection you opened:
 6. **Mask every frame.** A client's frames must be masked, each with a fresh
    4-byte key: `websocketFrame(fin, opcode, payload, off, len, mask)` with
    `crypto.getRandomValues` filling `mask` for every frame. Never reuse one.
+
+To reconnect, call `reset()` on the decoder instead of making another: each new
+one keeps about 1.5 KB until its arena is released. A reused decoder still keeps
+the `closeReason` string of every close, so set its `keepCloseReason = false` if
+you have no use for the reason.
 
 Over TLS, with `tlsConnect`:
 

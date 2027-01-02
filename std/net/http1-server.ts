@@ -170,6 +170,7 @@ import {
   WS_PING,
   WsDecoder,
   websocketClosePayload,
+  websocketIsSendableCode,
   websocketFrameSize,
   WsAcceptKey,
   websocketRequestKeyField,
@@ -1148,9 +1149,12 @@ export class Http1Connection {
   fd: i32 = -1
   private config: Http1Config
   /**
-   * The frame decoder: made when the slot first switches to WebSocket, so a
+   * The frame decoder: made when the slot first accepts a WebSocket, so a
    * slot that only ever speaks HTTP never holds its buffers, then kept for
-   * the slot's later peers.
+   * the slot's later peers. A close's reason is not kept: `ws.closeReason` is
+   * "" after `H1_WS_CLOSE`. A program that wants it sets `ws.keepCloseReason`
+   * to true once `acceptWebSocket` has answered 0. That holds for this
+   * connection alone: the slot's next one starts with it false again.
    */
   ws: WsDecoder | null
   /**
@@ -1299,6 +1303,8 @@ export class Http1Connection {
     const ws: WsDecoder | null = this.ws
     if (ws !== null) {
       ws.reset()
+      // The last program's choice is not the next connection's.
+      ws.keepCloseReason = false
     }
     this.outputStart = 0
     this.outputEnd = 0
@@ -1875,13 +1881,16 @@ export class Http1Connection {
     return H1_ERROR
   }
 
-  /** The frame decoder, made on the slot's first switch to WebSocket. */
+  /** The frame decoder, made on the slot's first WebSocket accept. */
   private decoder(): WsDecoder {
     const ws: WsDecoder | null = this.ws
     if (ws !== null) {
       return ws
     }
     const made: WsDecoder = new WsDecoder(true, this.config.maxMessage)
+    // Nothing here reads a close's reason, and a string for each would stay for
+    // as long as the server runs.
+    made.keepCloseReason = false
     this.ws = made
     return made
   }
@@ -1955,6 +1964,9 @@ export class Http1Connection {
   /** Writes a close frame with `code` (none for 1005), from the control reserve. */
   private sendClose(code: i32): void {
     this.room()
+    // The payload dies with this block: a close is once a connection, and a
+    // peer may open as many as it likes.
+    using _scope = arena()
     const payload: u8[] | null = websocketClosePayload(code, "")
     // A code that may not be sent (1005, for a close that had none) is
     // answered with an empty close.
@@ -2687,6 +2699,9 @@ export class Http1Connection {
     this.response = H1_R_DONE
     this.upgraded = true
     this.closeAfter = false
+    // Made here and not at the switch in `nextRequest`, so that the program can
+    // set `ws.keepCloseReason` before the `next` that may already read a close.
+    this.decoder()
     return 0
   }
 
@@ -2757,7 +2772,7 @@ export class Http1Connection {
     if (this.state !== H1_S_WEBSOCKET) {
       return H1_CLOSED
     }
-    if (websocketClosePayload(code, "") === null) {
+    if (!websocketIsSendableCode(code)) {
       return H1_INVALID
     }
     this.sendClose(code)

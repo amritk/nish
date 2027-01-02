@@ -419,7 +419,7 @@ stem-prefix std/net/tls/ticket.ts 13
 stem-prefix std/net/tls/verify.ts 1
 stem-prefix std/net/upstream.ts 6
 stem-prefix std/net/url.ts 29
-stem-prefix std/net/websocket.ts 27
+stem-prefix std/net/websocket.ts 26
 stem-prefix std/net/webtransport.ts 3
 stem-prefix std/raster.ts 16
 stem-prefix std/regex.ts 33
