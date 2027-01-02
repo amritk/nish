@@ -20,6 +20,7 @@ const SERVERS = [
   "bench/http-app-carrier.ts",
   "bench/http1-conn/main.ts",
   "bench/http1-request/main.ts",
+  "bench/http3-fields/main.ts",
   "bench/httparena/main.ts",
   "bench/pg-carrier.ts",
   "bench/serve-plain/main.ts",
@@ -227,6 +228,7 @@ const SERVERS = [
   "tests/link/net_relay_forged/main.ts",
   "tests/link/net_relay_no_poll/main.ts",
   "tests/link/net_relay_soak/main.ts",
+  "tests/link/net_request_memory/main.ts",
   "tests/link/net_serve/main.ts",
   "tests/link/net_serve_bad_limit/main.ts",
   "tests/link/net_serve_burst/main.ts",
@@ -318,6 +320,7 @@ const SERVERS = [
 /** The programs that link `std/net/websocket.ts` and not the server. `bench/http1-server.ts` links both, under another name. */
 const CODEC_ONLY = [
   "bench/http1-server.ts",
+  "bench/websocket-decode/main.ts",
   "tests/link/net_relay_encode_window/main.ts",
   "tests/link/net_relay_frame_window/main.ts",
   "tests/link/net_relay_grant_window/main.ts",
@@ -325,6 +328,7 @@ const CODEC_ONLY = [
   "tests/link/net_websocket_feed_window/main.ts",
   "tests/link/net_websocket_frame_window/main.ts",
   "tests/link/net_websocket_malformed_strict/main.ts",
+  "tests/link/net_websocket_unmask/main.ts",
   "tests/link/net_websocket_utf8_window/main.ts",
   "tests/link/net_websocket_write_window/main.ts",
   "tests/link/wp68_grow/main.ts",
@@ -345,6 +349,8 @@ const codec =
   "the decoder's constructor sets `keepCloseReason`, and `websocketReadClose` copies the reason out only while it is set"
 const server =
   "the connection clears `keepCloseReason` on the decoder it makes, makes that decoder when the switch is accepted, and ends a connection inside an arena scope"
+const main =
+  "the program makes a `WsDecoder` of its own, which is one flag larger, and the constructor that is inlined there sets it"
 const field = "the program sets or reads `keepCloseReason`, which `WsDecoder` of the reference does not have"
 
 export const declared = [
@@ -361,5 +367,6 @@ export const declared = [
   ...[...SERVERS, ...CODEC_ONLY].map((program) => ({ program, file: "websocket.ll", changelog, why: codec })),
   ...SERVERS.map((program) => ({ program, file: "http1-server.ll", changelog, why: server })),
   { program: "bench/http1-server.ts", file: "std_net_http1-server.ll", changelog, why: server },
+  { program: "tests/link/net_websocket_unmask/main.ts", file: "main.ll", changelog, why: main },
   ...NAMES_THE_FIELD.map((program) => ({ program, file: "exit", changelog, why: field })),
 ]
