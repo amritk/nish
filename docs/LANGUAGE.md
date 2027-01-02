@@ -1395,9 +1395,10 @@ class or interface the compilation declares, exported or not, under a flag
 that lays the classes out as C structs (`--emit-header`, `--emit-napi`,
 `--emit-napi-async`): a header lays out every class and interface of the
 program, a private one too (`reject_union_private_field`). A build with
-`--emit-dts` alone describes no class, so there a union field of a class only the module reads — root
-storage's graph among them — is accepted; a union in the parameter or result
-of such a function is still refused under every sidecar flag. The message is
+`--emit-dts` alone describes no class, so there a union field of a class only
+the module reads — root storage's graph among them — is accepted; a union in
+the parameter or result of such a function is still refused under every
+sidecar flag. The message is
 `` `tagOf`'s parameter `s` is `Circle | Square`, which holds a union no sidecar can describe: a union has no C spelling in this version ``
 (NL4009, `reject_union_export_param`, `reject_union_export_return`,
 `reject_union_export_field`, `reject_union_export_array_field`). Unions
@@ -3020,7 +3021,8 @@ and their `.ll` goldens are byte-identical files.
   is written first).
 - **A numeric enum crosses to C, and no enum crosses to JavaScript.**
   `--emit-header` writes each numeric enum that an export of a file the
-  command line names reaches, through its parameters, its result or a field of a class it names, as
+  command line names reaches, through its parameters, its result or a field of
+  a class it names, as
   `typedef int32_t Kind;` beside a C `enum` of its members, `Kind_If`
   (`tests/interop/header-enums`). The typedef is the fixed-width integer
   because that is what the function takes; C chooses the width of an `enum`
@@ -8944,9 +8946,11 @@ before code that may panic when those bytes matter.
   (`tests/interop/header-handles`). A handle a function returns is the host's
   to free once; one the host passes stays the host's, unless the function keeps
   it in a handle it makes or fills, whose free then closes both. Only a class
-  such an export names has a `File_free`. One whose `File_free` is already another function
-  is refused (`tests/link/reject_header_handle_free_name`), and so is one
-  that shares its C name with a function the header declares
+  such an export names has a `File_free`.
+- **The names its close needs must be free.** A handle class whose `File_free`
+  is already another function is refused
+  (`tests/link/reject_header_handle_free_name`), and so is one that shares its
+  C name with a function the header declares
   (`tests/link/reject_header_handle_typedef_name`).
 - **`--emit-hpp` gives it a C++ class,** which calls `File_free` from its
   destructor and can be moved and not copied (`tests/hpp/handles`). An export

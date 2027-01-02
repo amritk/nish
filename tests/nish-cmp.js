@@ -37881,7 +37881,7 @@ const prepare = (work, file, options) => {
     ...(options.extraFlags ?? []),
     ...(options.sidecars === false || sandboxed ? [] : sidecarFlags(dir, stem)),
   ]
-  return { referenceDir, candidateDir, argv }
+  return { referenceDir, candidateDir, argv, entryModule: `${stem}.ll` }
 }
 
 /** What the two compilers' runs over one prepared program say: agreement, a refusal by both, or the differences. */
@@ -37984,10 +37984,14 @@ const judge = (pair, job, reference, candidate, { lines: limit = 3, entries = AL
     const gotPlain = withoutOwnVersion(gotRooted, pair.candidate.version)
     // An `undo` is tried on the files as written too: removing a root can
     // rewrite a relative path on one side only (a `--host` import that climbs
-    // out of the temporary directory), which no undo can put back.
+    // out of the temporary directory), which no undo can put back. It is told
+    // whether the file is the module the command line names, as an export moves
+    // in one way there and in another in a module it only imports.
+    const isNamed = name === job.entryModule
     const undone = entries.find(
       (entry) =>
-        entry.undo !== undefined && (entry.undo(gotPlain) === wantPlain || entry.undo(gotText) === wantText)
+        entry.undo !== undefined &&
+        (entry.undo(gotPlain, isNamed) === wantPlain || entry.undo(gotText, isNamed) === wantText)
     )
     const where = excerpt(wantText, gotText, limit)
     differences.push({

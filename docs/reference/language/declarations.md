@@ -1116,8 +1116,9 @@ is the ambient form, which has nothing to declare against
 is written first).
 
 **A numeric enum crosses to C, and no enum crosses to JavaScript.**
-`--emit-header` writes each numeric enum an export reaches, through its
-parameters, its result or a field of a class it names, as
+`--emit-header` writes each numeric enum that an export of a file the
+command line names reaches, through its parameters, its result or a field of
+a class it names, as
 `typedef int32_t Kind;` beside a C `enum` of its members, `Kind_If`
 (`tests/interop/header-enums`). The typedef is the fixed-width integer
 because that is what the function takes; C chooses the width of an `enum`
@@ -2642,7 +2643,7 @@ new Box<i32>(7).keep("seven");   // @Box$i32.keep$str
   first: `int32_t nish_gen_Holder_pick_i32(struct Holder *this_, int32_t a, int32_t b) NISH_SYMBOL("Holder.pick$i32");`
   (`tests/cases/gen_method_export`). The wasm and N-API sidecars bridge no method.
   An exported class's generic method that nothing calls has no symbol, so with a
-  sidecar flag it is refused:
+  sidecar flag, and in a file the command line names, it is refused:
   `` `Holder.pick` is generic, so it has no single C signature: a generic method becomes a symbol only where it is instantiated, and this program instantiates none ``
   (`reject_generic_method_unused`).
 - **A constructor has no type parameters of its own**: it takes its class's,
@@ -7293,15 +7294,19 @@ opens, lends, closes and owns it as its own module does: the close is the
 exporting module's dispose, inlined (`tests/link/ffi_handle_owned`).
 
 **It crosses an export to C with its close.** `--emit-header` writes a
-handle class an export names as an opaque `typedef struct File File;` beside
+handle class that an export of a file the command line names mentions as an
+opaque `typedef struct File File;` beside
 `void File_free(struct File *handle);`, which runs what leaving a `using`
 block runs: `[Symbol.dispose]`, once, and nothing for `NULL`
 (`tests/interop/header-handles`). A handle a function returns is the host's
 to free once; one the host passes stays the host's, unless the function keeps
-it in a handle it makes or fills, whose free then closes both. Only a class an export
-names has a `File_free`. One whose `File_free` is already another function
-is refused (`tests/link/reject_header_handle_free_name`), and so is one
-that shares its C name with a function the header declares
+it in a handle it makes or fills, whose free then closes both. Only a class
+such an export names has a `File_free`.
+
+**The names its close needs must be free.** A handle class whose `File_free`
+is already another function is refused
+(`tests/link/reject_header_handle_free_name`), and so is one that shares its
+C name with a function the header declares
 (`tests/link/reject_header_handle_typedef_name`).
 
 **`--emit-hpp` gives it a C++ class,** which calls `File_free` from its

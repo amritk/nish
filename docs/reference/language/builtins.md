@@ -1673,9 +1673,10 @@ shared library another process loads is not supported.
 **A compact class is refused where Node or the runtime would read its
 layout as full pointers**, each with its own code: in a build with `--emit-napi` or
 `--emit-napi-async`, also beside `--emit-header`, because the addon runs
-in Node's process, which Nish does not own, at the name of each exported
-function (every function, under `--no-strict-exports`) and each
-constructor and method of an exported class whose signature holds one (NL4020,
+in Node's process, which Nish does not own, at the name of each function
+a file the command line names exports (every function of the package, under
+`--no-strict-exports`) and each constructor and method of a class such a
+file exports, whose signature holds one (NL4020,
 `compact_reject_export`, `compact_reject_header_export`), which names the
 first compact class of its return type and then its parameters in order,
 and at the name of each compact class no NL4020 names (NL4021,
@@ -1928,7 +1929,7 @@ also free the builders its callee left, and the key does not list those calls.
 | a function that makes a builder, directly or through a callee, handed to `spawn`, `awaitAll` or `raceAll`, whose tasks run interleaved on one thread | **NL2914** (`builder_reject_task_maker`, `reject_builder_await_all_maker`, `reject_builder_race_all_maker`) |
 | a value whose type holds a `Builder` at any depth handed to, or answered by, another thread; or handed to a `spawn`ed task, as an argument or captured by a function given to it. An `Error` holds one when a class that implements it does. An `awaitAll` lane may take one, because the caller waits for every lane | **NL2915** (`builder_reject_crossing`, `builder_reject_crossing_error`, `reject_builder_spawn_argument`, `reject_builder_spawn_capture`) |
 | the module on `wasm32`, which has no memory outside the arena | **NL2916** (`builder_reject_wasm`) |
-| an exported signature that holds a `Builder` in a program built for a host (`--emit-header`, `--emit-dts`, `--emit-napi`) | **NL4022** (`builder_reject_sidecar`, `builder_reject_sidecar_error`) |
+| a signature that holds a `Builder`, exported by a file the command line names (any of the package, under `--no-strict-exports`), in a program built for a host (`--emit-header`, `--emit-dts`, `--emit-napi`) | **NL4022** (`builder_reject_sidecar`, `builder_reject_sidecar_error`) |
 | `jsonEncode` or `jsonDecode` of a `Builder`, or of a value that holds one | **NL2918** (`reject_builder_json`, `reject_builder_json_field`) |
 
 - **A capture is seen only on a function handed over by itself.** The type of a

@@ -5773,9 +5773,9 @@ function refuseCompactSidecars(compilation: Compilation, fns: ExternalFunction[]
   local +21:16 info: StructInfo (const)
   callee +22:28 StringSet.has -> @StringSet.has
   callee +25:7 StringSet.add -> @StringSet.add
-  local +26:13 at: Node (const)
-  callee +27:7 DiagnosticSink.report -> @DiagnosticSink.report
-  callee +35:10 StringSet.size -> @StringSet.size
+  local +27:13 at: Node (const)
+  callee +28:7 DiagnosticSink.report -> @DiagnosticSink.report
+  callee +36:10 StringSet.size -> @StringSet.size
 function compactHeld(unit: ModuleUnit, type: i32): StructInfo | null -> @compactHeld
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: type

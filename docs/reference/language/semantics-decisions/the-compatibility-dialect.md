@@ -307,9 +307,10 @@ a caller may call (`compat_overloads_no_match`,
 Only a call that names the function, the method or the class is held to the
 signatures: a call through a function value is held to the implementation alone.
 
-A function with signatures is refused by `--emit-header`, `--emit-napi` and
-`--emit-dts`, NL2802, since the file would spell only the implementation
-(`compat_overloads_emit_header`, `compat_overloads_emit_dts`). A generic
+A function with signatures that a file the command line names exports (any of
+the package, under `--no-strict-exports`) is refused by `--emit-header`,
+`--emit-napi` and `--emit-dts`, NL2802, since the file would spell
+only the implementation (`compat_overloads_emit_header`, `compat_overloads_emit_dts`). A generic
 function or class keeps the strict refusal.
 
 ### `date`
