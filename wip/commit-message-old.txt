@@ -1,0 +1,36 @@
+fix(codegen): keep a payload read out of a Result as long as the value that holds it
+
+A string, array or object taken out of a `Result` with `.value`, `.error`,
+`unwrapOr`, `expect` or `orReturn` could be released while the program still
+held it, and then read as whatever was allocated next. There were two ways to
+get there. A function that handed back the payload of a `Result` it was passed
+was taken to hand back nothing of that argument, so its caller released the
+argument's memory on the way out. And a loop or a `using arena()` block took the
+payload to be older than the `Result` it came from, so a `Result` made inside
+the loop or block was released with the payload a local outside it had kept.
+
+The current release corrupts such a value silently in an ordinary loop:
+`if (r.isOk()) last = r.value`, with `last` declared outside the loop, is enough.
+
+The same held for an element of an array payload: `return r.value[0]`, or a
+`for (const s of r.value)` that returns or keeps `s`.
+
+The escape analysis now records what a function does with the payload of each
+`Result` parameter apart from what it does with the `Result` itself, and treats
+a payload, and each element of an array payload, as no older than its `Result`,
+unless the call that made the `Result` is known to put nothing it allocated in
+it: `find(names, 0)`, which answers `Ok(names[i])`, gives a value as old as
+`names`. A caller still releases the payload when the analysis proves that the
+function keeps nothing of it: it only reads the payload, puts it in an object or
+an array of its own and only reads that (a field, an element, `for..of`,
+`indexOf`, `pop`, `slice`), or calls itself with the same parameter. Anything it
+cannot prove is kept until the caller returns, so a correct program of such a
+shape (the object is aliased, passed to another function or has a method called
+on it, or the array is mapped or sorted) holds more memory than before. Inside
+`using arena()`, a payload that is kept past the block is refused with NL2418,
+as it already was for a value built there.
+
+Release-Note: A string, array or object read out of a `Result` is no longer released while the program still holds it.
+Fixes #2895
+Refs: docs/security/codegen.md (CG-21)
+Tests: tests/cases/mem_result_payload_value, tests/cases/mem_result_payload_elements, tests/cases/mem_result_payload_release, tests/cases/mem_result_payload_holder, tests/cases/mem_result_payload_holder_kept, tests/cases/mem_result_payload_outlives, tests/cases/mem_result_payload_old, tests/cases/mem_result_payload_old_kept, tests/cases/mem_using_arena_payload, tests/cases/mem_using_arena_payload_old, tests/cases/reject_using_arena_payload, tests/cases/reject_using_arena_payload_holder, tests/cases/reject_using_arena_payload_old, tests/link/mem_result_payload_modules, tests/link/mem_result_payload_holder_modules, tests/link/mem_result_payload_parallel
