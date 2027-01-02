@@ -1995,12 +1995,17 @@ bound.
 | `--play` takes at most 40 pairs of whole numbers up to 100000, the second of each from 0 to 2; anything else exits 2 before the GPU opens | `ballparkRunPlay` (`examples/gfx/demos/ballpark-run.ts`) | "gfx: ballpark.ts refuses `--play X` with exit 2 and the flag's name", once each for half a pair, an empty number, a blank one, `1.5`, 100001, kinds `-1` and `3`, 41 pairs and no value. A copy without the count, pair, first-character, range, whole-number or kind test takes the list that test refuses |
 | A ball that is not on the tee is not hit again, so a burst of presses is one home run | `ballparkHit` (`examples/gfx/demos/ballpark-game.ts`) | "gfx: a ball in the air or on the ground is not hit again, and one back on the tee is, for a second home run" |
 | The home runs stop at 99, the most the scoreboard has room for | `landed` (`examples/gfx/demos/ballpark-game.ts`) | "gfx: the home runs stop at the most the scoreboard has room for" |
-| A frame moves the ball no further than one of a tenth of a second does, so a page back from the background goes on from where it was | `ballparkGameStep` (`examples/gfx/demos/ballpark-game.ts`) | "gfx-demos: a minute away from the page's ballpark leaves its ball in the air, and it still lands for one home run" |
 
 A page left open is hit for as long as its visitor likes, and each home run
 paints the scoreboard again. "gfx-demos: five more home runs on the page's
 ballpark paint its scoreboard five times and leave its memory the size it was"
 holds the module's memory to the same number of bytes across them.
+
+A page back from the background gets one long frame, which the clock of
+`nish/gfx` counts as a quarter of a second (`GFX_LONGEST_FRAME_MS`), so the demo
+has no bound of its own. "gfx-demos: a minute away from the page's ballpark
+leaves its ball in the air, and it still lands for one home run" holds the page
+to it.
 
 These are read from the code and have no mutant that fails a check:
 

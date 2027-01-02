@@ -15,8 +15,6 @@ import { ballparkBall, ballparkDraw, ballparkScore, ballparkSetup } from "./ball
 const SPEED: f64 = 21.0
 /** How long it lies where it landed, in seconds. */
 const REST: f64 = 0.9
-/** The longest step: a page that was hidden goes on from where it was. */
-const LONGEST: f64 = 0.1
 
 /** Where the camera swings round, how far off and how high it is, and the height it looks at. */
 const MIDDLE: f64 = -14.0
@@ -86,17 +84,16 @@ const landed = (): void => {
 /**
  * Moves the ball on.
  *
- * @param seconds the time since the last step; more than a tenth counts as one
+ * @param seconds the time since the last step, which `nish/gfx` holds to a quarter of a second
  */
 export const ballparkGameStep = (seconds: f64): void => {
-  const dt: f64 = clamp(seconds, 0.0, LONGEST)
   if (GAME[PHASE] === FLYING) {
-    GAME[FLOWN] = Math.min(GAME[FLOWN] + SPEED * dt, ballparkFlight())
+    GAME[FLOWN] = Math.min(GAME[FLOWN] + SPEED * seconds, ballparkFlight())
     if (GAME[FLOWN] >= ballparkFlight()) {
       landed()
     }
   } else if (GAME[PHASE] === DOWN) {
-    GAME[LAIN] = GAME[LAIN] + dt
+    GAME[LAIN] = GAME[LAIN] + seconds
     if (GAME[LAIN] >= REST) {
       GAME[PHASE] = TEE
       GAME[FLOWN] = 0.0
