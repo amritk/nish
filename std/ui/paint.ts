@@ -272,14 +272,14 @@ export class Paint {
    * Finds the ops that show in one damage rectangle, as spans of `list` to draw in
    * order: `spanCount`, `spanStart` and `spanLength`. The next `walk` replaces them.
    *
-   * @param i - which rectangle, from 0.
+   * @param i - which rectangle, from 0. A negative one is the whole window.
    */
   walk(i: i32): void {
     const { stack, looks, clips } = this
-    let left = toF64(this.side(i, 0))
-    let top = toF64(this.side(i, 1))
-    let right = toF64(this.side(i, 2))
-    let bottom = toF64(this.side(i, 3))
+    let left = toF64(this.edge(i, 0))
+    let top = toF64(this.edge(i, 1))
+    let right = toF64(this.edge(i, 2))
+    let bottom = toF64(this.edge(i, 3))
     this.spanCount = 0
     for (const root of this.ui.nodes) {
       if (root.parent !== null) {
@@ -297,10 +297,10 @@ export class Paint {
         if (clips.length > 0 && n === clips[clips.length - 1]) {
           clips.pop()
           this.span(1, 1)
-          left = toF64(this.side(i, 0))
-          top = toF64(this.side(i, 1))
-          right = toF64(this.side(i, 2))
-          bottom = toF64(this.side(i, 3))
+          left = toF64(this.edge(i, 0))
+          top = toF64(this.edge(i, 1))
+          right = toF64(this.edge(i, 2))
+          bottom = toF64(this.edge(i, 3))
           for (const c of clips) {
             left = larger(left, getLength(looks, cell(c.id, SIDES, 0)))
             top = larger(top, getLength(looks, cell(c.id, SIDES, 1)))
@@ -368,6 +368,17 @@ export class Paint {
     return k >= 0 && k < this.spanCount && k < MANY ? get(this.spans, k * 2 + 1) : NO
   }
 
+  // A side of what `walk(i)` walks, which is the whole window for a negative `i`.
+  private edge(i: i32, which: i32): i32 {
+    if (i >= 0) {
+      return this.side(i, which)
+    }
+    if (which === 2) {
+      return this.width
+    }
+    return which === 3 ? this.height : NO
+  }
+
   private side(i: i32, which: i32): i32 {
     return i >= 0 && i < RECTS && i < this.damageCount && which >= 0 && which < 4
       ? get(this.damage, i * 4 + which)
@@ -416,7 +427,11 @@ export class Paint {
     this.spanCount = at + 1
   }
 
-  private whole(): void {
+  /**
+   * Makes the whole window the only damage, for a painter that has no picture of the
+   * last frame to add to. Call it after `update`.
+   */
+  whole(): void {
     this.damageCount = 0
     this.hurt(NOTHING, NOTHING, toF64(this.width), toF64(this.height))
   }

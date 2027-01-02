@@ -130,7 +130,13 @@ many quads from one buffer in one call, which is what `nish/gfx`'s
 
 `createTexture(gpu, width, height)` opens an RGBA image, one byte a channel,
 and its `write(gpu, pixels)` fills it; a write of any length but
-`width * height * 4` bytes is an `Err`. `createSampler(gpu, filter)` opens a
+`width * height * 4` bytes is an `Err`. `createAlphaTexture(gpu, width, height)`
+opens one of a single byte a pixel, for a mask or glyphs, which a shader reads as
+red. `writePart(gpu, x, y, width, height, pixels, at, row)` fills a rectangle of
+either kind: the first pixel is at `pixels[at]` and each row starts `row` bytes
+after the one above it, so one changed corner of a large picture is sent alone.
+
+`createSampler(gpu, filter)` opens a
 sampler that reads it, `GPU_FILTER_NEAREST` or `GPU_FILTER_LINEAR`.
 
 A shader reads buffers, textures and samplers through a bind group:

@@ -502,6 +502,7 @@ class record's array fields written as JSON through a byte buffer held in a fiel
 `std-gfx-models` for `nish/gfx/solids` and `nish/gfx/merge` making one of every shape a round and folding four copies of each into one mesh,
 `std-gfx-drawing` for `nish/gfx/drawing` painting a grass texture of 15,000 short strokes and 90 radial gradients, and with `nish/gfx/lettering` and `nish/font/ttf` a scoreboard repainted 20 times,
 `std-ui-paint` for `nish/ui/paint`, `nish/ui/display-list` and `nish/ui/paint-cpu` under a panel of 8 rows drawn with no window,
+`std-ui-paint-gpu` for `nish/ui/paint-gpu` and `nish/ui/ui-shader` under the same panel, encoded with no device while a finger drags over it with `nish/gfx/touch`,
 `std-ui-controls` for `nish/ui/controls`, `nish/ui/events` and `nish/ui/focus` under a page of 8 rows of controls,
 `std-ui-scroll` for `nish/ui/scroll` and `nish/ui/virtual-list` under a list of 1,000,000 rows and a measured one of 4,096,
 `std-ui-text-input` for `nish/ui/text-input` and `nish/gfx/text` under two fields typed in, pasted into, undone and composed in,

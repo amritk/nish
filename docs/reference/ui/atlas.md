@@ -165,6 +165,7 @@ class GlyphAtlas
 | `height(place: i32): i32` | How high a glyph is. |
 | `left(place: i32): i32` | Where the first column of a glyph goes. |
 | `reset(size: f64): void` | Takes every glyph out, and starts over at another size. |
+| `rows(): i32` | How much of the bitmap has glyphs in it. |
 | `size(): f64` | The size of the glyphs. |
 | `top(place: i32): i32` | Where the first row of a glyph goes. |
 | `width(place: i32): i32` | How wide a glyph is. |

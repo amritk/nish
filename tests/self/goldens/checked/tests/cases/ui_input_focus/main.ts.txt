@@ -11418,10 +11418,11 @@ const FULL: f64 = 1
 const PARTS: f64 = 64
 const FAR: f64 = 1000000000
 const BLANK: u32 = 0
-struct Picture (class) size=16 align=8 exported
+struct Picture (class) size=24 align=8 exported
   field pixels: u32[] index=0 offset=0 readonly
   field width: i32 index=1 offset=8 readonly
   field height: i32 index=2 offset=12 readonly
+  field slot: i32 index=3 offset=16 initialized
   constructor -> @nish.Picture.constructor
 struct Shape (class) size=64 align=8 exported
   field x: f64 index=0 offset=0 initialized
@@ -11495,7 +11496,7 @@ function opaque(rgb: i32): u32 -> @nish.opaque [exported]
 function Picture.constructor(this: Picture, pixels: u32[], width: i32, height: i32): void -> @nish.Picture.constructor [exported constructor]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=true sharedWrite=false
   escaping: height pixels width
-  pointer this: size=16 writesThrough=true captured=false
+  pointer this: size=24 writesThrough=true captured=false
   pointer pixels: size=0 writesThrough=true captured=true
   stackSites=0 stackLocals=0
 function Shape.place(this: Shape, x: f64, y: f64, w: f64, h: f64): Shape -> @nish.Shape.place [exported method]
@@ -11750,7 +11751,7 @@ function DisplayList.image(this: DisplayList, s: Shape, picture: Picture): void 
   calls: nish.DisplayList.shape
   pointer this: size=56 writesThrough=true captured=false passedTo=nish.DisplayList.shape#0
   pointer s: size=64 writesThrough=false captured=false passedTo=nish.DisplayList.shape#2
-  pointer picture: size=16 writesThrough=true captured=true
+  pointer picture: size=24 writesThrough=true captured=true
   stackSites=0 stackLocals=0
   local -3:11 op: i32 (const)
   callee -3:16 DisplayList.shape -> @nish.DisplayList.shape
@@ -11947,8 +11948,8 @@ function DisplayList.shape(this: DisplayList, kind: Op, s: Shape): i32 -> @nish.
   callee +20:5 DisplayList.put -> @nish.DisplayList.put
 function isOne(a: Picture | null, b: Picture | null): boolean -> @nish.isOne
   facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
-  pointer a: size=16 writesThrough=false captured=false
-  pointer b: size=16 writesThrough=false captured=false
+  pointer a: size=24 writesThrough=false captured=false
+  pointer b: size=24 writesThrough=false captured=false
   stackSites=0 stackLocals=0
 function isOneFace(a: Face | null, b: Face | null): boolean -> @nish.isOneFace
   facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
@@ -13539,6 +13540,7 @@ struct GlyphAtlas (class) size=96 align=8 exported
   field dirtyBottom: i32 index=14 offset=88 initialized
   constructor -> @nish.GlyphAtlas.constructor
   method size -> @nish.GlyphAtlas.size
+  method rows -> @nish.GlyphAtlas.rows
   method find -> @nish.GlyphAtlas.find
   method x -> @nish.GlyphAtlas.x
   method y -> @nish.GlyphAtlas.y
@@ -13614,6 +13616,10 @@ function GlyphAtlas.constructor(this: GlyphAtlas, font: Font, size: f64): void -
   local +3:14 i: i32 (let)
   callee +6:5 GlyphAtlas.blank -> @nish.GlyphAtlas.blank
 function GlyphAtlas.size(this: GlyphAtlas): f64 -> @nish.GlyphAtlas.size [exported method]
+  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  pointer this: size=96 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+function GlyphAtlas.rows(this: GlyphAtlas): i32 -> @nish.GlyphAtlas.rows [exported method]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   pointer this: size=96 writesThrough=false captured=false
   stackSites=0 stackLocals=0

@@ -2,7 +2,7 @@
 // advice files only for a game that needs them, and says which one did not
 // load. tests/gfx/start-files.mjs (stream-files.mjs for a game with a sound
 // stream, picture-files.mjs for one that loads pictures, text-files.mjs for one
-// that takes text) runs each scenario in
+// that takes text, ui-files.mjs for one that draws a UI) runs each scenario in
 // a process of its own, over copies of the page whose optional files record that they ran. Each
 // answer then has a mutant of the page that must lose it.
 import fs from "node:fs"
@@ -14,11 +14,13 @@ import { pageBuild } from "./passes.js"
 const SCRIPT = path.join(import.meta.dirname, "..", "start-files.mjs")
 const STREAMS = path.join(import.meta.dirname, "..", "stream-files.mjs")
 const TEXTS = path.join(import.meta.dirname, "..", "text-files.mjs")
+const UIS = path.join(import.meta.dirname, "..", "ui-files.mjs")
 const PICTURES = path.join(import.meta.dirname, "..", "picture-files.mjs")
 const SPRITE = "page-gfx-sprite.mjs"
 const AUDIO = "page-gfx-audio.mjs"
 const STREAM = "page-gfx-stream.mjs"
 const TEXT = "page-gfx-text.mjs"
+const UI = "page-gfx-ui.mjs"
 const ADVICE = "page-gfx-advice.mjs"
 const MESH = "page-gfx-mesh.mjs"
 const IMAGE = "page-gfx-image.mjs"
@@ -144,6 +146,75 @@ const CHECKS = [
       },
       destroyed: true,
     },
+  },
+  {
+    what: "a program that links nish/ui/app has the UI file before its first frame, and no other",
+    script: UIS,
+    scenario: "ui",
+    want: { started: [UI], files: [UI], errors: [], destroyed: false },
+  },
+  {
+    what: "a UI file that did not load is named, and the device goes",
+    script: UIS,
+    scenario: "ui",
+    missing: true,
+    want: {
+      threw: {
+        message: `nish/page/gfx: ${UI} did not load, which a game that draws a UI needs: no such file`,
+        advice: null,
+      },
+      destroyed: true,
+    },
+  },
+  {
+    what: "a program that does not link nish/ui/app asks for no UI file",
+    script: UIS,
+    scenario: "none",
+    want: { started: [], files: [], errors: [], destroyed: false },
+  },
+  {
+    what: "a program that draws its UI over a scene of its own asks for no UI file",
+    script: UIS,
+    scenario: "hooks",
+    want: { started: [], files: [], errors: [], destroyed: false },
+  },
+  {
+    what: "pixels presented after a UI's frame are drawn over it, in a pass that keeps it",
+    script: UIS,
+    scenario: "over",
+    want: {
+      passes: [
+        ["clear", 0],
+        ["load", 1],
+      ],
+      errors: [],
+      destroyed: false,
+    },
+  },
+  {
+    what: "a UI's frame with no pixels after it has none drawn over it",
+    script: UIS,
+    scenario: "alone",
+    want: {
+      passes: [
+        ["clear", 0],
+        ["load", 0],
+      ],
+      errors: [],
+      destroyed: false,
+    },
+  },
+  {
+    what: "a UI that a frame makes, after the page looked for a shader, is not drawn by the UI file",
+    script: UIS,
+    scenario: "late",
+    want: { passes: [["clear", 0]], errors: [], destroyed: false },
+  },
+  {
+    what: "a program that draws its UI at half the canvas's size asks for no UI file",
+    script: UIS,
+    scenario: "divided",
+    want: { started: [], files: [], errors: [], destroyed: false },
   },
   {
     what: "a game that draws its own passes and no mesh asks for none of the optional files",
@@ -489,6 +560,63 @@ const MUTANTS = [
     moves: "files",
   },
   {
+    guard: "fetches the UI file for every program",
+    was: "game.layout?.UI_GPU === undefined || ",
+    to: "",
+    script: UIS,
+    scenario: "none",
+    moves: "files",
+  },
+  {
+    guard: "fetches the UI file for a game with hooks",
+    was: "UI_GPU === undefined || hooks ||",
+    to: "UI_GPU === undefined ||",
+    script: UIS,
+    scenario: "hooks",
+    moves: "files",
+  },
+  {
+    guard: "fetches the UI file for a game at a part of the canvas's size",
+    was: "hooks || settings.divisor > 1) {",
+    to: "hooks) {",
+    script: UIS,
+    scenario: "divided",
+    moves: "files",
+  },
+  {
+    guard: "draws no pixels over a UI's frame",
+    was: 'drawn ? "load" : "clear", pixels, pipeline',
+    to: 'drawn ? "load" : "clear", pixels && !drawn, pipeline',
+    script: UIS,
+    scenario: "over",
+    moves: "passes",
+  },
+  {
+    guard: "clears a UI's frame under the pixels",
+    was: 'drawn ? "load" : "clear", pixels, pipeline',
+    to: '"clear", pixels, pipeline',
+    script: UIS,
+    scenario: "over",
+    moves: "passes",
+  },
+  {
+    guard: "draws pixels over every UI's frame",
+    was: 'drawn ? "load" : "clear", pixels, pipeline',
+    to: 'drawn ? "load" : "clear", pixels || drawn, pipeline',
+    script: UIS,
+    scenario: "alone",
+    moves: "passes",
+  },
+  {
+    guard: "blames the text file for the UI file's failure",
+    was: 'notLoaded("ui"',
+    to: 'notLoaded("text"',
+    script: UIS,
+    scenario: "ui",
+    missing: true,
+    moves: "threw",
+  },
+  {
     guard: "blames the audio file for the stream file's failure",
     was: 'notLoaded("stream"',
     to: 'notLoaded("audio"',
@@ -510,7 +638,7 @@ const MUTANTS = [
 /** The page copied to `dir`/`name` with `edits`, its optional files recording that they ran, or each failing when `missing` is true or names it. */
 const pagesOf = (dir, name, edits, missing) => {
   const page = writePages(dir, name, edits)
-  for (const file of [SPRITE, AUDIO, STREAM, TEXT, MESH, IMAGE, PICTURE, SCREEN, ADVICE, SOCKET]) {
+  for (const file of [SPRITE, AUDIO, STREAM, TEXT, UI, MESH, IMAGE, PICTURE, SCREEN, ADVICE, SOCKET]) {
     const at = path.join(dir, name, file)
     const fails = missing === true || missing === file ? 'throw new TypeError("no such file");\n' : ""
     fs.writeFileSync(

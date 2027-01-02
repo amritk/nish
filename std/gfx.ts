@@ -83,6 +83,7 @@ import {
   createTexture,
 } from "nish/gpu/texture"
 import { RenderTarget, createRenderTarget } from "nish/gpu/frame"
+import { UiPass } from "nish/gpu/ui-pass"
 import {
   NishGfxBindGroup,
   NishGfxBuffer,
@@ -1108,6 +1109,12 @@ const gfxLoop = (gpu: GpuContext, native: GfxNative, app: App): Result<i32, GpuE
   const upLayout = new RenderPipelineBuilder("vs", "fs", toI32(0))
   upLayout.blend = GPU_BLEND_NONE
   using upPipeline = createRenderPipeline(gpu, upShader, upLayout).orReturn()
+  // A UI drawn by `nish/ui/paint-gpu` goes straight into the window, beneath
+  // the sprites. It mixes colours as the CPU painter does, in the numbers
+  // they are written in, so it is taken only where the window stores those;
+  // and a frame that goes through a scene target has no place for it.
+  const ui = new UiPass()
+  const isUiPlain: boolean = !useOff && app.windowSamples <= 1 && app.windowDepth === 0
   using sampler = createSampler(gpu, GPU_FILTER_LINEAR).orReturn()
   // The upscale's sampler: nearest under a divisor, so each scene pixel
   // covers a sharp divisor-by-divisor block of the window.
@@ -1322,6 +1329,7 @@ const gfxLoop = (gpu: GpuContext, native: GfxNative, app: App): Result<i32, GpuE
       const stale: boolean = gpu.width !== sceneWidth || gpu.height !== sceneHeight
       if (running && !stale && sched.due()) {
         const began = monotonicNanos()
+        ui.open(gpu, toI32(format), isUiPlain)
         runFrame(app, sched, gfxNow(app, turn, opened))
         if (gfxTakeRedraw()) {
           sched.request()
@@ -1572,10 +1580,18 @@ const gfxLoop = (gpu: GpuContext, native: GfxNative, app: App): Result<i32, GpuE
           if (hooks) {
             GFX_PASS_STATE[GFX_PASS_READY_AT] = 0.0
           }
+          // A window that gave the UI no picture gives the sprites none
+          // either, rather than an empty one behind them.
+          const isUiFrame: boolean = ui.hasFrame()
+          if (isUiFrame) {
+            ui.submit(gpu, target)
+          } else {
+            ui.upload(gpu)
+          }
           native.present(
             gpu,
             target,
-            false,
+            isUiFrame,
             pipeline,
             group,
             false,

@@ -11,6 +11,7 @@ import {
   GPU_TEXTURE_MAX,
   Sampler,
   Texture,
+  createAlphaTexture,
   createBindGroup,
   createComputeBindGroup,
   createSampler,
@@ -19,6 +20,12 @@ import {
 ```
 
 <scalar-grid cols="2">
+
+<scalar-card title="create​Alpha​Texture" icon="phosphor/regular/function" href="#createalphatexture">
+
+Opens a `width` x `height` texture of one byte a pixel on `gpu`'s device: a mask, or the coverage of glyphs.
+
+</scalar-card>
 
 <scalar-card title="create​Bind​Group" icon="phosphor/regular/function" href="#createbindgroup">
 
@@ -64,13 +71,51 @@ A sampler that clamps to a texture's edge.
 
 <scalar-card title="Texture" icon="phosphor/regular/cube" href="#texture">
 
-An RGBA8 texture a shader samples, `width` x `height` pixels, starting as zero.
+A texture a shader samples, `width` x `height` pixels, starting as zero.
 
 </scalar-card>
 
 </scalar-grid>
 
 ## Functions
+
+### createAlphaTexture
+
+Opens a `width` x `height` texture of one byte a pixel on `gpu`'s device: a
+mask, or the coverage of glyphs. A shader reads the byte as the red channel,
+0 to 1, with green and blue 0 and alpha 1.
+
+```ts
+const createAlphaTexture: (
+  gpu: GpuContext,
+  width: i32,
+  height: i32,
+) => Result<Texture, GpuError>
+```
+
+<scalar-field name="gpu" type="GpuContext" required>
+
+the context whose device it lives on
+
+</scalar-field>
+
+<scalar-field name="width" type="i32" required>
+
+the width in pixels, 1 to `GPU_TEXTURE_MAX`
+
+</scalar-field>
+
+<scalar-field name="height" type="i32" required>
+
+the height in pixels, 1 to `GPU_TEXTURE_MAX`
+
+</scalar-field>
+
+<scalar-field name="returns" type="Result&lt;Texture, GpuError&gt;">
+
+the texture, or an Err for a lost device or a side out of range
+
+</scalar-field>
 
 ### createBindGroup
 
@@ -273,9 +318,9 @@ class Sampler
 
 ### Texture
 
-An RGBA8 texture a shader samples, `width` x `height` pixels, starting as
-zero. Open one with `createTexture` and `using`, after the `GpuContext` it
-borrows.
+A texture a shader samples, `width` x `height` pixels, starting as zero.
+Open an RGBA8 one with `createTexture`, or one of a byte a pixel with
+`createAlphaTexture`, and `using`, after the `GpuContext` it borrows.
 
 ```ts
 class Texture
@@ -283,12 +328,14 @@ class Texture
 
 | Member | |
 | --- | --- |
-| `new Texture(gpu: GpuContext, width: u32, height: u32)` | Opens a `width` x `height` texture on `gpu`'s device. `createTexture` calls it once it has checked both sides. |
+| `new Texture(gpu: GpuContext, width: u32, height: u32, format: i32)` | Opens a `width` x `height` texture on `gpu`'s device. `createTexture` and `createAlphaTexture` call it once they have checked both sides. |
 | `height: u32` | Its height in pixels. |
+| `readonly texelBytes: u32` | The bytes a pixel takes: 4, or 1 for an alpha texture. |
 | `width: u32` | Its width in pixels. |
 | `[Symbol.dispose](): void` | Releases the texture: what `using` calls when the block ends. |
 | `ready(): boolean` | Whether the device gave it a texture. |
-| `write(gpu: GpuContext, pixels: u8[]): Result<boolean, GpuError>` | Copies every pixel from `pixels`, RGBA one byte a channel, `width * 4` bytes a row, top row first. |
+| `write(gpu: GpuContext, pixels: u8[]): Result<boolean, GpuError>` | Copies every pixel from `pixels`, one byte a channel, with no bytes between the rows, top row first. |
+| `writePart(gpu: GpuContext, x: i32, y: i32, width: i32, height: i32, pixels: u8[], at: i32, row: i32): Result<boolean, GpuError>` | Copies `width` by `height` pixels into the texture with their top left at (`x`, `y`), and leaves the rest of it as it was. They are read from `pixels[at]` on, each row `row` bytes after the one above it, so a part of a larger picture is written from where it lies. |
 
 ## Constants
 

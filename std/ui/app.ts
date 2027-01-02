@@ -30,15 +30,22 @@
  * and then draws. So a change an event makes is on the screen in the frame the
  * event caused.
  *
- * **What draws** is `nish/ui/paint` and `nish/ui/paint-cpu`, which draw only what
- * changed and give the runner the whole picture as the frame's framebuffer. The
- * picture is opaque and is under the frame's sprites, so a tree over a game needs
- * `painter` instead: a function of the program's own that draws the nodes. A
- * change `painter` makes is in the next frame, which it asks for.
+ * **What draws** is `nish/ui/paint-gpu` in a window whose frame can take it, and
+ * `nish/ui/paint-cpu` everywhere else: in a terminal, on a frame that also has a
+ * `scene` or a `post` hook, and for a frame that has more than the GPU painter
+ * holds. Both draw over the whole window, and the picture is opaque and is under
+ * the frame's sprites, so a tree over a game needs `painter` instead: a function of
+ * the program's own that draws the nodes. A change `painter` makes is in the next
+ * frame, which it asks for.
  */
 
 import { GFX_APP, GFX_APP_STEP_AT, requestRedraw } from "../gfx/clock"
-import { GFX_FRAMEBUFFER_MAX_LENT, GFX_FRAMEBUFFER_WINDOW, gfxPresentPixels } from "../gfx/framebuffer"
+import {
+  GFX_FRAMEBUFFER_MAX_LENT,
+  GFX_FRAMEBUFFER_WINDOW,
+  gfxPresent,
+  gfxPresentPixels,
+} from "../gfx/framebuffer"
 import { GFX_EVENT_TEXT, GFX_EVENT_WORDS, GFX_INPUT, GFX_TOUCHES, GfxInput, gfxReadInput } from "../gfx/input"
 import { ringFree } from "../host/ring"
 import { rasterFrame } from "../raster"
@@ -56,6 +63,7 @@ import { Input } from "./events"
 import { Ui, UiNode } from "./node"
 import { Paint } from "./paint"
 import { CpuPainter } from "./paint-cpu"
+import { GpuPainter } from "./paint-gpu"
 
 /**
  * What `UiApp.painter` holds. It is called once for each frame, after layout.
@@ -168,6 +176,10 @@ const nextPress = (events: TermEvent[], from: i32): i32 => {
   return toI32(events.length)
 }
 
+// The CPU painter's picture of a very large window is at a size of its own, so each frame the
+// GPU painter hands back there lays the picture out twice. It is asked once a second or so.
+const GPU_WAIT: i32 = 60
+
 /** One `Ui`, on the frame loop. */
 export class UiApp {
   /** The tree this draws. */
@@ -175,6 +187,7 @@ export class UiApp {
   /** What is drawn while `painter` is `null`. Its `backdrop` is the colour of the window behind the nodes. */
   readonly paint: Paint
   private readonly pixels: CpuPainter = new CpuPainter()
+  private readonly gpu: GpuPainter = new GpuPainter()
   /**
    * Brings the events to the nodes, after `onEvent` had each. The app reads events for it
    * once a node has a handler, `states` or a `tabIndex`. In a window larger than
@@ -197,7 +210,11 @@ export class UiApp {
   width: i32 = 0
   /** The frame's height in pixels, the unit of an event's `y`. It is read with `width`. */
   height: i32 = 0
+  // How many frames go by before the GPU painter is asked again.
+  private wait: i32 = 0
   private drawing: boolean = false
+  // Whether `pixels` holds the last frame, so that the next changes only parts of it.
+  private isOnCpu: boolean = false
   // Whether a left press was a finger's, left out because the finger itself is read too.
   private isSkipped: boolean = false
   // What the first of two passes changed. Kept, so that a frame with two makes no lists.
@@ -393,24 +410,70 @@ export class UiApp {
   }
 
   /**
-   * Brings the picture up to date and gives it to the runner. The runner starts
-   * each frame empty, so the picture is presented even when nothing in it changed.
+   * Brings the picture up to date and gives it to the runner, from the GPU painter
+   * when it takes the frame and from the CPU painter when it does not. The runner
+   * starts each frame empty, so the picture is presented even when nothing in it changed.
    */
   private present(): void {
-    const { ui, paint, pixels } = this
+    const { ui, paint, pixels, gpu } = this
     const across = sidePixels(ui.windowW, ui.scale, GFX_FRAMEBUFFER_WINDOW[0])
     const down = sidePixels(ui.windowH, ui.scale, GFX_FRAMEBUFFER_WINDOW[1])
     const shrink = shrinkFor(across, down)
+    const isAsked = this.isForGpu(across, down)
+    if (isAsked) {
+      paint.update(across, down, 1)
+      // A frame it handed back for good, which nothing has changed since, is still in `pixels`.
+      if ((!this.isOnCpu || paint.damageCount > 0 || gpu.isWaiting) && gpu.repaint(paint)) {
+        this.isOnCpu = false
+        // The last UI drawn is the one seen: pixels presented before it would cover it.
+        gfxPresent(0, 0)
+        return
+      }
+      if (gpu.isWaiting) {
+        // A screen that stands still draws no other frame.
+        requestRedraw()
+      } else {
+        // Nor may another UI's frame stay on the GPU, under these pixels.
+        gpu.forget()
+      }
+      this.wait = shrink < 1 && !gpu.isWaiting ? GPU_WAIT : 0
+    }
     const width = shrunk(across, shrink)
     const height = shrunk(down, shrink)
     if (!pixels.resize(width, height)) {
       return
     }
-    paint.update(width, height, shrink)
+    // A second call at one size would take the damage for drawn.
+    if (!isAsked || shrink < 1) {
+      paint.update(width, height, shrink)
+    }
+    if (!this.isOnCpu) {
+      paint.whole()
+      this.isOnCpu = true
+    }
     pixels.repaint(paint)
     const { frame } = pixels
     if (frame !== null) {
       gfxPresentPixels(rasterFrame(frame.pixelData()), width, height)
     }
+  }
+
+  // The runner stretches a picture smaller than its window, and the GPU painter draws on the
+  // window itself. So the CPU painter has a viewport that does not cover the window.
+  private isForGpu(across: i32, down: i32): boolean {
+    const { gpu } = this
+    if (
+      this.wait < 1 &&
+      gpu.isReady() &&
+      across === GFX_FRAMEBUFFER_WINDOW[0] &&
+      down === GFX_FRAMEBUFFER_WINDOW[1] &&
+      gpu.resize(across, down)
+    ) {
+      return true
+    }
+    const wait = this.wait
+    this.wait = wait > 0 ? wait - 1 : 0
+    gpu.forget()
+    return false
   }
 }

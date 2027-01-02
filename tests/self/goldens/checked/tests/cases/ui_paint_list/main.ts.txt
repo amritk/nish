@@ -199,10 +199,11 @@ const FULL: f64 = 1
 const PARTS: f64 = 64
 const FAR: f64 = 1000000000
 const BLANK: u32 = 0
-struct Picture (class) size=16 align=8 exported
+struct Picture (class) size=24 align=8 exported
   field pixels: u32[] index=0 offset=0 readonly
   field width: i32 index=1 offset=8 readonly
   field height: i32 index=2 offset=12 readonly
+  field slot: i32 index=3 offset=16 initialized
   constructor -> @nish.Picture.constructor
 struct Shape (class) size=64 align=8 exported
   field x: f64 index=0 offset=0 initialized
@@ -276,7 +277,7 @@ function opaque(rgb: i32): u32 -> @nish.opaque [exported]
 function Picture.constructor(this: Picture, pixels: u32[], width: i32, height: i32): void -> @nish.Picture.constructor [exported constructor]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=true sharedWrite=false
   escaping: height pixels width
-  pointer this: size=16 writesThrough=true captured=false
+  pointer this: size=24 writesThrough=true captured=false
   pointer pixels: size=0 writesThrough=true captured=true
   stackSites=0 stackLocals=0
 function Shape.place(this: Shape, x: f64, y: f64, w: f64, h: f64): Shape -> @nish.Shape.place [exported method]
@@ -531,7 +532,7 @@ function DisplayList.image(this: DisplayList, s: Shape, picture: Picture): void 
   calls: nish.DisplayList.shape
   pointer this: size=56 writesThrough=true captured=false passedTo=nish.DisplayList.shape#0
   pointer s: size=64 writesThrough=false captured=false passedTo=nish.DisplayList.shape#2
-  pointer picture: size=16 writesThrough=true captured=true
+  pointer picture: size=24 writesThrough=true captured=true
   stackSites=0 stackLocals=0
   local -3:11 op: i32 (const)
   callee -3:16 DisplayList.shape -> @nish.DisplayList.shape
@@ -728,8 +729,8 @@ function DisplayList.shape(this: DisplayList, kind: Op, s: Shape): i32 -> @nish.
   callee +20:5 DisplayList.put -> @nish.DisplayList.put
 function isOne(a: Picture | null, b: Picture | null): boolean -> @nish.isOne
   facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
-  pointer a: size=16 writesThrough=false captured=false
-  pointer b: size=16 writesThrough=false captured=false
+  pointer a: size=24 writesThrough=false captured=false
+  pointer b: size=24 writesThrough=false captured=false
   stackSites=0 stackLocals=0
 function isOneFace(a: Face | null, b: Face | null): boolean -> @nish.isOneFace
   facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
@@ -2320,6 +2321,7 @@ struct GlyphAtlas (class) size=96 align=8 exported
   field dirtyBottom: i32 index=14 offset=88 initialized
   constructor -> @nish.GlyphAtlas.constructor
   method size -> @nish.GlyphAtlas.size
+  method rows -> @nish.GlyphAtlas.rows
   method find -> @nish.GlyphAtlas.find
   method x -> @nish.GlyphAtlas.x
   method y -> @nish.GlyphAtlas.y
@@ -2395,6 +2397,10 @@ function GlyphAtlas.constructor(this: GlyphAtlas, font: Font, size: f64): void -
   local +3:14 i: i32 (let)
   callee +6:5 GlyphAtlas.blank -> @nish.GlyphAtlas.blank
 function GlyphAtlas.size(this: GlyphAtlas): f64 -> @nish.GlyphAtlas.size [exported method]
+  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  pointer this: size=96 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+function GlyphAtlas.rows(this: GlyphAtlas): i32 -> @nish.GlyphAtlas.rows [exported method]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   pointer this: size=96 writesThrough=false captured=false
   stackSites=0 stackLocals=0
@@ -6572,6 +6578,7 @@ struct Paint (class) size=168 align=8 exported
   method walk -> @nish.Paint.walk
   method spanStart -> @nish.Paint.spanStart
   method spanLength -> @nish.Paint.spanLength
+  method edge -> @nish.Paint.edge
   method side -> @nish.Paint.side
   method word -> @nish.Paint.word
   method setWord -> @nish.Paint.setWord
@@ -6709,20 +6716,20 @@ function Paint.walk(this: Paint, i: i32): void -> @nish.Paint.walk [exported met
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   escaping: i
-  calls: nish.Paint.side nish.Paint.span nish.Paint.unstack nish.Paint.word nish._________std_ui_paint$.cell nish._________std_ui_paint$.larger nish._________std_ui_paint$.smaller nish.getLength nish_array_grow
-  pointer this: size=168 writesThrough=true captured=false passedTo=nish.Paint.side#0 nish.Paint.side#0 nish.Paint.side#0 nish.Paint.side#0 nish.Paint.unstack#0 nish.Paint.span#0 nish.Paint.span#0 nish.Paint.side#0 nish.Paint.side#0 nish.Paint.side#0 nish.Paint.side#0 nish.Paint.word#0 nish.Paint.span#0 nish.Paint.word#0 nish.Paint.word#0
+  calls: nish.Paint.edge nish.Paint.span nish.Paint.unstack nish.Paint.word nish._________std_ui_paint$.cell nish._________std_ui_paint$.larger nish._________std_ui_paint$.smaller nish.getLength nish_array_grow
+  pointer this: size=168 writesThrough=true captured=false passedTo=nish.Paint.edge#0 nish.Paint.edge#0 nish.Paint.edge#0 nish.Paint.edge#0 nish.Paint.unstack#0 nish.Paint.span#0 nish.Paint.span#0 nish.Paint.edge#0 nish.Paint.edge#0 nish.Paint.edge#0 nish.Paint.edge#0 nish.Paint.word#0 nish.Paint.span#0 nish.Paint.word#0 nish.Paint.word#0
   stackSites=0 stackLocals=0
   local -5:11 stack: UiNode | null[] (const)
   local -5:20 looks: f64[] (const)
   local -5:27 clips: UiNode[] (const)
   local -4:9 left: f64 (let)
-  callee -4:22 Paint.side -> @nish.Paint.side
+  callee -4:22 Paint.edge -> @nish.Paint.edge
   local -3:9 top: f64 (let)
-  callee -3:21 Paint.side -> @nish.Paint.side
+  callee -3:21 Paint.edge -> @nish.Paint.edge
   local -2:9 right: f64 (let)
-  callee -2:23 Paint.side -> @nish.Paint.side
+  callee -2:23 Paint.edge -> @nish.Paint.edge
   local -1:9 bottom: f64 (let)
-  callee -1:24 Paint.side -> @nish.Paint.side
+  callee -1:24 Paint.edge -> @nish.Paint.edge
   local +1:16 root: UiNode (const)
   local +7:15 n: UiNode | null (const)
   callee +7:19 Paint.unstack -> @nish.Paint.unstack
@@ -6730,10 +6737,10 @@ function Paint.walk(this: Paint, i: i32): void -> @nish.Paint.walk [exported met
   local +13:15 id: i32 (const)
   local +13:21 children: UiNode[] (const)
   callee +16:11 Paint.span -> @nish.Paint.span
-  callee +17:24 Paint.side -> @nish.Paint.side
-  callee +18:23 Paint.side -> @nish.Paint.side
-  callee +19:25 Paint.side -> @nish.Paint.side
-  callee +20:26 Paint.side -> @nish.Paint.side
+  callee +17:24 Paint.edge -> @nish.Paint.edge
+  callee +18:23 Paint.edge -> @nish.Paint.edge
+  callee +19:25 Paint.edge -> @nish.Paint.edge
+  callee +20:26 Paint.edge -> @nish.Paint.edge
   local +21:22 c: UiNode (const)
   callee +22:20 larger -> @nish._________std_ui_paint$.larger
   callee +22:33 getLength -> @nish.getLength
@@ -6790,6 +6797,13 @@ function Paint.spanLength(this: Paint, k: i32): i32 -> @nish.Paint.spanLength [e
   pointer this: size=168 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   callee +0:55 get -> @nish.get
+function Paint.edge(this: Paint, i: i32, which: i32): i32 -> @nish.Paint.edge [exported method]
+  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  escaping: i which
+  calls: nish.Paint.side
+  pointer this: size=168 writesThrough=false captured=false passedTo=nish.Paint.side#0
+  stackSites=0 stackLocals=0
+  callee +0:14 Paint.side -> @nish.Paint.side
 function Paint.side(this: Paint, i: i32, which: i32): i32 -> @nish.Paint.side [exported method]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: nish.get

@@ -2074,6 +2074,7 @@ export const createGfxRenderer = ({
   framesInFlight,
   passes = null,
   divisor = 1,
+  ui = undefined,
 }) => {
   const usage = globalThis.GPUBufferUsage ?? {
     UNIFORM: 0x40,
@@ -2734,7 +2735,10 @@ export const createGfxRenderer = ({
       sprites?.draw(screen, frameRuns(s.GFX_RUNS, sceneRuns).runs, false);
       screen.end();
     } else if (passes === null) {
-      const pass = cleared(encoder, f, out.createView(), "clear", pixels, pipeline, groups.group);
+      const view = out.createView();
+      const drawn = ui?.draw(encoder, view, s);
+      // nish/ui/app presents no pixels with its frame, so any there are came after it and go on top.
+      const pass = cleared(encoder, f, view, drawn ? "load" : "clear", pixels, pipeline, groups.group);
       sprites?.draw(pass, runs, false);
       pass.end();
     } else {
@@ -2821,6 +2825,7 @@ export const createGfxRenderer = ({
     own.color?.destroy();
     own.depth?.destroy();
     passes?.destroy();
+    ui?.destroy();
   };
   return { render, ready: spritesReady, destroy, lend };
 };
@@ -3657,6 +3662,19 @@ const textFor = async (game) => {
 };
 
 /**
+ * page-gfx-ui.mjs's half for `game`, or undefined for one whose frames it does
+ * not draw: a game with no nish/ui/app, one with hooks, or one at a part of the
+ * canvas's size. nish/ui/app's CPU painter draws those.
+ */
+const uiFor = async (game, settings, hooks) => {
+  if (game.layout?.UI_GPU === undefined || hooks || settings.divisor > 1) {
+    return;
+  }
+  const file = await import("./page-gfx-ui.mjs").catch(notLoaded("ui", "draws a UI"));
+  return file.createGfxUi;
+};
+
+/**
  * Whether this page can run a nish/gfx game, asked before any module is
  * fetched: it requests an adapter and a device as startGfx does, then
  * destroys the device. A page calls it once at load to say why before the
@@ -3824,6 +3842,7 @@ const startAsked = async (canvas, wasmUrl, options, gpu, asked) => {
   let createLook;
   let createScreen;
   let createText;
+  let createUi;
   let renderer;
   let context;
   let format;
@@ -3844,11 +3863,12 @@ const startAsked = async (canvas, wasmUrl, options, gpu, asked) => {
   // canvasDeviceSize may pin the canvas's CSS size; stop() puts it back.
   const pinned = [canvas.style?.width, canvas.style?.height];
   try {
-    [audio, createLook, createScreen, createText] = await Promise.all([
+    [audio, createLook, createScreen, createText, createUi] = await Promise.all([
       audioFor(game, options.AudioContext),
       lookFor(game),
       screenFor(game, settings),
       textFor(game),
+      uiFor(game, settings, hooks),
     ]);
     const [width, height] = canvasDeviceSize(canvas, settings.width, settings.height, maxPixelRatio);
     context = canvas.getContext("webgpu");
@@ -3875,6 +3895,7 @@ const startAsked = async (canvas, wasmUrl, options, gpu, asked) => {
       framesInFlight: settings.framesInFlight,
       passes,
       divisor: settings.divisor,
+      ui: createUi?.({ device, format, storage: game.views().storage }),
     });
   } catch (e) {
     // The pictures of `setup` may be on their way already.

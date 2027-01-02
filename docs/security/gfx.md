@@ -31,6 +31,7 @@ open ([Findings](#findings)).
 | `std/ui/events.ts`, `std/ui/focus.ts`, `std/ui/controls.ts` | `nish/ui/events`, `nish/ui/focus` and `nish/ui/controls` (WP92 S9): which node of the tree an event of that ring is for, which node has the keyboard, and the controls that answer them |
 | `std/ui/scroll.ts`, `std/ui/virtual-list.ts` | `nish/ui/scroll` and `nish/ui/virtual-list` (WP92 S12): how far a view is scrolled by the wheel, a finger or a key of that ring, and which items of a list have a row |
 | `std/ui/text-input.ts` | `nish/ui/text-input` (WP92 S13): the field that edits a text in place, with what is typed, composed by an input method and pasted |
+| `std/ui/paint-gpu.ts`, `std/ui/ui-shader.ts`, `std/gpu/ui-pass.ts` | `nish/ui/paint-gpu`, `nish/ui/ui-shader` and `nish/gpu/ui-pass` (WP92 S14): turns a display list into quads, clips, batches and texture writes in fixed module arrays, and hands those to the native runner |
 | `std/ui/tokens.ts`, `std/ui/import-tokens.ts`, `std/ui/theme.ts` | `nish/ui/tokens`, `nish/ui/import-tokens` and `nish/ui/theme` (WP92 S11): reads a design token file into the theme of a tree while a program runs, or into the source of a module that makes it |
 | `runtime/page-gfx.mjs` | `nish/page/gfx` (WP89 S8): the page that runs a `nish/gfx` game on WebGPU, turning the browser's key, pointer, touch and gamepad input into ring records and the module's sprite runs into draws |
 | `runtime/page-gfx-sprite.mjs` | The page's sprite half (WP111 S15), imported once a game makes a `SpriteBatch`: the sprite pipelines, the upload of the instances and the texture table out of the module's memory, and the draws |
@@ -42,6 +43,7 @@ open ([Findings](#findings)).
 | `runtime/page-gfx-audio.mjs` | The page's audio half (WP111 S15), imported for a module that links `nish/gfx/audio`: the recorded sounds and voices played with WebAudio |
 | `runtime/page-gfx-stream.mjs` | The page's half of the live stream (WP112 S2), imported for a module that links `nish/gfx/stream`: the blocks it queues, scheduled with WebAudio |
 | `runtime/page-gfx-text.mjs` | The page's text half (WP92 S13), imported for a module that links `nish/gfx/text`: a hidden text box over the focused field, whose edits, composition and clipboard events it writes into the module's memory |
+| `runtime/page-gfx-ui.mjs` | The page's half of the GPU painter (WP92 S14), imported for a module that links `nish/ui/paint-gpu`: its pipeline and textures, and the draws of the quads the module left in its memory |
 | `runtime/page-gfx-advice.mjs` | The sentence a viewer whose browser cannot run the game reads (WP111 S15), imported once WebGPU has answered nothing |
 | `runtime/page-gfx-help.mjs` | The screen the same viewer sees, over `nish/gfx` or `nish/page/game`: how to turn WebGPU on in their browser, or which browsers run it. A page imports it after a refusal; every word is set as text, and the user agent picks among fixed words and is never shown |
 | `examples/gfx/demos/web/coi-sw.js` | The gallery's service worker (WP89 S19b), which adds the cross-origin isolation headers to the page's same-origin responses so a static host can run the threaded demos |
@@ -142,7 +144,7 @@ bound fails the check whose string is in the third column.
 | A pipeline builder takes 16 vertex attributes and a bind group builder 16 entries; the 17th answers -1 | `nishgfx_pipeline_desc_attribute` (`:1495`), `nishgfx_bind_group_desc_buffer` (`:1712`) | "gfx: the pipeline and bind group builders take 16 entries each and refuse the 17th" |
 | An offscreen target of 0, or more than 16384, on a side is refused before wgpu-native sees it. That keeps `width * 4 * height` within 2^30 | `nishgfx_offscreen_create` (`:2122-2123`) | "gfx: offscreen_create refuses 0 and 16385 a side and hands 16384 to the device" |
 | `offscreen_read` into fewer than `width * 4 * height` bytes answers -1 and writes nothing | `nishgfx_offscreen_read` (`:2299`) | "gfx: offscreen_read refuses a buffer one byte short and leaves it untouched" |
-| A texture of 0, or more than 16384 (`NISHGFX_TEXTURE_MAX`), on a side is refused before wgpu-native sees it, and a texture write of any length but `width * height * 4` answers -1. A sampler filter other than nearest or linear, a blend other than none or alpha and a vertex step other than vertex or instance are refused. A group from `nishgfx_bind_group_new` takes 16 distinct bindings; setting a binding again replaces its entry, and a 17th distinct one, at any of the four kinds, answers -1. An offscreen target binds as a texture does (S9): `nishgfx_bind_group_offscreen` refuses a null group or target and a 17th binding, and takes a binding given again. An offscreen target is made in RGBA8Unorm or its sRGB twin, the four bytes a pixel the readback assumes, or in RGBA16Float, which has no readback (GFX-30): BGRA8Unorm is refused | `nishgfx_texture_create`, `nishgfx_texture_write`, `nishgfx_sampler_create`, `nishgfx_pipeline_desc_blend`, `nishgfx_pipeline_desc_step`, `group_entry`, `nishgfx_bind_group_offscreen`, `nishgfx_offscreen_create_format` | "gfx: the shim refuses a texture side of 0 or 16385, a texture write of the wrong length, an unnamed filter, blend or step, and a 17th binding, takes the additive blend, of a texture or an offscreen target, and an offscreen target in a format but RGBA8" |
+| A texture of 0, or more than 16384 (`NISHGFX_TEXTURE_MAX`), on a side is refused before wgpu-native sees it, and a texture write of any length but `width * height` times its bytes a pixel, 4 or for an R8Unorm one 1, answers -1. A write of a part (WP92 S14) answers -1 for a rectangle of no pixels or outside the texture, a row shorter than the rectangle, or rows that end past the bytes handed over, each tested by a subtraction that cannot wrap; a texture of a format but RGBA8Unorm and R8Unorm is refused. A sampler filter other than nearest or linear, a blend other than none or alpha and a vertex step other than vertex or instance are refused. A group from `nishgfx_bind_group_new` takes 16 distinct bindings; setting a binding again replaces its entry, and a 17th distinct one, at any of the four kinds, answers -1. An offscreen target binds as a texture does (S9): `nishgfx_bind_group_offscreen` refuses a null group or target and a 17th binding, and takes a binding given again. An offscreen target is made in RGBA8Unorm or its sRGB twin, the four bytes a pixel the readback assumes, or in RGBA16Float, which has no readback (GFX-30): BGRA8Unorm is refused | `nishgfx_texture_create_format`, `nishgfx_texture_write`, `nishgfx_texture_write_part`, `nishgfx_sampler_create`, `nishgfx_pipeline_desc_blend`, `nishgfx_pipeline_desc_step`, `group_entry`, `nishgfx_bind_group_offscreen`, `nishgfx_offscreen_create_format` | "gfx: the shim refuses a texture side of 0 or 16385, a texture write of the wrong length, an unnamed filter, blend or step, and a 17th binding, takes the additive blend, of a texture or an offscreen target, and an offscreen target in a format but RGBA8" |
 | `nishgfx_buffer_new` builds its descriptor from three scalars and hands it to `nishgfx_buffer_create`, so it adds no route past that function's. A usage wgpu-native refuses is one validation report on the device's error ring, not an abort | `nishgfx_buffer_new` (`:1291-1295`) | "gfx: nishgfx_buffer_new builds a buffer from scalars that takes a write, and a bad usage is one validation report" |
 | A window keeps 16,384 bytes of typed and composed text for the events that wait in its ring. A text there is no room for is left out whole and counted in `nishgfx_events_dropped`, and a read into fewer bytes than the text has answers -1 | `text_keep` (`:418`), `nishgfx_event_text` (`:651`) | "gfx: what is typed and what an input method makes reach the program as bytes, and a text the window has no room for is left out whole and counted" |
 | The clipboard gives and takes at most 65,536 bytes. A longer text is refused whole, with `dst` untouched | `nishgfx_clipboard_get` (`:710`), `nishgfx_clipboard_set` (`:697`) | "gfx: the clipboard takes and gives 65536 bytes, and one more is refused whole, with dst untouched" |
@@ -210,8 +212,11 @@ out and its check failed.
 ("pipeline topology 3: 5 a topology is a GPU_TOPOLOGY_* value") is the
 only one.
 
-Two properties are read from the code and no check fails without them:
+Three properties are read from the code and no check fails without them:
 
+- `nishgfx_texture_write_part` refuses a height of 0 by name. Without that test
+  the check of the rows against the bytes handed over refuses the same call, so
+  the two stand behind each other (WP92 S14).
 - Each of `Buffer.writeF32`, `writeU32` and `writeU16` passes its array's own
   length as the shim's `count` (`std/gpu/buffer.ts`), so a std/gpu caller
   cannot reach the read past an array that the trust model's `len` contract
@@ -248,7 +253,7 @@ was mutated out and its check failed.
 
 | Bound | Where | Check that fails without it |
 | --- | --- | --- |
-| A buffer, texture or pipeline-attribute window `[at, at + n)` reads only inside the module's memory: an `at` or `n` that is negative, fractional or past its end is refused | `windowOf`, used by `writeBuffer`, `gpuTextureWrite`, `gpuPipelineCreate` | "gfx: nish/page/gpu refuses a buffer write whose window runs past the module's memory"; "gfx: nish/page/gpu refuses a pipeline whose attribute window runs past the module's memory, and makes one in range"; "gfx: nish/page/gpu writes a texture only with exactly its width x height x 4 bytes, inside module memory"; for a negative or fractional value, "gfx: nish/page/gpu refuses a buffer write whose window has a negative or fractional at or n", "gfx: nish/page/gpu refuses a texture write whose window has a negative or fractional at" and "gfx: nish/page/gpu refuses a pipeline whose attribute window has a negative or fractional at or n" |
+| A buffer, texture or pipeline-attribute window `[at, at + n)` reads only inside the module's memory: an `at` or `n` that is negative, fractional or past its end is refused | `windowOf`, used by `writeBuffer`, `gpuTextureWrite`, `gpuPipelineCreate` | "gfx: nish/page/gpu refuses a buffer write whose window runs past the module's memory"; "gfx: nish/page/gpu refuses a pipeline whose attribute window runs past the module's memory, and makes one in range"; "gfx: nish/page/gpu writes a texture only with exactly its width x height x 4 bytes, inside module memory"; for a negative or fractional value, "gfx: nish/page/gpu refuses a buffer write whose window has a negative or fractional at or n", "gfx: nish/page/gpu refuses a texture write whose window has a negative or fractional at, or a fractional n" and "gfx: nish/page/gpu refuses a pipeline whose attribute window has a negative or fractional at or n" |
 | A buffer write lands inside its buffer, at an offset that is a multiple of 4 | `writeBuffer` | "gfx: nish/page/gpu refuses a buffer write that reaches past the buffer's end or starts off a 4-byte boundary"; "gfx: nish/page/gpu refuses a buffer write at a negative offset" |
 | An odd run of u16 is copied with one zero element after it, into a fresh array, and is refused when that padding reaches past the buffer | `writeBuffer` | "gfx: nish/page/gpu pads an odd run of u16 with a zero element and refuses one whose padding reaches past the buffer" |
 | The error queue keeps 16 errors, oldest first; one that finds it full is counted in `dropped` and stores nothing | `errorQueue` | "gfx: nish/page/gpu keeps 16 queued errors, oldest first, and counts the rest as dropped" |
@@ -260,7 +265,7 @@ was mutated out and its check failed.
 | A canvas is configured only in a format std/gpu names | `gpuSurfaceConfigure` | "gfx: nish/page/gpu configures no canvas in a format std/gpu does not name" |
 | A buffer has a size above 0 and a multiple of 4, and its use is only vertex, index, uniform, storage, copy-src and copy-dst | `gpuBufferCreate` | "gfx: nish/page/gpu creates no buffer of size 0 or off a multiple of 4, and grants only vertex, index, uniform, storage, copy-src and copy-dst use" |
 | A pipeline takes at most 16 attributes, a known target format, topology and vertex format, a blend of 0 or 1, a stride a multiple of 4 and at most 2048, non-empty entry points, attributes inside their stride and locations up to 15 | `gpuPipelineCreate` | `gfx: nish/page/gpu refuses a pipeline with <why>`, one check for each of "more than 16 attributes", "an unknown target format", "an unknown topology", "a blend other than 0 or 1", "a stride off a multiple of 4", "a stride past 2048", "an empty entry point", "an unknown vertex format", "an attribute read past its stride" and "a location past 15" |
-| A texture write is exactly `width * height * 4` bytes; a texture has no side of 0; a sampler filter is nearest or linear | `gpuTextureWrite`, `gpuTextureCreate`, `gpuSamplerCreate` | "gfx: nish/page/gpu writes a texture only with exactly its width x height x 4 bytes, inside module memory"; "gfx: nish/page/gpu creates no texture with a side of 0"; "gfx: nish/page/gpu creates no sampler with a filter std/gpu does not name" |
+| A texture write's rows do not overlap and lie inside the bytes lent from its `start` on, and its rectangle has pixels and lies inside the texture; a texture has no side of 0 and is RGBA8 or R8; a sampler filter is nearest or linear | `gpuTextureWrite`, `gpuTextureCreate`, `gpuSamplerCreate` | "gfx: nish/page/gpu writes a texture only with exactly its width x height x 4 bytes, inside module memory"; "gfx: nish/page/gpu refuses a write of a part outside its texture, of no pixels, or with overlapping rows"; "gfx: nish/page/gpu makes a texture of one byte a pixel, and none of a format std/gpu does not name"; "gfx: nish/page/gpu creates no texture with a side of 0"; "gfx: nish/page/gpu creates no sampler with a filter std/gpu does not name" |
 | A vertex or index range lies inside its buffer, and an index format is u16 or u32 | `gpuPassSetVertexBuffer`, `gpuPassSetIndexBuffer` | "gfx: nish/page/gpu refuses a vertex or index range past its buffer, an unknown index format and a bind group index past 3"; "gfx: nish/page/gpu refuses a vertex or index range of a negative or fractional size" |
 | A handle no table holds throws a `RangeError` instead of reaching the browser as `undefined` | `opt`, over `HostTable#get` | "gfx: nish/page/gpu throws a RangeError for a handle no table holds"; "gfx: nish/page/gpu throws a RangeError for a stale or unknown handle a host function reads", which passes stale, unknown, negative and fractional handles through `opt` in `gpuBufferWriteF32`, `gpuPassSetPipeline`, `gpuPassSetVertexBuffer` and `gpuTextureWrite` |
 | Releasing a buffer destroys it; the device belongs to the page, so `gpuDeviceRelease` takes the handle and leaves the device to `runGpu`'s `close` | `gpuBufferDestroy`, `gpuDeviceRelease` | "gfx: nish/page/gpu destroys a buffer on release and leaves the device to the page" |
@@ -274,9 +279,7 @@ was mutated out and its check failed.
 | `runGpu` destroys the device when the load, the entry or the wait for submitted work throws, since no caller holds it yet | `runGpu` | "gfx: nish/page/gpu's runGpu destroys the device when the load, the entry or the wait throws" |
 
 A few guards are read from the code, because a later guard refuses the same
-input and no check fails without them alone. In `gpuTextureWrite`, a negative
-or fractional `n` is refused by the exact-size check (`n` must be
-`width * height * 4`) whether or not `windowOf` refuses it; in `writeBuffer`, a
+input and no check fails without them alone. In `writeBuffer`, a
 fractional offset is refused by the multiple-of-4 check; in
 `gpuPipelineCreate`, a fractional `n` is refused by the multiple-of-3 check. `gpuErrorNext` writes a
 message only when its window holds at least one byte (`n > 0`); without it,
@@ -1481,6 +1484,39 @@ What this does not promise:
   others, are text like any other. A program that shows a name or an address
   that someone pasted decides about them itself.
 
+## The GPU painter (WP92 S14)
+
+`std/ui/paint-gpu.ts` writes each frame into the module arrays of
+`std/ui/ui-shader.ts`: quads, clips, batches, the sizes of its textures, and
+the parts of them to write. Natively `std/gpu/ui-pass.ts` lends those arrays
+to `runtime/gfx/nish-gfx.c`, and in a page `runtime/page-gfx-ui.mjs` reads
+them. Both readers check each number again, because any code of the program
+can write module memory through `nish:unsafe`. Nothing here reads the
+network, the terminal or another process. The text and the pictures that it
+draws are ones the program put in its tree.
+
+The names in the last column are of checks in `tests/gfx/checks/ui-shim.js`
+("the shim's UI pass"), `ui-page.js` and `ui-gpu.js`. A name in quotes alone,
+such as "quads-short", is that line of `tests/gfx/ui-pass.c`, whose check is
+"gfx: the shim's UI pass: quads-short". Each guard of the C file's `nishgfx_ui_`
+functions named here has a mutant that removes it under AddressSanitizer, "gfx: the
+shim's UI pass without … fails …". The bounds of `nishgfx_texture_write_part`, which
+"part" reaches, have none: `tests/gfx/triangle.c` asks for each of them. Each
+guard of the page has one named "ui-page: mutant: without …".
+
+| Bound | Where | Check that fails without it |
+| --- | --- | --- |
+| The shader's text is not read past what the program lent, and the buffers made for it have between 1 and 65,536 quads and between 1 and 65,536 bytes of clips | `nishgfx_ui_open` (`runtime/gfx/nish-gfx.c`), `createGfxUi` (`runtime/page-gfx-ui.mjs`), whose buffer sizes are constants | "no-text", "text-empty", "text-long", "quads-none", "quads-most", "frame-none" and "frame-most"; "ui-page: storage out of range: shader" |
+| No more quads or clips are read than the program lent, or written than the buffer holds. The count is compared with the buffer's before it is multiplied | `nishgfx_ui_quads` and `nishgfx_ui_frame`; `draw` in `createGfxUi` | "quads-null", "quads-room", "quads-short", "uniforms-null", "uniforms-room" and "uniforms-short"; "ui-page: storage out of range: quads" and "… clips" |
+| A texture is one of 16, and its sides are at least 1 and at most what the device takes; a size that is refused leaves the texture that was there | `nishgfx_ui_texture`; `write` in `createGfxUi` | "slot", "side" and "side-device"; "ui-page: storage out of range: slot" and "… sizes" |
+| A part written to a texture is inside it, and its bytes are inside what was lent | `nishgfx_ui_texture_write`, over `nishgfx_texture_write_part`; `writePart` in `createGfxUi` | "slot-write", "slot-empty" and "part"; "ui-page: storage out of range: negative", "… wide", "… high", "… bytes" and "… uploads" |
+| A number below 0 in an upload's record writes nothing. A texture, a place or a start reaches the shim as a number past every texture, and is not raised to 0. A width or a height is raised to 0, which is a part of no pixels | `writePart` (`std/gpu/ui-pass.ts`) | the pictures `record-0`, `record-1`, `record-2` and `record-5` of `tests/gfx/checks/ui-gpu.js` |
+| A batch draws only quads that are in the buffer, with a picture texture that exists. The first quad is compared with what is left after the count, so a sum cannot wrap | `nishgfx_ui_batches`, `nishgfx_ui_draw`; `draw` in `createGfxUi` | "batches-null", "batches-short", "batches-most", "batch-empty", "batch-many", "batch-past", "batch-wraps", "batch-no-picture", "batch-slot" and "batch-unmade"; "ui-page: storage out of range: batch" and "… batches" |
+| The shader follows a clip only to one made before it, so a clip that is inside itself ends | the clip loop of `WGSL_UI` (`std/ui/ui-shader.ts`) | "a clip that is inside itself does not hold the frame up" |
+| A device's pipeline, buffers and textures are released with it, and a later device does not use them | `ui_release`; `destroy` in `createGfxUi` | "released"; "ui-page: storage out of range: destroyed" |
+| A list with more quads, clips, pictures or changed pixels than the arrays hold is handed back to the CPU painter, and not cut short | `GpuPainter` (`std/ui/paint-gpu.ts`), which tests each count before it writes an element | "ui-gpu: a list at each limit is drawn, and one past it is handed back", in a page "ui-page: a list at each limit is drawn, and one past it is handed back", against "ui-gpu: a mutant where a clip past the last is left out fails" |
+| A frame that the GPU painter cannot draw as the CPU painter does is the CPU painter's: one on a target that mixes light and not numbers, one with `scene` or `post`, one that is scaled, and natively one with samples or depth | `UiPass.open` (`std/gpu/ui-pass.ts`) and `isForGpu` (`std/ui/app.ts`) | "ui-gpu: only a plain frame of the first device that is not sRGB is the GPU painter's" and "ui-gpu: on the frame loop each frame has the painter it should, and the last is the CPU painter's picture" |
+
 ## nish/ui/tokens and nish/ui/import-tokens (WP92 S11)
 
 These two read a W3C design token file, which is JSON a design tool wrote and a
@@ -2149,6 +2185,13 @@ Chromium.
 section names: the edit between two texts, twelve cases of a page's field in
 Chromium with thirteen mutants of the page's text file, and a field in a window
 under Xvfb that takes what is typed, composed and pasted.
+
+`tests/gfx/checks/ui-shim.js`, `tests/gfx/checks/ui-gpu.js` and
+`tests/gfx/checks/ui-page.js` add the checks the
+[GPU painter](#the-gpu-painter-wp92-s14) section names: the calls of
+`tests/gfx/ui-pass.c` on the shim under AddressSanitizer, both painters'
+pictures natively and in Chromium, and module storage that is out of range
+handed to the page's half, each with its mutants.
 
 In section `security-scope`, "security-scope: refuses a file in no record's
 scope (std/net, runtime/gfx) and a listed file a record now covers" checks

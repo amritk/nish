@@ -32634,6 +32634,7 @@
         "runtime/page-gfx-sprite.mjs",
         "runtime/page-gfx-stream.mjs",
         "runtime/page-gfx-text.mjs",
+        "runtime/page-gfx-ui.mjs",
         "runtime/page-gfx.mjs",
         "runtime/page-parts.mjs",
         "runtime/page-save.mjs",
@@ -50454,6 +50455,7 @@
         "runtime/page-gfx-sprite.mjs",
         "runtime/page-gfx-stream.mjs",
         "runtime/page-gfx-text.mjs",
+        "runtime/page-gfx-ui.mjs",
         "runtime/page-gfx.mjs",
         "runtime/page-gpu.mjs",
         "runtime/page-parts.mjs",
@@ -63990,6 +63992,8 @@
     },
     "uiPrograms": {
       "files": [
+        "bench/rss.c",
+        "bench/ui-frame/*.ts",
         "package.json",
         "runtime/nish.h",
         "runtime/runtime-aes.c",
@@ -64013,6 +64017,7 @@
         "runtime/runtime-uring.c",
         "runtime/runtime.c",
         "scripts/build.sh",
+        "src/checker/std-modules.ts",
         "std/array.ts",
         "std/atoms/hex.ts",
         "std/base64.ts",
@@ -64121,6 +64126,9 @@
         "tests/fonts/roboto-subset.ttf",
         "tests/speed-link.txt",
         "tests/ui-pixels/*.png",
+        "tests/ui-pixels/node_modules/ui-shots/index.ts",
+        "tests/ui-pixels/node_modules/ui-shots/package.json",
+        "tests/ui-pixels/package.json",
         "tests/ui-pixels/pictures.ts"
       ],
       "lists": [
@@ -64630,6 +64638,7 @@
         "runtime/page-gfx-sprite.mjs",
         "runtime/page-gfx-stream.mjs",
         "runtime/page-gfx-text.mjs",
+        "runtime/page-gfx-ui.mjs",
         "runtime/page-gfx.mjs",
         "runtime/page-gpu.mjs",
         "runtime/page-parts.mjs",

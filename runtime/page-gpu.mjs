@@ -51,6 +51,8 @@ const TEXTURE_COPY_DST = 0x02;
 const TEXTURE_BINDING = 0x04;
 const RENDER_ATTACHMENT = 0x10;
 
+/** The bytes a pixel takes in each format a sampled texture is made with. */
+const TEXELS = { rgba8unorm: 4, r8unorm: 1 };
 /** WGPUTextureFormat values the page names, both ways. */
 const FORMATS = new Map([
   [0x16, "rgba8unorm"],
@@ -522,19 +524,20 @@ export const createGpuHost = ({ gpu = null, adapter = null, device = null, canva
     gpuComputePipelineRelease: (p) => {
       if (p !== 0) tables.computePipelines.take(p);
     },
-    gpuTextureCreate: (d, width, height) => {
+    gpuTextureCreate: (d, width, height, format) => {
       const dev = opt(tables.devices, d);
-      if (dev === null || width === 0 || height === 0) {
+      const named = format === 0x01 ? "r8unorm" : format === 0x16 ? "rgba8unorm" : undefined;
+      if (dev === null || width === 0 || height === 0 || named === undefined) {
         return 0;
       }
       const texture = attempt(() =>
         dev.createTexture({
           size: [width, height],
-          format: "rgba8unorm",
+          format: named,
           usage: TEXTURE_BINDING | TEXTURE_COPY_DST,
         })
       );
-      return texture === null ? 0 : tables.textures.add({ texture, width, height });
+      return texture === null ? 0 : tables.textures.add({ texture, width, height, texel: TEXELS[named] });
     },
     gpuOffscreenCreate: (d, width, height, format) => {
       const dev = opt(tables.devices, d);
@@ -551,24 +554,32 @@ export const createGpuHost = ({ gpu = null, adapter = null, device = null, canva
           usage: RENDER_ATTACHMENT | TEXTURE_COPY_SRC | TEXTURE_BINDING,
         })
       );
-      return texture === null ? 0 : tables.textures.add({ texture, width, height });
+      return texture === null ? 0 : tables.textures.add({ texture, width, height, texel: 4 });
     },
-    gpuTextureWrite: (d, t, view, at, n) => {
+    gpuTextureWrite: (d, t, view, at, n, start, x, y, width, height, row) => {
       const dev = opt(tables.devices, d);
       const texture = opt(tables.textures, t);
       if (dev === null || texture === null) {
         return 0;
       }
       const pixels = windowOf(view, at, n);
-      if (pixels === null || n !== texture.width * texture.height * 4) {
+      const used = width * texture.texel;
+      // Every one is a 32-bit count, so the products below are exact.
+      const inside =
+        within(width, texture.width) &&
+        within(height, texture.height) &&
+        within(x, texture.width - width) &&
+        within(y, texture.height - height);
+      const fits = pixels !== null && within(start, n) && row * (height - 1) + used <= n - start;
+      if (!fits || !inside || used === 0 || height === 0 || row < used) {
         return -1;
       }
       attempt(() =>
         dev.queue.writeTexture(
-          { texture: texture.texture },
+          { texture: texture.texture, origin: [x, y] },
           pixels,
-          { bytesPerRow: texture.width * 4, rowsPerImage: texture.height },
-          [texture.width, texture.height]
+          { offset: start, bytesPerRow: row, rowsPerImage: height },
+          [width, height]
         )
       );
       return 0;

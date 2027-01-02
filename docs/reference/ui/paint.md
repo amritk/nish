@@ -109,3 +109,4 @@ class Paint
 | `spanStart(k: i32): i32` | Where a span starts. |
 | `update(width: i32, height: i32, shrink: f64 = 1): void` | Takes in what the last `ui.dirty.frame()` changed. Call it after each one: when one was missed, the whole window is damage. A second call after one frame finds no damage. |
 | `walk(i: i32): void` | Finds the ops that show in one damage rectangle, as spans of `list` to draw in order: `spanCount`, `spanStart` and `spanLength`. The next `walk` replaces them. |
+| `whole(): void` | Makes the whole window the only damage, for a painter that has no picture of the last frame to add to. Call it after `update`. |

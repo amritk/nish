@@ -9,6 +9,7 @@ import {
   GPU_ERROR_OUT_OF_MEMORY,
   GPU_ERROR_USAGE,
   GPU_ERROR_VALIDATION,
+  GPU_FORMAT_R8,
   GPU_FORMAT_RGBA8,
   GPU_FORMAT_RGBA8_SRGB,
   GpuContext,
@@ -206,6 +207,14 @@ A GPU error's kind: std/gpu refused the call before the device saw it.
 `GPU_ERROR_VALIDATION: i32`
 
 A GPU error's kind: the device refused a call it was given.
+
+</scalar-card>
+
+<scalar-card title="0x01" icon="phosphor/regular/hash">
+
+`GPU_FORMAT_R8: i32`
+
+One byte a pixel, which a shader reads as red: what `createAlphaTexture` opens.
 
 </scalar-card>
 

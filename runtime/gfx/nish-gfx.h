@@ -201,6 +201,17 @@ typedef struct NishGfxComputePass NishGfxComputePass;
 /** How many modules a device keeps for nishgfx_shader_shared(): one per nish/gfx shader. */
 #define NISHGFX_SHARED_SHADERS 32
 
+/** The textures nishgfx_ui_open() keeps: 0 is the glyph atlas, the rest are pictures. */
+#define NISHGFX_UI_TEXTURES 16
+/** The bytes one quad of the UI pass takes: eight attributes of four floats. */
+#define NISHGFX_UI_QUAD_BYTES 128
+/** The most quads nishgfx_ui_open() makes room for. */
+#define NISHGFX_UI_QUADS_MAX 65536
+/** The most bytes of uniforms nishgfx_ui_open() makes room for: the binding WebGPU promises. */
+#define NISHGFX_UI_FRAME_MAX 65536
+/** The most batches one nishgfx_ui_draw() draws. */
+#define NISHGFX_UI_BATCHES 256
+
 /** nishgfx_device_created()'s kind for the buffers a device made. */
 #define NISHGFX_CREATED_BUFFERS 0
 /** nishgfx_device_created()'s kind for the textures a device made. */
@@ -971,16 +982,50 @@ int32_t nishgfx_bind_group_sampler(NishGfxBindGroup *group, uint32_t binding, Ni
  */
 NishGfxTexture *nishgfx_texture_create(NishGfxDevice *device, uint32_t width, uint32_t height);
 /**
- * Copy a texture's every pixel from data, width * 4 bytes per row, top row
- * first, on the device's queue.
+ * A width x height texture as nishgfx_texture_create() makes, of the format
+ * named: 0x16, RGBA8Unorm, or 0x01, R8Unorm, which is one byte a pixel.
+ *
+ * @param device the device it lives on
+ * @param width the width in pixels, 1 to NISHGFX_TEXTURE_MAX
+ * @param height the height in pixels, 1 to NISHGFX_TEXTURE_MAX
+ * @param format 0x16 or 0x01, WGPUTextureFormat's numbers
+ * @returns the texture, or null for another format, a side outside 1 to
+ *   NISHGFX_TEXTURE_MAX, or when the device answers none
+ */
+NishGfxTexture *nishgfx_texture_create_format(NishGfxDevice *device, uint32_t width, uint32_t height, uint32_t format);
+/**
+ * Copy a texture's every pixel from data, top row first with no bytes between
+ * the rows, on the device's queue.
  *
  * @param device the device whose queue writes
  * @param texture the texture written
- * @param data the pixels, RGBA, one byte a channel
- * @param len the bytes data holds, exactly width * height * 4
+ * @param data the pixels, one byte a channel
+ * @param len the bytes data holds, exactly width * height * 4, or width *
+ *   height for an R8Unorm texture
  * @returns 0, or -1 for a null argument or another len (nothing is written)
  */
 int32_t nishgfx_texture_write(NishGfxDevice *device, NishGfxTexture *texture, const void *data, size_t len);
+/**
+ * Copy the width x height pixels of a texture whose top left is (x, y) from
+ * data[at] on, each row of them row bytes after the one above it.
+ *
+ * @param device the device whose queue writes
+ * @param texture the texture written
+ * @param x the rectangle's left, in pixels
+ * @param y the rectangle's top, in pixels
+ * @param width the rectangle's width, 1 or more, ending inside the texture
+ * @param height the rectangle's height, 1 or more, ending inside the texture
+ * @param data the pixels, one byte a channel
+ * @param len the bytes data holds
+ * @param at the byte of data the rectangle's first pixel starts at
+ * @param row the bytes from one row's first pixel to the next row's, at least
+ *   the bytes of width pixels
+ * @returns 0, or -1 for a null argument, a rectangle outside the texture, a
+ *   row shorter than width pixels, or rows that end past len (nothing is written)
+ */
+int32_t nishgfx_texture_write_part(NishGfxDevice *device, NishGfxTexture *texture, uint32_t x, uint32_t y,
+                                   uint32_t width, uint32_t height, const void *data, size_t len, size_t at,
+                                   uint32_t row);
 /**
  * Release a texture.
  *
@@ -1156,6 +1201,72 @@ void nishgfx_pass_draw_indexed(NishGfxPass *pass, uint32_t indices, uint32_t ins
  * @param pass the pass, freed by this call
  */
 void nishgfx_pass_end(NishGfxPass *pass);
+
+/* ---- the UI pass -------------------------------------------------------- */
+
+/**
+ * Name the device that the nishgfx_ui_* calls after this one that take none
+ * are for, until the next call or until the device is released.
+ *
+ * @param device the device drawn with
+ */
+void nishgfx_ui_begin(NishGfxDevice *device);
+/**
+ * Make what nish/ui's GPU painter draws with: its pipeline, its two buffers
+ * and its first two textures. The device keeps them and frees them with
+ * itself; a second call while it has them answers 0 and makes nothing.
+ *
+ * @param wgsl the shader's text, whose entry points are vs and fs
+ * @param len the bytes wgsl holds
+ * @param used the bytes of it that are the shader, 1 to len
+ * @param format the target's color format
+ * @param quads the quads the instance buffer holds, 1 to NISHGFX_UI_QUADS_MAX
+ * @param frame_bytes the uniform buffer's bytes, 1 to NISHGFX_UI_FRAME_MAX
+ * @returns 0, or -1 for a null argument, a size outside those ranges, or when
+ *   the device makes none of them
+ */
+int32_t nishgfx_ui_open(const void *wgsl, size_t len, size_t used, uint32_t format, uint32_t quads,
+                        uint32_t frame_bytes);
+/**
+ * Make a texture of the UI pass again at a size, empty. One that cannot be
+ * made leaves the slot as it was.
+ *
+ * @param slot 0 for the glyph atlas, or 1 to NISHGFX_UI_TEXTURES - 1
+ * @param width the width in pixels, 1 to NISHGFX_TEXTURE_MAX
+ * @param height the height in pixels, 1 to NISHGFX_TEXTURE_MAX
+ * @returns 0, or -1 for a slot or a side outside those, a device
+ *   nishgfx_ui_open() has not made ready, or when the device makes none
+ */
+int32_t nishgfx_ui_texture(uint32_t slot, uint32_t width, uint32_t height);
+/**
+ * Write a rectangle of a UI texture from rows with no bytes between them:
+ * one byte a pixel for the glyph atlas and four for a picture.
+ *
+ * @param slot the texture, as nishgfx_ui_texture() takes it
+ * @param x the rectangle's left, in pixels
+ * @param y the rectangle's top, in pixels
+ * @param width the rectangle's width, 1 or more, ending inside the texture
+ * @param height the rectangle's height, 1 or more, ending inside the texture
+ * @param data the pixels
+ * @param len the bytes data holds
+ * @param at the byte of data the rectangle's first pixel starts at
+ * @returns 0, or -1 for a slot with no texture, a rectangle outside it or rows
+ *   that end past len (nothing is written)
+ */
+int32_t nishgfx_ui_texture_write(uint32_t slot, uint32_t x, uint32_t y, uint32_t width, uint32_t height,
+                                 const void *data, size_t len, size_t at);
+
+/**
+ * Clear a view and draw the UI's batches over it, in a pass of their own that
+ * this submits. A batch outside the quads written, or whose picture texture
+ * was never made, is skipped.
+ *
+ * @param device the device nishgfx_ui_open() made the pass on
+ * @param view what is drawn into
+ * @param backdrop the colour it is cleared to, 0xRRGGBB
+ * @returns the draw calls made, or -1 on a device with no UI pass
+ */
+int32_t nishgfx_ui_draw(NishGfxDevice *device, NishGfxView *view, uint32_t backdrop);
 
 /* ---- offscreen --------------------------------------------------------- */
 

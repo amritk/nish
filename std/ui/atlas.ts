@@ -204,6 +204,15 @@ export class GlyphAtlas {
   }
 
   /**
+   * How much of the bitmap has glyphs in it.
+   *
+   * @returns the rows from the top that can have ink. Those under them have none.
+   */
+  rows(): i32 {
+    return this.bottom
+  }
+
+  /**
    * Finds a glyph, and draws it when it is not there.
    *
    * @param glyph - the number of the glyph.

@@ -149,6 +149,7 @@ struct NishGfxDevice {
   WGPUBindGroupLayout pass_group_layout;
   WGPUPipelineLayout pass_layout;
   WGPUShaderModule shared[NISHGFX_SHARED_SHADERS]; /* nishgfx_shader_shared; NULL is an empty slot */
+  struct NishGfxUi *ui; /* nishgfx_ui_open; NULL until nish/ui's GPU painter asks */
 };
 
 struct NishGfxBuffer {
@@ -211,6 +212,7 @@ struct NishGfxEncoder {
 
 struct NishGfxTexture {
   uint32_t width, height;
+  uint32_t texel; /* bytes a pixel: 4 for RGBA8Unorm, 1 for R8Unorm */
   WGPUTexture texture;
   WGPUTextureView view;
 };
@@ -1226,9 +1228,12 @@ NishGfxDevice *nishgfx_device_request(NishGfxInstance *inst, NishGfxAdapter *ada
   return dev;
 }
 
+static void ui_release(NishGfxDevice *dev);
+
 void nishgfx_device_release(NishGfxDevice *dev) {
   if (dev == NULL) return;
   nishgfx_shader_shared_clear(dev);
+  ui_release(dev);
   if (dev->pass_layout != NULL) wgpuPipelineLayoutRelease(dev->pass_layout);
   if (dev->pass_group_layout != NULL) wgpuBindGroupLayoutRelease(dev->pass_group_layout);
   wgpuQueueRelease(dev->queue);
@@ -1868,19 +1873,25 @@ static void group_build(NishGfxBindGroup *g) {
 /* ---- textures and samplers --------------------------------------------- */
 
 NishGfxTexture *nishgfx_texture_create(NishGfxDevice *dev, uint32_t width, uint32_t height) {
+  return nishgfx_texture_create_format(dev, width, height, WGPUTextureFormat_RGBA8Unorm);
+}
+
+NishGfxTexture *nishgfx_texture_create_format(NishGfxDevice *dev, uint32_t width, uint32_t height, uint32_t format) {
+  if (format != WGPUTextureFormat_RGBA8Unorm && format != WGPUTextureFormat_R8Unorm) return NULL;
   if (dev == NULL || width == 0 || height == 0 || width > NISHGFX_TEXTURE_MAX || height > NISHGFX_TEXTURE_MAX)
     return NULL;
   NishGfxTexture *t = calloc(1, sizeof *t);
   if (t == NULL) return NULL;
   t->width = width;
   t->height = height;
+  t->texel = format == WGPUTextureFormat_R8Unorm ? 1 : 4;
   WGPUTextureDescriptor desc = WGPU_TEXTURE_DESCRIPTOR_INIT;
   desc.usage = WGPUTextureUsage_TextureBinding | WGPUTextureUsage_CopyDst;
   desc.dimension = WGPUTextureDimension_2D;
   desc.size.width = width;
   desc.size.height = height;
   desc.size.depthOrArrayLayers = 1;
-  desc.format = WGPUTextureFormat_RGBA8Unorm;
+  desc.format = (WGPUTextureFormat)format;
   t->texture = wgpuDeviceCreateTexture(dev->device, &desc);
   created(dev, NISHGFX_CREATED_TEXTURES, t->texture);
   t->view = t->texture != NULL ? wgpuTextureCreateView(t->texture, NULL) : NULL;
@@ -1892,18 +1903,33 @@ NishGfxTexture *nishgfx_texture_create(NishGfxDevice *dev, uint32_t width, uint3
 }
 
 int32_t nishgfx_texture_write(NishGfxDevice *dev, NishGfxTexture *t, const void *data, size_t len) {
-  if (dev == NULL || t == NULL || data == NULL) return -1;
+  if (t == NULL) return -1;
   /* width and height are at most 16384, so width * 4 and its product with
    * height fit 32 and 64 bits. */
-  uint32_t row = t->width * 4;
+  uint32_t row = t->width * t->texel;
   if (len != (size_t)row * t->height) return -1;
+  return nishgfx_texture_write_part(dev, t, 0, 0, t->width, t->height, data, len, 0, row);
+}
+
+int32_t nishgfx_texture_write_part(NishGfxDevice *dev, NishGfxTexture *t, uint32_t x, uint32_t y, uint32_t width,
+                                   uint32_t height, const void *data, size_t len, size_t at, uint32_t row) {
+  if (dev == NULL || t == NULL || data == NULL || width == 0 || height == 0) return -1;
+  if (width > t->width || x > t->width - width || height > t->height || y > t->height - height) return -1;
+  /* width and height are at most 16384 here and row is 32 bits, so the bytes
+   * the rows span, height - 1 whole rows and the last one's width, fit 64. */
+  uint32_t used = width * t->texel;
+  if (row < used || at > len) return -1;
+  uint64_t span = (uint64_t)row * (height - 1) + used;
+  if (span > len - at) return -1;
   WGPUTexelCopyTextureInfo dst = WGPU_TEXEL_COPY_TEXTURE_INFO_INIT;
   dst.texture = t->texture;
+  dst.origin.x = x;
+  dst.origin.y = y;
   WGPUTexelCopyBufferLayout layout = WGPU_TEXEL_COPY_BUFFER_LAYOUT_INIT;
   layout.bytesPerRow = row;
-  layout.rowsPerImage = t->height;
-  WGPUExtent3D size = {t->width, t->height, 1};
-  wgpuQueueWriteTexture(dev->queue, &dst, data, len, &layout, &size);
+  layout.rowsPerImage = height;
+  WGPUExtent3D size = {width, height, 1};
+  wgpuQueueWriteTexture(dev->queue, &dst, (const uint8_t *)data + at, (size_t)span, &layout, &size);
   return 0;
 }
 
@@ -2069,6 +2095,188 @@ void nishgfx_pass_end(NishGfxPass *p) {
   wgpuRenderPassEncoderEnd(p->pass);
   wgpuRenderPassEncoderRelease(p->pass);
   free(p);
+}
+
+/* ---- the UI pass -------------------------------------------------------- */
+
+/* What nish/ui's GPU painter draws with. It hangs off the device, not off a
+ * handle of its own, because its textures are remade at new sizes as the faces
+ * and pictures on screen change, which a Nish handle class cannot hold. */
+typedef struct NishGfxUi {
+  NishGfxShader *shader;
+  NishGfxPipeline *pipeline;
+  NishGfxBuffer *quads, *frame;
+  NishGfxBindGroup *group;
+  NishGfxTexture *textures[NISHGFX_UI_TEXTURES]; /* 0 is the glyph atlas, the rest are pictures */
+  uint32_t quad_count, frame_bytes;
+  uint32_t bound; /* the picture texture the group holds; 0 is none */
+  uint32_t batch_count;
+  int32_t batches[NISHGFX_UI_BATCHES][3]; /* each its first quad, its quads and its picture texture */
+} NishGfxUi;
+
+/* What nishgfx_ui_begin() named. The calls after it lend module storage, which
+ * a Nish program cannot do in a function that also holds a handle. */
+static NishGfxDevice *ui_device;
+
+/* Not in nish-gfx.h: std/gpu/ui-pass.ts lends these three module storage,
+ * which `nish c-import` has no type for.
+ * - ui_quads writes the first `quads` quads of `data`, which holds `len`
+ *   floats; ui_frame the first `floats` uniforms. 0, or -1 for more than
+ *   `data` or the buffer holds, and then nothing is written.
+ * - ui_batches copies the `count` batches nishgfx_ui_draw() draws, each three
+ *   numbers of the `len` in `data`: its first quad, its quads and its picture
+ *   texture. 0, or -1 for more than `data` or NISHGFX_UI_BATCHES holds. */
+int32_t nishgfx_ui_quads(const float *data, size_t len, uint32_t quads);
+int32_t nishgfx_ui_frame(const float *data, size_t len, uint32_t floats);
+int32_t nishgfx_ui_batches(const int32_t *data, size_t len, uint32_t count);
+
+static void ui_release(NishGfxDevice *dev) {
+  NishGfxUi *ui = dev->ui;
+  if (ui_device == dev) ui_device = NULL;
+  if (ui == NULL) return;
+  dev->ui = NULL;
+  nishgfx_bind_group_release(ui->group);
+  for (size_t i = 0; i < NISHGFX_UI_TEXTURES; i++) nishgfx_texture_release(ui->textures[i]);
+  nishgfx_buffer_release(ui->frame);
+  nishgfx_buffer_release(ui->quads);
+  nishgfx_pipeline_release(ui->pipeline);
+  nishgfx_shader_release(ui->shader);
+  free(ui);
+}
+
+static NishGfxPipeline *ui_pipeline(NishGfxDevice *dev, NishGfxShader *shader, uint32_t format) {
+  NishGfxPipelineDesc *d = nishgfx_pipeline_desc_new(shader, "vs", "fs", format, NISHGFX_UI_QUAD_BYTES);
+  if (d == NULL) return NULL;
+  for (uint32_t i = 0; i < NISHGFX_UI_QUAD_BYTES / 16; i++)
+    nishgfx_pipeline_desc_attribute(d, WGPUVertexFormat_Float32x4, (uint64_t)i * 16, i);
+  nishgfx_pipeline_desc_step(d, WGPUVertexStepMode_Instance);
+  nishgfx_pipeline_desc_blend(d, NISHGFX_BLEND_ALPHA);
+  return nishgfx_pipeline_create(dev, d);
+}
+
+void nishgfx_ui_begin(NishGfxDevice *dev) {
+  ui_device = dev;
+}
+
+int32_t nishgfx_ui_open(const void *wgsl, size_t len, size_t used, uint32_t format, uint32_t quads,
+                        uint32_t frame_bytes) {
+  NishGfxDevice *dev = ui_device;
+  if (dev == NULL) return -1;
+  if (dev->ui != NULL) return 0;
+  if (wgsl == NULL || used == 0 || used > len) return -1;
+  if (quads == 0 || quads > NISHGFX_UI_QUADS_MAX || frame_bytes == 0 || frame_bytes > NISHGFX_UI_FRAME_MAX) return -1;
+  NishGfxUi *ui = calloc(1, sizeof *ui);
+  char *text = malloc(used + 1);
+  if (ui == NULL || text == NULL) {
+    free(text);
+    free(ui);
+    return -1;
+  }
+  memcpy(text, wgsl, used);
+  text[used] = '\0';
+  dev->ui = ui;
+  ui->quad_count = quads;
+  ui->frame_bytes = frame_bytes;
+  ui->shader = nishgfx_shader_create(dev, text);
+  free(text);
+  ui->pipeline = ui_pipeline(dev, ui->shader, format);
+  ui->quads = nishgfx_buffer_new(dev, (uint64_t)quads * NISHGFX_UI_QUAD_BYTES,
+                                 WGPUBufferUsage_Vertex | WGPUBufferUsage_CopyDst, 0, NULL);
+  ui->frame = nishgfx_buffer_new(dev, frame_bytes, WGPUBufferUsage_Uniform | WGPUBufferUsage_CopyDst, 0, NULL);
+  ui->textures[0] = nishgfx_texture_create_format(dev, 1, 1, WGPUTextureFormat_R8Unorm);
+  ui->textures[1] = nishgfx_texture_create_format(dev, 1, 1, WGPUTextureFormat_RGBA8Unorm);
+  ui->group = nishgfx_bind_group_new(dev, ui->pipeline, 0);
+  if (ui->quads == NULL || ui->textures[0] == NULL || ui->textures[1] == NULL ||
+      nishgfx_bind_group_buffer(ui->group, 0, ui->frame, 0, 0) != 0) {
+    ui_release(dev);
+    return -1;
+  }
+  return 0;
+}
+
+int32_t nishgfx_ui_texture(uint32_t slot, uint32_t width, uint32_t height) {
+  NishGfxDevice *dev = ui_device;
+  if (dev == NULL || dev->ui == NULL || slot >= NISHGFX_UI_TEXTURES) return -1;
+  WGPULimits limits = WGPU_LIMITS_INIT;
+  if (wgpuDeviceGetLimits(dev->device, &limits) != WGPUStatus_Success) return -1;
+  if (width > limits.maxTextureDimension2D || height > limits.maxTextureDimension2D) return -1;
+  NishGfxTexture *made = nishgfx_texture_create_format(
+      dev, width, height, slot == 0 ? WGPUTextureFormat_R8Unorm : WGPUTextureFormat_RGBA8Unorm);
+  if (made == NULL) return -1;
+  nishgfx_texture_release(dev->ui->textures[slot]);
+  dev->ui->textures[slot] = made;
+  dev->ui->bound = 0;
+  return 0;
+}
+
+int32_t nishgfx_ui_texture_write(uint32_t slot, uint32_t x, uint32_t y, uint32_t width, uint32_t height,
+                                 const void *data, size_t len, size_t at) {
+  NishGfxDevice *dev = ui_device;
+  if (dev == NULL || dev->ui == NULL || slot >= NISHGFX_UI_TEXTURES) return -1;
+  NishGfxTexture *t = dev->ui->textures[slot];
+  if (t == NULL) return -1;
+  /* A width whose row wraps is wider than the texture, which is refused first. */
+  return nishgfx_texture_write_part(dev, t, x, y, width, height, data, len, at, width * t->texel);
+}
+
+int32_t nishgfx_ui_quads(const float *data, size_t len, uint32_t quads) {
+  NishGfxDevice *dev = ui_device;
+  if (dev == NULL || dev->ui == NULL || data == NULL || quads > dev->ui->quad_count) return -1;
+  size_t bytes = (size_t)quads * NISHGFX_UI_QUAD_BYTES;
+  if (bytes / sizeof *data > len) return -1;
+  nishgfx_queue_write(dev, dev->ui->quads, 0, data, bytes);
+  return 0;
+}
+
+int32_t nishgfx_ui_frame(const float *data, size_t len, uint32_t floats) {
+  NishGfxDevice *dev = ui_device;
+  if (dev == NULL || dev->ui == NULL || data == NULL || floats > len) return -1;
+  if (floats > dev->ui->frame_bytes / sizeof *data) return -1;
+  nishgfx_queue_write(dev, dev->ui->frame, 0, data, floats * sizeof *data);
+  return 0;
+}
+
+/* The glyph atlas and one picture texture, in the group every batch draws
+ * with. A group set earlier in the pass is held by the pass until it ends. */
+static int ui_bind(NishGfxUi *ui, uint32_t picture) {
+  if (ui->bound == picture) return 1;
+  if (nishgfx_bind_group_texture(ui->group, 1, ui->textures[0]) != 0) return 0;
+  if (nishgfx_bind_group_texture(ui->group, 2, ui->textures[picture]) != 0) return 0;
+  ui->bound = picture;
+  return 1;
+}
+
+int32_t nishgfx_ui_batches(const int32_t *data, size_t len, uint32_t count) {
+  NishGfxDevice *dev = ui_device;
+  if (dev == NULL || dev->ui == NULL || data == NULL || count > len / 3 || count > NISHGFX_UI_BATCHES) return -1;
+  memcpy(dev->ui->batches, data, count * sizeof *dev->ui->batches);
+  dev->ui->batch_count = count;
+  return 0;
+}
+
+int32_t nishgfx_ui_draw(NishGfxDevice *dev, NishGfxView *view, uint32_t backdrop) {
+  if (dev == NULL || dev->ui == NULL || view == NULL) return -1;
+  NishGfxUi *ui = dev->ui;
+  NishGfxEncoder *e = nishgfx_encoder_create(dev);
+  NishGfxPass *p = nishgfx_pass_begin(e, view, 0, (backdrop >> 16 & 255) / 255.0, (backdrop >> 8 & 255) / 255.0,
+                                      (backdrop & 255) / 255.0, 1.0);
+  int32_t drawn = 0;
+  nishgfx_pass_set_pipeline(p, ui->pipeline);
+  nishgfx_pass_set_vertex_buffer(p, 0, ui->quads, 0, 0);
+  for (uint32_t i = 0; i < ui->batch_count; i++) {
+    uint32_t first = (uint32_t)ui->batches[i][0];
+    uint32_t quads = (uint32_t)ui->batches[i][1];
+    uint32_t picture = (uint32_t)ui->batches[i][2];
+    if (quads == 0 || quads > ui->quad_count || first > ui->quad_count - quads) continue;
+    if (picture == 0 || picture >= NISHGFX_UI_TEXTURES) continue;
+    if (!ui_bind(ui, picture)) continue; /* or a texture never made */
+    nishgfx_pass_set_bind_group(p, 0, ui->group);
+    nishgfx_pass_draw(p, 6, quads, 0, first);
+    drawn++;
+  }
+  nishgfx_pass_end(p);
+  nishgfx_encoder_finish(e);
+  return drawn;
 }
 
 /* ---- offscreen --------------------------------------------------------- */

@@ -194,6 +194,16 @@ export const NISHGFX_PASS_FRAME_BYTES: i32 = 1024
 export const NISHGFX_PASS_JOINT_BYTES: i32 = 49152
 /** How many modules a device keeps for nishgfx_shader_shared(): one per nish/gfx shader. */
 export const NISHGFX_SHARED_SHADERS: i32 = 32
+/** The textures nishgfx_ui_open() keeps: 0 is the glyph atlas, the rest are pictures. */
+export const NISHGFX_UI_TEXTURES: i32 = 16
+/** The bytes one quad of the UI pass takes: eight attributes of four floats. */
+export const NISHGFX_UI_QUAD_BYTES: i32 = 128
+/** The most quads nishgfx_ui_open() makes room for. */
+export const NISHGFX_UI_QUADS_MAX: i32 = 65536
+/** The most bytes of uniforms nishgfx_ui_open() makes room for: the binding WebGPU promises. */
+export const NISHGFX_UI_FRAME_MAX: i32 = 65536
+/** The most batches one nishgfx_ui_draw() draws. */
+export const NISHGFX_UI_BATCHES: i32 = 256
 /** nishgfx_device_created()'s kind for the buffers a device made. */
 export const NISHGFX_CREATED_BUFFERS: i32 = 0
 /** nishgfx_device_created()'s kind for the textures a device made. */
@@ -928,16 +938,48 @@ export declare function nishgfx_bind_group_sampler(group: NishGfxBindGroup, bind
  */
 export declare function nishgfx_texture_create(device: NishGfxDevice, width: u32, height: u32): NishGfxTexture | null
 /**
- * Copy a texture's every pixel from data, width * 4 bytes per row, top row
- * first, on the device's queue.
+ * A width x height texture as nishgfx_texture_create() makes, of the format
+ * named: 0x16, RGBA8Unorm, or 0x01, R8Unorm, which is one byte a pixel.
+ *
+ * @param device the device it lives on
+ * @param width the width in pixels, 1 to NISHGFX_TEXTURE_MAX
+ * @param height the height in pixels, 1 to NISHGFX_TEXTURE_MAX
+ * @param format 0x16 or 0x01, WGPUTextureFormat's numbers
+ * @returns the texture, or null for another format, a side outside 1 to
+ * NISHGFX_TEXTURE_MAX, or when the device answers none
+ */
+export declare function nishgfx_texture_create_format(device: NishGfxDevice, width: u32, height: u32, format: u32): NishGfxTexture | null
+/**
+ * Copy a texture's every pixel from data, top row first with no bytes between
+ * the rows, on the device's queue.
  *
  * @param device the device whose queue writes
  * @param texture the texture written
- * @param data the pixels, RGBA, one byte a channel
- * @param len the bytes data holds, exactly width * height * 4
+ * @param data the pixels, one byte a channel
+ * @param len the bytes data holds, exactly width * height * 4, or width *
+ * height for an R8Unorm texture
  * @returns 0, or -1 for a null argument or another len (nothing is written)
  */
 export declare function nishgfx_texture_write(device: NishGfxDevice, texture: NishGfxTexture, data: readonly u8[], len: u64): i32
+/**
+ * Copy the width x height pixels of a texture whose top left is (x, y) from
+ * data[at] on, each row of them row bytes after the one above it.
+ *
+ * @param device the device whose queue writes
+ * @param texture the texture written
+ * @param x the rectangle's left, in pixels
+ * @param y the rectangle's top, in pixels
+ * @param width the rectangle's width, 1 or more, ending inside the texture
+ * @param height the rectangle's height, 1 or more, ending inside the texture
+ * @param data the pixels, one byte a channel
+ * @param len the bytes data holds
+ * @param at the byte of data the rectangle's first pixel starts at
+ * @param row the bytes from one row's first pixel to the next row's, at least
+ * the bytes of width pixels
+ * @returns 0, or -1 for a null argument, a rectangle outside the texture, a
+ * row shorter than width pixels, or rows that end past len (nothing is written)
+ */
+export declare function nishgfx_texture_write_part(device: NishGfxDevice, texture: NishGfxTexture, x: u32, y: u32, width: u32, height: u32, data: readonly u8[], len: u64, at: u64, row: u32): i32
 /**
  * Release a texture.
  *
@@ -1103,6 +1145,66 @@ export declare function nishgfx_pass_draw_indexed(pass: NishGfxPass, indices: u3
  * @param pass the pass, freed by this call
  */
 export declare function nishgfx_pass_end(pass: NishGfxPass): void
+/**
+ * Name the device that the nishgfx_ui_* calls after this one that take none
+ * are for, until the next call or until the device is released.
+ *
+ * @param device the device drawn with
+ */
+export declare function nishgfx_ui_begin(device: NishGfxDevice): void
+/**
+ * Make what nish/ui's GPU painter draws with: its pipeline, its two buffers
+ * and its first two textures. The device keeps them and frees them with
+ * itself; a second call while it has them answers 0 and makes nothing.
+ *
+ * @param wgsl the shader's text, whose entry points are vs and fs
+ * @param len the bytes wgsl holds
+ * @param used the bytes of it that are the shader, 1 to len
+ * @param format the target's color format
+ * @param quads the quads the instance buffer holds, 1 to NISHGFX_UI_QUADS_MAX
+ * @param frame_bytes the uniform buffer's bytes, 1 to NISHGFX_UI_FRAME_MAX
+ * @returns 0, or -1 for a null argument, a size outside those ranges, or when
+ * the device makes none of them
+ */
+export declare function nishgfx_ui_open(wgsl: readonly u8[], len: u64, used: u64, format: u32, quads: u32, frame_bytes: u32): i32
+/**
+ * Make a texture of the UI pass again at a size, empty. One that cannot be
+ * made leaves the slot as it was.
+ *
+ * @param slot 0 for the glyph atlas, or 1 to NISHGFX_UI_TEXTURES - 1
+ * @param width the width in pixels, 1 to NISHGFX_TEXTURE_MAX
+ * @param height the height in pixels, 1 to NISHGFX_TEXTURE_MAX
+ * @returns 0, or -1 for a slot or a side outside those, a device
+ * nishgfx_ui_open() has not made ready, or when the device makes none
+ */
+export declare function nishgfx_ui_texture(slot: u32, width: u32, height: u32): i32
+/**
+ * Write a rectangle of a UI texture from rows with no bytes between them:
+ * one byte a pixel for the glyph atlas and four for a picture.
+ *
+ * @param slot the texture, as nishgfx_ui_texture() takes it
+ * @param x the rectangle's left, in pixels
+ * @param y the rectangle's top, in pixels
+ * @param width the rectangle's width, 1 or more, ending inside the texture
+ * @param height the rectangle's height, 1 or more, ending inside the texture
+ * @param data the pixels
+ * @param len the bytes data holds
+ * @param at the byte of data the rectangle's first pixel starts at
+ * @returns 0, or -1 for a slot with no texture, a rectangle outside it or rows
+ * that end past len (nothing is written)
+ */
+export declare function nishgfx_ui_texture_write(slot: u32, x: u32, y: u32, width: u32, height: u32, data: readonly u8[], len: u64, at: u64): i32
+/**
+ * Clear a view and draw the UI's batches over it, in a pass of their own that
+ * this submits. A batch outside the quads written, or whose picture texture
+ * was never made, is skipped.
+ *
+ * @param device the device nishgfx_ui_open() made the pass on
+ * @param view what is drawn into
+ * @param backdrop the colour it is cleared to, 0xRRGGBB
+ * @returns the draw calls made, or -1 on a device with no UI pass
+ */
+export declare function nishgfx_ui_draw(device: NishGfxDevice, view: NishGfxView, backdrop: u32): i32
 /**
  * A width x height RGBA8Unorm render target with readback; needs no window
  * and initialises no SDL video.

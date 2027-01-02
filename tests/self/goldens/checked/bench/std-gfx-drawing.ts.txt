@@ -3809,6 +3809,7 @@ struct GlyphAtlas (class) size=96 align=8 exported
   field dirtyBottom: i32 index=14 offset=88 initialized
   constructor -> @nish.GlyphAtlas.constructor
   method size -> @nish.GlyphAtlas.size
+  method rows -> @nish.GlyphAtlas.rows
   method find -> @nish.GlyphAtlas.find
   method x -> @nish.GlyphAtlas.x
   method y -> @nish.GlyphAtlas.y
@@ -3884,6 +3885,10 @@ function GlyphAtlas.constructor(this: GlyphAtlas, font: Font, size: f64): void -
   local +3:14 i: i32 (let)
   callee +6:5 GlyphAtlas.blank -> @nish.GlyphAtlas.blank
 function GlyphAtlas.size(this: GlyphAtlas): f64 -> @nish.GlyphAtlas.size [exported method]
+  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  pointer this: size=96 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+function GlyphAtlas.rows(this: GlyphAtlas): i32 -> @nish.GlyphAtlas.rows [exported method]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   pointer this: size=96 writesThrough=false captured=false
   stackSites=0 stackLocals=0

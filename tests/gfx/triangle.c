@@ -425,6 +425,36 @@ int main(void) {
     if (nishgfx_texture_write(dev, tex, texels, 15) != -1 || nishgfx_texture_write(dev, tex, texels, 17) != -1)
       return fail("a texture write of 15 or 17 bytes to a 2x2 texture was not refused");
     if (nishgfx_texture_write(dev, tex, texels, 16) != 0) return fail("a 16-byte write to a 2x2 texture was refused");
+    /* A part of a texture, WP92 S14: the rectangle lies inside the texture, the
+     * rows do not overlap, and they end inside the bytes handed over. */
+    uint8_t part[12] = {0};
+    if (nishgfx_texture_write_part(dev, tex, 1, 1, 1, 1, part, 12, 8, 4) != 0 ||
+        nishgfx_texture_write_part(dev, tex, 0, 0, 1, 2, part, 12, 0, 8) != 0)
+      return fail("a write of a part inside a 2x2 texture was refused");
+    if (nishgfx_texture_write_part(dev, tex, 2, 0, 1, 1, part, 12, 0, 4) != -1 ||
+        nishgfx_texture_write_part(dev, tex, 0, 2, 1, 1, part, 12, 0, 4) != -1 ||
+        nishgfx_texture_write_part(dev, tex, UINT32_MAX, 0, 1, 1, part, 12, 0, 4) != -1 ||
+        nishgfx_texture_write_part(dev, tex, 0, UINT32_MAX, 1, 1, part, 12, 0, 4) != -1 ||
+        nishgfx_texture_write_part(dev, tex, 0, 0, 3, 1, part, 12, 0, 12) != -1 ||
+        nishgfx_texture_write_part(dev, tex, 0, 0, 1, 3, part, 12, 0, 4) != -1)
+      return fail("a write of a part outside a 2x2 texture was not refused");
+    if (nishgfx_texture_write_part(dev, tex, 0, 0, 0, 1, part, 12, 0, 4) != -1 ||
+        nishgfx_texture_write_part(dev, tex, 0, 0, 1, 0, part, 12, 0, 4) != -1)
+      return fail("a write of a part with no pixels was not refused");
+    if (nishgfx_texture_write_part(dev, tex, 0, 0, 2, 1, part, 12, 0, 7) != -1)
+      return fail("a part whose rows overlap was not refused");
+    if (nishgfx_texture_write_part(dev, tex, 0, 0, 1, 2, part, 12, 0, 9) != -1 ||
+        nishgfx_texture_write_part(dev, tex, 0, 0, 1, 1, part, 12, 9, 4) != -1 ||
+        nishgfx_texture_write_part(dev, tex, 0, 0, 1, 1, part, 12, 13, 4) != -1 ||
+        nishgfx_texture_write_part(dev, tex, 0, 0, 1, 2, part, 12, 0, UINT32_MAX) != -1)
+      return fail("a part that ends past its bytes was not refused");
+    if (nishgfx_texture_create_format(dev, 2, 2, 0x17 /* RGBA8UnormSrgb */) != NULL)
+      return fail("a texture format std/gpu does not name was not refused");
+    NishGfxTexture *alpha = nishgfx_texture_create_format(dev, 2, 2, 0x01 /* R8Unorm */);
+    if (alpha == NULL) return fail("no 2x2 R8 texture");
+    if (nishgfx_texture_write(dev, alpha, texels, 16) != -1 || nishgfx_texture_write(dev, alpha, texels, 4) != 0)
+      return fail("an R8 texture's write is not width * height bytes");
+    nishgfx_texture_release(alpha);
     if (nishgfx_sampler_create(dev, 2) != NULL) return fail("a sampler filter of 2 was not refused");
     NishGfxSampler *sampler = nishgfx_sampler_create(dev, NISHGFX_FILTER_LINEAR);
     if (sampler == NULL) return fail("no linear sampler");

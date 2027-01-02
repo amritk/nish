@@ -55,11 +55,13 @@ event caused.
 
 <scalar-detail title="What draws">
 
-**What draws** is `nish/ui/paint` and `nish/ui/paint-cpu`, which draw only what
-changed and give the runner the whole picture as the frame's framebuffer. The
-picture is opaque and is under the frame's sprites, so a tree over a game needs
-`painter` instead: a function of the program's own that draws the nodes. A
-change `painter` makes is in the next frame, which it asks for.
+**What draws** is `nish/ui/paint-gpu` in a window whose frame can take it, and
+`nish/ui/paint-cpu` everywhere else: in a terminal, on a frame that also has a
+`scene` or a `post` hook, and for a frame that has more than the GPU painter
+holds. Both draw over the whole window, and the picture is opaque and is under
+the frame's sprites, so a tree over a game needs `painter` instead: a function of
+the program's own that draws the nodes. A change `painter` makes is in the next
+frame, which it asks for.
 
 </scalar-detail>
 
