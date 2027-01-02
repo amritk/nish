@@ -1067,15 +1067,20 @@ export const releaseChecksSections = async () => {
             text: body.map((line) => `${line}\n`).join(""),
           })
         }
-        let inFence = false
+        // What closes the open fence, or null outside one: backticks at another
+        // indentation are text of the block, a template literal's for one.
+        let closer = null
         for (const [i, line] of lines.entries()) {
-          if (/^\s*```/.test(line)) {
-            const outputs = line.trim() === "```" || /^\s*\$ nish run /.test(lines[i + 1] ?? "")
-            if (!inFence && outputs && !claimed.has(i) && !loose.includes(i + 1)) {
+          const fence = /^(\s*`{3,})([^`]*)$/.exec(line)
+          if (closer !== null) {
+            closer = line.trimEnd() === closer ? null : closer
+          } else if (fence !== null) {
+            const outputs = fence[2].trim() === "" || /^\s*\$ nish run /.test(lines[i + 1] ?? "")
+            if (outputs && !claimed.has(i) && !loose.includes(i + 1)) {
               loose.push(i + 1)
             }
-            inFence = !inFence
-          } else if (!inFence && /^<!--\s*output-varies\b/.test(line) && !claimed.has(i)) {
+            closer = fence[1]
+          } else if (/^<!--\s*output-varies\b/.test(line) && !claimed.has(i)) {
             loose.push(i + 1)
           }
         }
@@ -1501,6 +1506,12 @@ export const releaseChecksSections = async () => {
           "docs: a console block runs its program with the flags of its marker",
           flagged.loose.length === 0 && flagged.shows.length === 1 && flagged.shows[0].text === "hi\n",
           JSON.stringify(flagged)
+        )
+        const fenced = outputsOf(program.with(3, "  // Markdown such as:\n  ```js"), block)
+        check(
+          "docs: indented backticks in a program do not end its fence",
+          fenced.loose.length === 0 && fenced.shows.length === 1,
+          JSON.stringify(fenced)
         )
         const varying = outputsOf(program, "<!-- output-varies: it prints the time -->", block)
         check(
