@@ -13,7 +13,8 @@
 //
 // --gpu runs only the rows that need GPU timestamps, because the timer adds
 // work of its own to every frame. --quick is CI's run: one round, in which a row
-// may shorten itself, to see that every row still answers. --rows reads another
+// may shorten itself, to see that every row still answers. It leaves the `big`
+// group out and says so, and --quick --only big runs that. --rows reads another
 // folder laid out like this one (tests/run.js reads fixtures/ with it).
 //
 // A row over its budget does not fail the run: a shared machine's timing is a
@@ -122,13 +123,15 @@ const loadRows = async (folder) => {
 }
 
 const loaded = await loadRows(flags.rows)
+/** Whether a plain --quick leaves `row` out: the big scene is CI's second run, with a limit of its own. */
+const leftOut = (row) => flags.quick && flags.only === undefined && row.group === "big"
 const rows = loaded.filter(
-  (row) => flags.only === undefined || row.group === flags.only || row.id === flags.only
+  (row) => !leftOut(row) && (flags.only === undefined || row.group === flags.only || row.id === flags.only)
 )
 if (loaded.length === 0 && failed.length === 0) {
   usage(`--rows: there are no rows in ${flags.rows}`)
 }
-if (rows.length === 0 && failed.length === 0) {
+if (rows.length === 0 && failed.length === 0 && flags.only !== undefined) {
   const names = [...new Set(loaded.flatMap((row) => [row.group, row.id]))]
   usage(`no row or group is called "${flags.only}"; there are ${names.join(", ")}`)
 }
@@ -148,7 +151,9 @@ if (flags.quick) {
   console.log("A --quick run: it shows that every row answers, and its figures are no reading.\n")
 }
 
-const notMeasured = []
+const notMeasured = loaded
+  .filter(leftOut)
+  .map((row) => `${row.name}: a plain --quick leaves the big group out; add --only big`)
 const tasks = []
 for (const row of rows.filter((each) => each.measure !== undefined)) {
   if (Boolean(row.needsGpu) === flags.gpu) {

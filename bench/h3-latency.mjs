@@ -14,6 +14,7 @@
 //     --nginx / --no-nginx  time nginx too (default: when build-tools.sh installed it)
 //     --tools DIR         where build-tools.sh installed (default ~/.cache/nish-h3-bench)
 //     --size BYTES        the body of the one file served (default 100)
+//     --headers KIND      none, or browser: what a desktop browser sends, with a 1.2 KB cookie (default none)
 //     --json FILE         also write every run's figures to FILE
 //
 // The server is pinned to CPU 0 and h2load to CPUs 1-3, so the server's busy
@@ -46,6 +47,31 @@ const SCENARIOS = {
   c96m10: { connections: 96, streams: 10 },
 }
 
+/** `n` letters and digits, the same on every run: a session token's length and alphabet. */
+const token = (n, seed) => {
+  const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_"
+  let state = seed
+  let out = ""
+  for (let i = 0; i < n; i++) {
+    state = (Math.imul(state, 1103515245) + 12345) >>> 0
+    out += alphabet[(state >>> 16) & 63]
+  }
+  return out
+}
+
+/** The request headers h2load adds to its own, per `--headers` kind. */
+const HEADERS = {
+  none: [],
+  browser: [
+    "user-agent: Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36",
+    "accept: text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,*/*;q=0.8",
+    "accept-language: en-GB,en;q=0.9",
+    "accept-encoding: gzip, deflate, br, zstd",
+    "referer: https://shop.example/products/list?page=3&sort=price",
+    `cookie: session=${token(900, 7)}; prefs=${token(120, 8)}; visitor=${token(180, 9)}`,
+  ],
+}
+
 const parseArgs = (argv) => {
   const opts = {
     runs: 5,
@@ -55,6 +81,7 @@ const parseArgs = (argv) => {
     nginx: null,
     tools: join(homedir(), ".cache", "nish-h3-bench"),
     size: 100,
+    headers: "none",
     json: "",
   }
   for (let i = 0; i < argv.length; i++) {
@@ -83,13 +110,15 @@ const parseArgs = (argv) => {
       opts.tools = resolve(value())
     } else if (a === "--size") {
       opts.size = Number(value())
+    } else if (a === "--headers") {
+      opts.headers = value()
     } else if (a === "--json") {
       opts.json = resolve(value())
     } else if (a === "-h" || a === "--help") {
       process.stdout.write(
         `${readFileSync(import.meta.filename, "utf8")
           .split("\n")
-          .slice(1, 20)
+          .slice(1, 21)
           .join("\n")}\n`
       )
       process.exit(0)
@@ -101,6 +130,9 @@ const parseArgs = (argv) => {
     if (!(s in SCENARIOS)) {
       throw new Error(`unknown scenario ${s}`)
     }
+  }
+  if (!Object.hasOwn(HEADERS, opts.headers)) {
+    throw new Error(`unknown headers ${opts.headers}`)
   }
   if (!(opts.runs >= 1 && opts.duration >= 1 && opts.size > 0)) {
     throw new Error("--runs, --duration and --size take a positive number")
@@ -339,6 +371,7 @@ const drive = async (target, scenario, ctx, server, port, connections, streams) 
     String(ctx.duration),
     "--log-file",
     log,
+    ...HEADERS[ctx.headers].flatMap((h) => ["-H", h]),
     ctx.url(port),
   ]
   const cpu0 = cpuTicks(server.pid)
@@ -435,7 +468,7 @@ const METRICS = [
 const report = (results, opts, targets) => {
   const lines = []
   lines.push(
-    `${opts.runs} rounds × ${opts.duration} s (+1 s warm-up), body ${opts.size} B; median / min per cell`,
+    `${opts.runs} rounds × ${opts.duration} s (+1 s warm-up), body ${opts.size} B, ${opts.headers} headers; median / min per cell`,
     ""
   )
   lines.push(`| scenario | target | ${METRICS.map((m) => m.head).join(" | ")} |`)
@@ -523,6 +556,7 @@ const main = async () => {
     certs,
     h2load,
     duration: opts.duration,
+    headers: opts.headers,
     url: (port) => `https://127.0.0.1:${port}/index.html`,
   }
 

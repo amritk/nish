@@ -2,7 +2,7 @@
 
 # NL4xxx\: the interop sidecars
 
-The 23 codes of band 4. [Diagnostics](../diagnostics.md) says what a code promises and how a rule's fragment is matched.
+The 36 codes of band 4. [Diagnostics](../diagnostics.md) says what a code promises and how a rule's fragment is matched.
 
 ## NL4001
 
@@ -442,4 +442,553 @@ export const nl4023_namespace = (n: i32): i32 => n;
 
 ```log
 `nl4023_namespace` is `nl4023_namespace` in C, and so is the namespace nl4023_namespace.hpp is named after, so the C++ header `--emit-hpp` writes would not compile: give the file another name
+```
+
+## NL4024
+
+The message of an error contains:
+
+```log
+…`: the page creates a store without arguments, so its constructor takes the `Rt` and then only `Store<X>` from `nish/signals` — take the value in a method the page calls after `createStore`
+```
+
+[`nl4024_store_argument.ts`](https://github.com/amritk/nish/blob/main/tests/wordings/nl4024_store_argument.ts) (compiled with `--target wasm32 --emit-dts build/test/wordings/nl4024_store_argument.d.ts`):
+
+```ts
+// The page calls `createStore(Todos)` and hands the constructor nothing.
+import { Rt, Signal, signal } from "nish/signals"
+
+export class Counter {
+  readonly count: Signal<i32>
+
+  constructor(rt: Rt, start: i32) {
+    this.count = signal(rt, start)
+  }
+}
+```
+
+```log
+Parameter `start` of the store class `Counter` is `i32`: the page creates a store without arguments, so its constructor takes the `Rt` and then only `Store<X>` from `nish/signals` — take the value in a method the page calls after `createStore`
+```
+
+## NL4025
+
+The message of an error contains:
+
+```log
+…`, which the module made for the page cannot name: the `X` of a `Store<X>` is a number, a boolean, a string, an array or a class, and a generic class is exported — put the value in a field of a class and take a `Store` of that class
+```
+
+[`nl4025_store_context.ts`](https://github.com/amritk/nish/blob/main/tests/wordings/nl4025_store_context.ts) (compiled with `--target wasm32 --emit-dts build/test/wordings/nl4025_store_context.d.ts`):
+
+```ts
+// The generated module names each `X` of a `Store<X>`, and can import no generic class it was not handed.
+import { Rt, Signal, signal, Store } from "nish/signals"
+
+class Box<T> {
+  readonly value: T
+
+  constructor(value: T) {
+    this.value = value
+  }
+}
+
+export class Counter {
+  readonly count: Signal<i32>
+
+  constructor(rt: Rt, boxes: Store<Box<i32>>) {
+    this.count = signal(rt, 0)
+  }
+}
+```
+
+```log
+Parameter `boxes` of the store class `Counter` is `Store<Box<i32>>`, which the module made for the page cannot name: the `X` of a `Store<X>` is a number, a boolean, a string, an array or a class, and a generic class is exported — put the value in a field of a class and take a `Store` of that class
+```
+
+## NL4026
+
+The message of an error contains:
+
+```log
+…, and the runtime moves what a store reaches, so no field of one, `private` or not, reaches a `Map`, a `Set`, an interface a class implements, a `Secret`, a `CPtr` or a handle — keep an array of a class instead
+```
+
+[`nl4026_store_map.ts`](https://github.com/amritk/nish/blob/main/tests/wordings/nl4026_store_map.ts) (compiled with `--target wasm32 --emit-dts build/test/wordings/nl4026_store_map.d.ts`):
+
+```ts
+// A private field as well: the store is kept between two calls from the page.
+import { Rt, Signal, signal } from "nish/signals"
+
+export class Counter {
+  readonly count: Signal<i32>
+  private readonly seen: Map<string, i32>
+
+  constructor(rt: Rt) {
+    this.count = signal(rt, 0)
+    this.seen = new Map<string, i32>()
+  }
+}
+```
+
+```log
+`seen` of the store class `Counter` cannot be kept between two calls from the page: `seen` is `Map<string, i32>`, and the runtime moves what a store reaches, so no field of one, `private` or not, reaches a `Map`, a `Set`, an interface a class implements, a `Secret`, a `CPtr` or a handle — keep an array of a class instead
+```
+
+## NL4027
+
+The message of an error contains:
+
+```log
+…`, which does not reach the page: a public field is a `Signal` or a `Ref` of a number, a boolean or a string, or a `ListSignal` of strings or of a class, not an interface, without type parameters…
+```
+
+[`nl4027_store_enum.ts`](https://github.com/amritk/nish/blob/main/tests/wordings/nl4027_store_enum.ts) (compiled with `--target wasm32 --emit-dts build/test/wordings/nl4027_store_enum.d.ts`):
+
+```ts
+// An enum is an i32 in the module, and no enum crosses to JavaScript.
+import { Rt, Signal, signal } from "nish/signals"
+
+enum Hue {
+  Red,
+  Green,
+}
+
+export class Lamp {
+  readonly hue: Signal<Hue>
+
+  constructor(rt: Rt) {
+    const start: Hue = Hue.Red
+    this.hue = signal(rt, start)
+  }
+}
+```
+
+```log
+`hue` of the store class `Lamp` is `Signal<Hue>`, which does not reach the page: a public field is a `Signal` or a `Ref` of a number, a boolean or a string, or a `ListSignal` of strings or of a class, not an interface, without type parameters, and no enum crosses to JavaScript — make it `private`, or give a signal of a type that crosses
+```
+
+[`nl4027_store_member.ts`](https://github.com/amritk/nish/blob/main/tests/wordings/nl4027_store_member.ts) (compiled with `--target wasm32 --emit-dts build/test/wordings/nl4027_store_member.d.ts`):
+
+```ts
+// An array of numbers reaches the page through a signal or not at all.
+import { Rt, Signal, signal } from "nish/signals"
+
+export class Counter {
+  readonly count: Signal<i32>
+  readonly past: i32[]
+
+  constructor(rt: Rt) {
+    this.count = signal(rt, 0)
+    this.past = []
+  }
+}
+```
+
+```log
+`past` of the store class `Counter` is `i32[]`, which does not reach the page: a public field is a `Signal` or a `Ref` of a number, a boolean or a string, or a `ListSignal` of strings or of a class, not an interface, without type parameters — make it `private`, or give a signal of a type that crosses
+```
+
+[`nl4027_store_record_item.ts`](https://github.com/amritk/nish/blob/main/tests/wordings/nl4027_store_record_item.ts) (compiled with `--target wasm32 --emit-dts build/test/wordings/nl4027_store_record_item.d.ts`):
+
+```ts
+// `ListSignal` of an interface does not compile in any program, so the store's own field says so.
+import { ListSignal, Rt } from "nish/signals"
+
+export interface Row {
+  readonly id: i32
+}
+
+export class Table {
+  readonly rows: ListSignal<Row>
+
+  constructor(rt: Rt) {
+    this.rows = new ListSignal<Row>(rt)
+  }
+}
+```
+
+```log
+`rows` of the store class `Table` is `ListSignal<Row>`, which does not reach the page: a public field is a `Signal` or a `Ref` of a number, a boolean or a string, or a `ListSignal` of strings or of a class, not an interface, without type parameters — make it `private`, or give a signal of a type that crosses
+```
+
+## NL4028
+
+The message of an error contains:
+
+```log
+…` is not `readonly`: the page watches the signal the constructor made, and would not see another put in its place — mark it `readonly` and write to it with `set`
+```
+
+[`nl4028_store_signal_writable.ts`](https://github.com/amritk/nish/blob/main/tests/wordings/nl4028_store_signal_writable.ts) (compiled with `--target wasm32 --emit-dts build/test/wordings/nl4028_store_signal_writable.d.ts`):
+
+```ts
+// The page watches the signal the constructor made.
+import { Rt, Signal, signal } from "nish/signals"
+
+export class Counter {
+  count: Signal<i32>
+
+  constructor(rt: Rt) {
+    this.count = signal(rt, 0)
+  }
+}
+```
+
+```log
+Signal `count` of the store class `Counter` is not `readonly`: the page watches the signal the constructor made, and would not see another put in its place — mark it `readonly` and write to it with `set`
+```
+
+## NL4029
+
+The message of an error contains:
+
+```log
+…`, which does not reach the page: a public field of an item is a number, a boolean or a string…
+```
+
+[`nl4029_store_item_enum.ts`](https://github.com/amritk/nish/blob/main/tests/wordings/nl4029_store_item_enum.ts) (compiled with `--target wasm32 --emit-dts build/test/wordings/nl4029_store_item_enum.d.ts`):
+
+```ts
+// The field of an item follows the rule of a signal's value: no enum crosses to JavaScript.
+import { ListSignal, Rt } from "nish/signals"
+
+enum Hue {
+  Red,
+  Green,
+}
+
+class Lamp {
+  readonly hue: Hue
+
+  constructor(hue: Hue) {
+    this.hue = hue
+  }
+}
+
+export class Lamps {
+  readonly all: ListSignal<Lamp>
+
+  constructor(rt: Rt) {
+    this.all = new ListSignal<Lamp>(rt)
+  }
+}
+```
+
+```log
+`hue` of `Lamp`, the item of `all`, is `Hue`, which does not reach the page: a public field of an item is a number, a boolean or a string, and no enum crosses to JavaScript — make it `private`, or give the item a field of a type that crosses
+```
+
+[`nl4029_store_item_field.ts`](https://github.com/amritk/nish/blob/main/tests/wordings/nl4029_store_item_field.ts) (compiled with `--target wasm32 --emit-dts build/test/wordings/nl4029_store_item_field.d.ts`):
+
+```ts
+// An item reaches the page as a plain object of scalars and strings.
+import { ListSignal, Rt } from "nish/signals"
+
+class Row {
+  readonly id: i32
+  readonly tags: string[]
+
+  constructor(id: i32) {
+    this.id = id
+    this.tags = []
+  }
+}
+
+export class Table {
+  readonly rows: ListSignal<Row>
+
+  constructor(rt: Rt) {
+    this.rows = new ListSignal<Row>(rt)
+  }
+
+  add(id: i32): void {
+    this.rows.push(new Row(id))
+  }
+}
+```
+
+```log
+`tags` of `Row`, the item of `rows`, is `string[]`, which does not reach the page: a public field of an item is a number, a boolean or a string — make it `private`, or give the item a field of a type that crosses
+```
+
+## NL4030
+
+The message of an error contains:
+
+```log
+…`, is not `readonly`: the page keeps an item until the list replaces it, and would not see the field change — mark it `readonly` and replace the item with `set(i, new …
+```
+
+[`nl4030_store_item_writable.ts`](https://github.com/amritk/nish/blob/main/tests/wordings/nl4030_store_item_writable.ts) (compiled with `--target wasm32 --emit-dts build/test/wordings/nl4030_store_item_writable.d.ts`):
+
+```ts
+// The stamp of an item moves when the list replaces it, not when a field is written.
+import { ListSignal, Rt } from "nish/signals"
+
+class Row {
+  readonly id: i32
+  done: boolean
+
+  constructor(id: i32) {
+    this.id = id
+    this.done = false
+  }
+}
+
+export class Table {
+  readonly rows: ListSignal<Row>
+
+  constructor(rt: Rt) {
+    this.rows = new ListSignal<Row>(rt)
+  }
+
+  add(id: i32): void {
+    this.rows.push(new Row(id))
+  }
+}
+```
+
+```log
+`done` of `Row`, the item of `rows`, is not `readonly`: the page keeps an item until the list replaces it, and would not see the field change — mark it `readonly` and replace the item with `set(i, new Row(…))`
+```
+
+## NL4031
+
+The message of an error contains:
+
+```log
+…` does not reach the page: a public member is a signal or a method without type parameters — make it `private`, or write it for the one type the page uses
+```
+
+[`nl4031_store_generic.ts`](https://github.com/amritk/nish/blob/main/tests/wordings/nl4031_store_generic.ts) (compiled with `--target wasm32 --emit-dts build/test/wordings/nl4031_store_generic.d.ts`):
+
+```ts
+// The page has no type argument to give, so a method with type parameters stays inside.
+import { Rt, Signal, signal } from "nish/signals"
+
+export class Counter {
+  readonly count: Signal<i32>
+
+  constructor(rt: Rt) {
+    this.count = signal(rt, 0)
+  }
+
+  first<T>(a: T, _b: T): T {
+    return a
+  }
+}
+```
+
+```log
+`first` of the store class `Counter` does not reach the page: a public member is a signal or a method without type parameters — make it `private`, or write it for the one type the page uses
+```
+
+## NL4032
+
+The message of an error contains:
+
+```log
+…`, and a public method takes and gives numbers, booleans and strings…
+```
+
+[`nl4032_store_enum.ts`](https://github.com/amritk/nish/blob/main/tests/wordings/nl4032_store_enum.ts) (compiled with `--target wasm32 --emit-dts build/test/wordings/nl4032_store_enum.d.ts`):
+
+```ts
+// A method follows the rule of a signal's value: no enum crosses to JavaScript.
+import { Rt, Signal, signal } from "nish/signals"
+
+enum Hue {
+  Red,
+  Green,
+}
+
+export class Lamp {
+  readonly lit: Signal<boolean>
+
+  constructor(rt: Rt) {
+    this.lit = signal(rt, false)
+  }
+
+  paint(hue: Hue): void {
+    this.lit.set(hue === Hue.Red)
+  }
+}
+```
+
+```log
+Method `paint` of the store class `Lamp` does not reach the page: its parameter `hue` is `Hue`, and a public method takes and gives numbers, booleans and strings, and no enum crosses to JavaScript — make it `private`, or pass the parts that cross
+```
+
+[`nl4032_store_method.ts`](https://github.com/amritk/nish/blob/main/tests/wordings/nl4032_store_method.ts) (compiled with `--target wasm32 --emit-dts build/test/wordings/nl4032_store_method.d.ts`):
+
+```ts
+// A method of the page's store takes and gives what one call can carry.
+import { Rt, Signal, signal } from "nish/signals"
+
+export class Counter {
+  readonly count: Signal<i32>
+
+  constructor(rt: Rt) {
+    this.count = signal(rt, 0)
+  }
+
+  addAll(values: i32[]): void {
+    for (const value of values) this.count.set(value)
+  }
+}
+```
+
+```log
+Method `addAll` of the store class `Counter` does not reach the page: its parameter `values` is `i32[]`, and a public method takes and gives numbers, booleans and strings — make it `private`, or pass the parts that cross
+```
+
+## NL4033
+
+The message of an error contains:
+
+```log
+…, and the page reaches a store class under the name of the class, so the loader would answer two things named `…
+```
+
+[`nl4033_store_loader_name.ts`](https://github.com/amritk/nish/blob/main/tests/wordings/nl4033_store_loader_name.ts) (compiled with `--target wasm32 --emit-dts build/test/wordings/nl4033_store_loader_name.d.ts`):
+
+```ts
+// The loader answers the page's reads of `memory` itself, so a class of that name has no place.
+import { Rt, Signal, signal } from "nish/signals"
+
+export class memory {
+  readonly count: Signal<i32>
+
+  constructor(rt: Rt) {
+    this.count = signal(rt, 0)
+  }
+}
+```
+
+```log
+`memory` is the name of a member the wasm loader has of its own, and the page reaches a store class under the name of the class, so the loader would answer two things named `memory`; rename the class
+```
+
+## NL4034
+
+The message of an error contains:
+
+```log
+…` cannot be exported from a program that loads `nish/threads` or `nish:region`: the page's stores are kept in root storage, which could be left pointing into an arena a thread or a region frees — keep that work in a program of its own
+```
+
+[`nl4034_store_region.ts`](https://github.com/amritk/nish/blob/main/tests/wordings/nl4034_store_region.ts) (compiled with `--target wasm32 --emit-dts build/test/wordings/nl4034_store_region.d.ts`):
+
+```ts
+// A region is an arena of its own, and the store's root storage outlives every arena but the heap's.
+import { Rt, Signal, signal } from "nish/signals"
+import { free, region } from "nish:region"
+
+class Box {
+  size: i32 = 7
+}
+
+const make = (): Box => new Box()
+
+export const use = (): i32 => {
+  const boxes = region(make)
+  free(boxes)
+  return 1
+}
+
+export class Counter {
+  readonly count: Signal<i32>
+
+  constructor(rt: Rt) {
+    this.count = signal(rt, 0)
+  }
+}
+```
+
+```log
+The store class `Counter` cannot be exported from a program that loads `nish/threads` or `nish:region`: the page's stores are kept in root storage, which could be left pointing into an arena a thread or a region frees — keep that work in a program of its own
+```
+
+[`nl4034_store_threads.ts`](https://github.com/amritk/nish/blob/main/tests/wordings/nl4034_store_threads.ts) (compiled with `--target wasm32 --emit-dts build/test/wordings/nl4034_store_threads.d.ts`):
+
+```ts
+// The refusal is the program's: no field of the store names what `nish/threads` exports.
+import { Rt, Signal, signal } from "nish/signals"
+import { AtomicI32 } from "nish/threads"
+
+export const use = (): i32 => {
+  const seen = new AtomicI32(0)
+  return seen.load()
+}
+
+export class Counter {
+  readonly count: Signal<i32>
+
+  constructor(rt: Rt) {
+    this.count = signal(rt, 0)
+  }
+}
+```
+
+```log
+The store class `Counter` cannot be exported from a program that loads `nish/threads` or `nish:region`: the page's stores are kept in root storage, which could be left pointing into an arena a thread or a region frees — keep that work in a program of its own
+```
+
+## NL4035
+
+The message of an error contains:
+
+```log
+…` is `private` or `protected`, and the page creates a store by calling it: make it public, or do not export the class
+```
+
+[`nl4035_store_private_constructor.ts`](https://github.com/amritk/nish/blob/main/tests/wordings/nl4035_store_private_constructor.ts) (compiled with `--target wasm32 --emit-dts build/test/wordings/nl4035_store_private_constructor.d.ts`):
+
+```ts
+// The page calls the constructor, which `private` keeps for the class itself.
+import { Rt, Signal, signal } from "nish/signals"
+
+export class Counter {
+  readonly count: Signal<i32>
+
+  private constructor(rt: Rt) {
+    this.count = signal(rt, 0)
+  }
+}
+```
+
+```log
+The constructor of the store class `Counter` is `private` or `protected`, and the page creates a store by calling it: make it public, or do not export the class
+```
+
+## NL4036
+
+The message of an error contains:
+
+```log
+…`, and the page can pass a number outside that range: take an `i32` and enter the range in the body, behind a guard
+```
+
+[`nl4036_store_ranged_parameter.ts`](https://github.com/amritk/nish/blob/main/tests/wordings/nl4036_store_ranged_parameter.ts) (compiled with `--target wasm32 --emit-dts build/test/wordings/nl4036_store_ranged_parameter.d.ts`):
+
+```ts
+// The page sends any i32, and nothing but a panic could refuse one outside the range.
+import { Rt, Signal, signal } from "nish/signals"
+
+export class Counter {
+  readonly count: Signal<i32>
+
+  constructor(rt: Rt) {
+    this.count = signal(rt, 0)
+  }
+
+  put(percent: integer<0, 100>): void {
+    this.count.set(percent)
+  }
+}
+```
+
+```log
+Method `put` of the store class `Counter` takes `percent` as `integer<0, 100>`, and the page can pass a number outside that range: take an `i32` and enter the range in the body, behind a guard
 ```

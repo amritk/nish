@@ -253,8 +253,8 @@ const QPACK_STRING_PAST_LIMIT: i32 = -1
 
 /**
  * Appendix A's names, by index. A `switch` rather than a table because a
- * module constant cannot be an array
- * ([LANGUAGE.md](../../docs/LANGUAGE.md#module-constants)). Entries that
+ * constant table holds numbers, not strings
+ * ([LANGUAGE.md](../../docs/LANGUAGE.md#constant-tables)). Entries that
  * share a name share an arm.
  */
 const qpackStaticName = (index: i32): string => {
@@ -575,6 +575,26 @@ const qpackStaticValue = (index: i32): string => {
       return ""
   }
 }
+
+/**
+ * The lowest index whose name in Appendix A has `n` bytes, by `n`, or -1. With
+ * `QPACK_STATIC_NEXT` it lets `encodeLine` compare a name with the entries of
+ * its own length only. Both repeat what `qpackStaticName` says, so the
+ * `net_qpack` tests encode every entry and fail on one the two do not reach.
+ */
+const QPACK_STATIC_FIRST: readonly i32[] = [
+  -1, -1, -1, 2, 6, 1, 5, 13, 12, 87, 0, -1, 44, 9, 4, 31, 42, 8, -1, 3, -1, -1, 61, 85, -1, 56, -1, 35, 33,
+  79, 80, -1, 73,
+]
+
+/** The next index after this one whose name is as long, by index, or -1: always a higher index, so a walk ends. */
+const QPACK_STATIC_NEXT: readonly i32[] = [
+  14, 55, -1, 93, -1, 29, 7, 11, -1, 10, 32, 59, 89, 15, 86, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27,
+  28, 63, 30, 90, 72, 36, 34, 75, -1, 37, 38, 39, 40, 41, 84, 43, 62, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54,
+  -1, -1, 57, 58, 94, 60, -1, -1, -1, 64, 65, 66, 67, 68, 69, 70, 71, 83, 96, 74, -1, 76, 77, 78, -1, 81, -1,
+  82, -1, 91, -1, -1, 95, 88, -1, -1, 92, -1, -1, -1, -1, -1, 97, 98, -1,
+]
+
 /** Whether `buf[off, off + len)` lies inside `buf`: anything else answers `QPACK_BAD_WINDOW`. */
 const qpackWindowFits = (buf: u8[], off: i32, len: i32): boolean => {
   const size: i32 = toI32(buf.length)
@@ -1606,7 +1626,13 @@ export class QpackEncoder {
     huffman: boolean
   ): void {
     let nameIndex: i32 = -1
-    for (let i: i32 = 0; i < QPACK_STATIC_LENGTH; i += 1) {
+    // Rising indexes, and every one whose name could match: what a walk of the whole table finds.
+    // 33 is the first table's length, spelled out for the bounds prover.
+    let i: i32 = -1
+    if (nameLen >= 0 && nameLen < 33) {
+      i = QPACK_STATIC_FIRST[nameLen]
+    }
+    while (i >= 0 && i < QPACK_STATIC_LENGTH) {
       if (qpackSameText(name, nameOff, nameLen, qpackStaticName(i))) {
         if (!neverIndexed && qpackSameText(value, valueOff, valueLen, qpackStaticValue(i))) {
           qpackPushInteger(out, 192, 63, toU64(i))
@@ -1621,6 +1647,7 @@ export class QpackEncoder {
           break
         }
       }
+      i = QPACK_STATIC_NEXT[i]
     }
     // Never taken: `encodeField` checked both windows and `encodeWholeField`
     // passes whole arrays. Checked here, before the first byte goes out, so
