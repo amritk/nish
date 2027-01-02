@@ -693,6 +693,11 @@
       "file": "std/net/websocket.ts",
       "line": 1109,
       "reason": "Equivalent: these guards run before the decode, which answers the same without them: base64StdPadDecodedLength answers -1 for a negative start and for a range past the end of the text, and with end - start at 24 a negative end means a negative start. They are for the compiler's prover."
+    },
+    {
+      "file": "std/net/websocket.ts",
+      "line": 1110,
+      "reason": "Equivalent through websocketKeyIsValid, which has checked that the key is 24 characters long and passes a start of 0. WsAcceptKey, which passes other spans, is out of scope."
     }
   ]
 }

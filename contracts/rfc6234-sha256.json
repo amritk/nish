@@ -10,7 +10,7 @@
     {
       "id": "rfc6234-sha256",
       "path": "../specs/rfc6234-sha256.xml",
-      "sha256": "22129cbf5adb5ea4db3caf6c29d5c1be1ab95ed262bf55fda172cc1833a920af"
+      "sha256": "ff016ce74a59c4d66b81a2bcc90fa68ee38cbb97b6d336138f003691efabf569"
     },
     {
       "id": "rfc6234",
@@ -282,6 +282,26 @@
       ],
       "expect": {
         "hex": "97dbca7df46d62c8a422c941dd7e835b8ad3361763f7e9b2d95f4f0da6e1ccbc"
+      }
+    },
+    {
+      "kind": "vector",
+      "id": "SHA-256-PAD",
+      "title": "the longest message whose padding fits in its own block",
+      "covers": ["R-SHA256-OUT"],
+      "source": {
+        "command": "python3 -c 'import hashlib; print(hashlib.sha256(b\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\").hexdigest())'"
+      },
+      "section": "7",
+      "sectionSource": "rfc6234-sha256",
+      "call": "sha256",
+      "args": [
+        {
+          "ascii": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        }
+      ],
+      "expect": {
+        "hex": "9f4390f8d30c2dd92ec9f095b65e2b9ae9b0a925a5258e241c9f1e910f734318"
       }
     },
     {
@@ -822,6 +842,174 @@
           "args": [],
           "expect": {
             "hex": "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
+          }
+        }
+      ]
+    },
+    {
+      "kind": "sequence",
+      "id": "SEQ-EMPTY",
+      "title": "a hasher that is given nothing",
+      "covers": ["R-SHA256-OUT"],
+      "call": "Sha256",
+      "args": [],
+      "steps": [
+        {
+          "id": "SEQ-EMPTY-OUT",
+          "title": "the digest of the empty message",
+          "source": {
+            "command": "python3 -c 'import hashlib; print(hashlib.sha256(bytes.fromhex(\"\")).hexdigest())'"
+          },
+          "section": "7",
+          "sectionSource": "rfc6234-sha256",
+          "call": "digest",
+          "args": [],
+          "expect": {
+            "hex": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+          }
+        }
+      ]
+    },
+    {
+      "kind": "sequence",
+      "id": "SEQ-PIECES",
+      "title": "windows that stop before the end of their array, the later ones into a block already begun",
+      "covers": ["R-SHA256-OUT"],
+      "call": "Sha256",
+      "args": [],
+      "steps": [
+        {
+          "id": "SEQ-PIECES-1",
+          "title": "the first byte",
+          "source": {
+            "command": "python3 -c 'd = bytes.fromhex(\"616263\"); off = 0; size = 1; done = False; ends = range(len(d) + True); print(str(not done and off in ends and off + size in ends[off:]).lower())'"
+          },
+          "section": "7",
+          "sectionSource": "rfc6234-sha256",
+          "call": "update",
+          "args": [
+            {
+              "hex": "616263"
+            },
+            {
+              "int": 0
+            },
+            {
+              "int": 1
+            }
+          ],
+          "expect": {
+            "bool": true
+          }
+        },
+        {
+          "id": "SEQ-PIECES-2",
+          "title": "the second byte, and not the one after it",
+          "source": {
+            "command": "python3 -c 'd = bytes.fromhex(\"616263\"); off = 1; size = 1; done = False; ends = range(len(d) + True); print(str(not done and off in ends and off + size in ends[off:]).lower())'"
+          },
+          "section": "7",
+          "sectionSource": "rfc6234-sha256",
+          "call": "update",
+          "args": [
+            {
+              "hex": "616263"
+            },
+            {
+              "int": 1
+            },
+            {
+              "int": 1
+            }
+          ],
+          "expect": {
+            "bool": true
+          }
+        },
+        {
+          "id": "SEQ-PIECES-3",
+          "title": "the last byte",
+          "source": {
+            "command": "python3 -c 'd = bytes.fromhex(\"616263\"); off = 2; size = 1; done = False; ends = range(len(d) + True); print(str(not done and off in ends and off + size in ends[off:]).lower())'"
+          },
+          "section": "7",
+          "sectionSource": "rfc6234-sha256",
+          "call": "update",
+          "args": [
+            {
+              "hex": "616263"
+            },
+            {
+              "int": 2
+            },
+            {
+              "int": 1
+            }
+          ],
+          "expect": {
+            "bool": true
+          }
+        },
+        {
+          "id": "SEQ-PIECES-OUT",
+          "title": "the digest of \"abc\"",
+          "source": {
+            "command": "python3 -c 'import hashlib; print(hashlib.sha256(bytes.fromhex(\"616263\")).hexdigest())'"
+          },
+          "section": "7",
+          "sectionSource": "rfc6234-sha256",
+          "call": "digest",
+          "args": [],
+          "expect": {
+            "hex": "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
+          }
+        }
+      ]
+    },
+    {
+      "kind": "sequence",
+      "id": "SEQ-SHORT",
+      "title": "a window one byte short of a block, in an array that holds the whole block",
+      "covers": ["R-SHA256-OUT"],
+      "call": "Sha256",
+      "args": [],
+      "steps": [
+        {
+          "id": "SEQ-SHORT-1",
+          "title": "all but the last byte",
+          "source": {
+            "command": "python3 -c 'd = bytes.fromhex(\"0102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f202122232425262728292a2b2c2d2e2f303132333435363738393a3b3c3d3e3f40\"); off = 0; size = 63; done = False; ends = range(len(d) + True); print(str(not done and off in ends and off + size in ends[off:]).lower())'"
+          },
+          "section": "7",
+          "sectionSource": "rfc6234-sha256",
+          "call": "update",
+          "args": [
+            {
+              "hex": "0102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f202122232425262728292a2b2c2d2e2f303132333435363738393a3b3c3d3e3f40"
+            },
+            {
+              "int": 0
+            },
+            {
+              "int": 63
+            }
+          ],
+          "expect": {
+            "bool": true
+          }
+        },
+        {
+          "id": "SEQ-SHORT-OUT",
+          "title": "the digest without the last byte",
+          "source": {
+            "command": "python3 -c 'import hashlib; print(hashlib.sha256(bytes.fromhex(\"0102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f202122232425262728292a2b2c2d2e2f303132333435363738393a3b3c3d3e3f\")).hexdigest())'"
+          },
+          "section": "7",
+          "sectionSource": "rfc6234-sha256",
+          "call": "digest",
+          "args": [],
+          "expect": {
+            "hex": "7018ebfc63acba9d5c72a3d468176cf6944d46c60d15bfbc925a5cecb2e36cf8"
           }
         }
       ]

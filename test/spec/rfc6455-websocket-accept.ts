@@ -6,7 +6,7 @@
 // parentheses; every requirement's text is quoted above its checks.
 // Property samples were chosen by the solver (boundaries) and a seeded PRNG.
 //
-// vector-contract-sha256: e63009fb5dd4c6327e4ae165ee12479a23997bfeb8a3217b503260a85b94d3d5
+// vector-contract-sha256: bf203808c760727cb5281be4d81b8a5fcb7bef33c594e0f7f5ef7a9e65c0b516
 
 import { Suite } from "nish/testing";
 import { base64StdPadEncode } from "nish/crypto/base64url";

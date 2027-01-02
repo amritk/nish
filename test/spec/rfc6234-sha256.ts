@@ -6,7 +6,7 @@
 // parentheses; every requirement's text is quoted above its checks.
 // Property samples were chosen by the solver (boundaries) and a seeded PRNG.
 //
-// vector-contract-sha256: 717cc65517beff3c15f2b3ea055f39ea64c64c1a149543af7ac406b1c4d6cc78
+// vector-contract-sha256: 7df681813e4fc45dcf3f886844ee4614f039816be7d15b8d491f7efbf4af3b50
 
 import { Suite } from "nish/testing";
 import { Sha256, sha256 } from "nish/crypto/sha256";
@@ -364,6 +364,15 @@ const clause_SHA_256_8 = (t: Suite): boolean => t.eqStr("[SHA-256-8] RFC 6234 §
 const clause_SHA_256_10 = (t: Suite): boolean => t.eqStr("[SHA-256-10] RFC 6234 §8.5: SHA-256 test 10, 163 bytes (R-SHA256-OUT, R-DRIVER)", hexOf(sha256(unhex("8326754e2277372f4fc12b20527afef04d8a056971b11ad57123a7c137760000d7bef6f3c1f7a9083aa39d810db310777dab8b1e7f02b84a26c773325f8b2374de7a4b5a58cb5c5cf35bcee6fb946e5bd694fa593a8beb3f9d6592ecedaa66ca82a29d0c51bcf9336230e5d784e4c0a43f8d79a30a165cbabe452b774b9c7109a97d138f129228966f6c0adc106aad5a9fdd30825769b2c671af6759df28eb393d54d6"))), "97dbca7df46d62c8a422c941dd7e835b8ad3361763f7e9b2d95f4f0da6e1ccbc");
 
 /**
+ * the longest message whose padding fits in its own block
+ *
+ * R-SHA256-OUT — RFC 6234 §6.2, DEFINITION:
+ *   For SHA-256, this is the concatenation of all of H(N)0, H(N)1, through
+ *   H(N)7.
+ */
+const clause_SHA_256_PAD = (t: Suite): boolean => t.eqStr("[SHA-256-PAD] the longest message whose padding fits in its own block (R-SHA256-OUT)", hexOf(sha256(unhex("61616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161"))), "9f4390f8d30c2dd92ec9f095b65e2b9ae9b0a925a5258e241c9f1e910f734318");
+
+/**
  * RFC 6234 §8.5: test 10 through Sha256, a piece that ends a block and one that fills a block from inside it
  *
  * R-SHA256-OUT — RFC 6234 §6.2, DEFINITION:
@@ -591,6 +600,91 @@ const clause_SEQ_STATE = (t: Suite): boolean => {
 };
 
 /**
+ * a hasher that is given nothing
+ *
+ * R-SHA256-OUT — RFC 6234 §6.2, DEFINITION:
+ *   For SHA-256, this is the concatenation of all of H(N)0, H(N)1, through
+ *   H(N)7.
+ */
+const clause_SEQ_EMPTY = (t: Suite): boolean => {
+  const seq_o: Sha256 = new Sha256();
+  // 1. SEQ-EMPTY-OUT: the digest of the empty message
+  const seq_1_got: string = hexOf(seq_o.digest());
+  const seq_1_want: string = "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855";
+  if (seq_1_got !== seq_1_want) {
+    const seq_at: string = "step 1 of 1 (SEQ-EMPTY-OUT), .digest()";
+    return t.fail("[SEQ-EMPTY] a hasher that is given nothing (R-SHA256-OUT)", `${seq_at}: expected ${seq_1_want}, got ${seq_1_got}`);
+  }
+  return t.pass("[SEQ-EMPTY] a hasher that is given nothing (R-SHA256-OUT)");
+};
+
+/**
+ * windows that stop before the end of their array, the later ones into a block already begun
+ *
+ * R-SHA256-OUT — RFC 6234 §6.2, DEFINITION:
+ *   For SHA-256, this is the concatenation of all of H(N)0, H(N)1, through
+ *   H(N)7.
+ */
+const clause_SEQ_PIECES = (t: Suite): boolean => {
+  const seq_o: Sha256 = new Sha256();
+  // 1. SEQ-PIECES-1: the first byte
+  const seq_1_got: string = `${seq_o.update(unhex("616263"), 0, 1)}`;
+  const seq_1_want: string = "true";
+  if (seq_1_got !== seq_1_want) {
+    const seq_at: string = "step 1 of 4 (SEQ-PIECES-1), .update(0x616263, 0, 1)";
+    return t.fail("[SEQ-PIECES] windows that stop before the end of their array, the later ones into a block already begun (R-SHA256-OUT)", `${seq_at}: expected ${seq_1_want}, got ${seq_1_got}`);
+  }
+  // 2. SEQ-PIECES-2: the second byte, and not the one after it
+  const seq_2_got: string = `${seq_o.update(unhex("616263"), 1, 1)}`;
+  const seq_2_want: string = "true";
+  if (seq_2_got !== seq_2_want) {
+    const seq_at: string = "step 2 of 4 (SEQ-PIECES-2), .update(0x616263, 1, 1)";
+    return t.fail("[SEQ-PIECES] windows that stop before the end of their array, the later ones into a block already begun (R-SHA256-OUT)", `${seq_at}: expected ${seq_2_want}, got ${seq_2_got}`);
+  }
+  // 3. SEQ-PIECES-3: the last byte
+  const seq_3_got: string = `${seq_o.update(unhex("616263"), 2, 1)}`;
+  const seq_3_want: string = "true";
+  if (seq_3_got !== seq_3_want) {
+    const seq_at: string = "step 3 of 4 (SEQ-PIECES-3), .update(0x616263, 2, 1)";
+    return t.fail("[SEQ-PIECES] windows that stop before the end of their array, the later ones into a block already begun (R-SHA256-OUT)", `${seq_at}: expected ${seq_3_want}, got ${seq_3_got}`);
+  }
+  // 4. SEQ-PIECES-OUT: the digest of "abc"
+  const seq_4_got: string = hexOf(seq_o.digest());
+  const seq_4_want: string = "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad";
+  if (seq_4_got !== seq_4_want) {
+    const seq_at: string = "step 4 of 4 (SEQ-PIECES-OUT), .digest()";
+    return t.fail("[SEQ-PIECES] windows that stop before the end of their array, the later ones into a block already begun (R-SHA256-OUT)", `${seq_at}: expected ${seq_4_want}, got ${seq_4_got}`);
+  }
+  return t.pass("[SEQ-PIECES] windows that stop before the end of their array, the later ones into a block already begun (R-SHA256-OUT)");
+};
+
+/**
+ * a window one byte short of a block, in an array that holds the whole block
+ *
+ * R-SHA256-OUT — RFC 6234 §6.2, DEFINITION:
+ *   For SHA-256, this is the concatenation of all of H(N)0, H(N)1, through
+ *   H(N)7.
+ */
+const clause_SEQ_SHORT = (t: Suite): boolean => {
+  const seq_o: Sha256 = new Sha256();
+  // 1. SEQ-SHORT-1: all but the last byte
+  const seq_1_got: string = `${seq_o.update(unhex("0102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f202122232425262728292a2b2c2d2e2f303132333435363738393a3b3c3d3e3f40"), 0, 63)}`;
+  const seq_1_want: string = "true";
+  if (seq_1_got !== seq_1_want) {
+    const seq_at: string = "step 1 of 2 (SEQ-SHORT-1), .update(0x0102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f202122232425262728292a2b2c2d2e2f303132333435363738393a3b3c3d3e3f40, 0, 63)";
+    return t.fail("[SEQ-SHORT] a window one byte short of a block, in an array that holds the whole block (R-SHA256-OUT)", `${seq_at}: expected ${seq_1_want}, got ${seq_1_got}`);
+  }
+  // 2. SEQ-SHORT-OUT: the digest without the last byte
+  const seq_2_got: string = hexOf(seq_o.digest());
+  const seq_2_want: string = "7018ebfc63acba9d5c72a3d468176cf6944d46c60d15bfbc925a5cecb2e36cf8";
+  if (seq_2_got !== seq_2_want) {
+    const seq_at: string = "step 2 of 2 (SEQ-SHORT-OUT), .digest()";
+    return t.fail("[SEQ-SHORT] a window one byte short of a block, in an array that holds the whole block (R-SHA256-OUT)", `${seq_at}: expected ${seq_2_want}, got ${seq_2_got}`);
+  }
+  return t.pass("[SEQ-SHORT] a window one byte short of a block, in an array that holds the whole block (R-SHA256-OUT)");
+};
+
+/**
  * sha256 gives 32 bytes for any message
  *
  * R-DIGEST — RFC 6234 §1, DEFINITION:
@@ -790,10 +884,14 @@ export const main = (): i32 => {
   ran = `${ran}${clause_SHA_256_6(t) ? "1" : "0"}`;
   ran = `${ran}${clause_SHA_256_8(t) ? "1" : "0"}`;
   ran = `${ran}${clause_SHA_256_10(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_SHA_256_PAD(t) ? "1" : "0"}`;
   ran = `${ran}${clause_SEQ_10_A(t) ? "1" : "0"}`;
   ran = `${ran}${clause_SEQ_10_B(t) ? "1" : "0"}`;
   ran = `${ran}${clause_SEQ_WINDOW(t) ? "1" : "0"}`;
   ran = `${ran}${clause_SEQ_STATE(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_SEQ_EMPTY(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_SEQ_PIECES(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_SEQ_SHORT(t) ? "1" : "0"}`;
   ran = `${ran}${clause_P_LEN_256(t) ? "1" : "0"}`;
   ran = `${ran}${clause_P_CHUNK(t) ? "1" : "0"}`;
   const code: i32 = t.done();

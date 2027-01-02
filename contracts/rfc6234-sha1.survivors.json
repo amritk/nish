@@ -57,16 +57,6 @@
     },
     {
       "file": "std/crypto/sha1.ts",
-      "line": 185,
-      "reason": "Not equivalent, and out of a vector's reach where it writes a digest: tests/link/crypto_sha1 fails for the mutants the SEQ-RANGE rows leave."
-    },
-    {
-      "file": "std/crypto/sha1.ts",
-      "line": 188,
-      "reason": "Out of a vector's reach: the digest goes to a buffer the caller passes, and a row cannot read one a method writes (amritk/vector#278, amritk/vector#290). tests/link/crypto_sha1 fails for every mutant of the line."
-    },
-    {
-      "file": "std/crypto/sha1.ts",
       "line": 194,
       "reason": "Out of a vector's reach: the digest goes to a buffer the caller passes, and a row cannot read one a method writes (amritk/vector#278, amritk/vector#290). tests/link/crypto_sha1 fails for every mutant of the line."
     },

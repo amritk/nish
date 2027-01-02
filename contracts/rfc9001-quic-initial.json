@@ -1,5 +1,5 @@
 {
-  "$schema": "../build/vector/schemas/rfc-contract.json",
+  "$schema": "../../../../../../../home/user/nish/build/vector/schemas/rfc-contract.json",
   "contract": "rfc9001-quic-initial",
   "source": {
     "title": "nish/net/quic-packet — QUIC key update, sealing and Retry integrity",
@@ -3057,6 +3057,11 @@
     },
     {
       "file": "std/net/quic-packet.ts",
+      "line": 1317,
+      "reason": "Equivalent: the mutant leaves out only the first operand, keyLength === 0, and an AEAD with no key length holds no expanded keys, so line 1325 refuses it."
+    },
+    {
+      "file": "std/net/quic-packet.ts",
       "line": 1318,
       "reason": "Equivalent: an AEAD with no key length holds no expanded keys, so line 1325 refuses it."
     },
@@ -3089,6 +3094,11 @@
       "file": "std/net/quic-packet.ts",
       "line": 1834,
       "reason": "The branch above it is the only one a row reaches: tests/link/net_quic_packet reaches it with expanded AES keys, which a row cannot write."
+    },
+    {
+      "file": "std/net/quic-packet.ts",
+      "line": 1879,
+      "reason": "Equivalent through quicSealPacket: the mutant leaves out only the first operand, start < 0, and quicSealPacket passes a start of 0. quicSealInPlace's own callers are out of scope."
     },
     {
       "file": "std/net/quic-packet.ts",
@@ -3184,6 +3194,11 @@
       "file": "std/net/quic-packet.ts",
       "line": 1958,
       "reason": "The wipe clears a buffer no output reads. tests/wipes/quic.js pins quicSealInPlace's 13 wipes under -O2."
+    },
+    {
+      "file": "std/net/quic-packet.ts",
+      "line": 1959,
+      "reason": "Equivalent: line 1948 is always true, so this refusal never runs."
     },
     {
       "file": "std/net/quic-packet.ts",
