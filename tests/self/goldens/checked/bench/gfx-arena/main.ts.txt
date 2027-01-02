@@ -3541,6 +3541,7 @@ const NISHGFX_UI_TEXTURES: i32 = 16 [exported]
 const NISHGFX_UI_QUAD_BYTES: i32 = 128 [exported]
 const NISHGFX_UI_QUADS_MAX: i32 = 65536 [exported]
 const NISHGFX_UI_FRAME_MAX: i32 = 65536 [exported]
+const NISHGFX_UI_BATCHES: i32 = 256 [exported]
 const NISHGFX_CREATED_BUFFERS: i32 = 0 [exported]
 const NISHGFX_CREATED_TEXTURES: i32 = 1 [exported]
 const NISHGFX_COMPUTE_STORAGES: i32 = 8 [exported]
@@ -4084,11 +4085,10 @@ function nishgfx_pass_end(pass: NishGfxPass): void -> @nishgfx_pass_end [exporte
   sharedWrite: foreign
   pointer pass: size=0 writesThrough=true captured=false
   stackSites=0 stackLocals=0
-function nishgfx_ui_begin(device: NishGfxDevice, view: NishGfxView | null): void -> @nishgfx_ui_begin [exported]
+function nishgfx_ui_begin(device: NishGfxDevice): void -> @nishgfx_ui_begin [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: foreign
   pointer device: size=0 writesThrough=true captured=false
-  pointer view: size=0 writesThrough=true captured=false
   stackSites=0 stackLocals=0
 function nishgfx_ui_open(wgsl: readonly u8[], len: u64, used: u64, format: u32, quads: u32, frame_bytes: u32): i32 -> @nishgfx_ui_open [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
@@ -4103,6 +4103,12 @@ function nishgfx_ui_texture_write(slot: u32, x: u32, y: u32, width: u32, height:
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: foreign
   pointer data: size=0 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+function nishgfx_ui_draw(device: NishGfxDevice, view: NishGfxView, backdrop: u32): i32 -> @nishgfx_ui_draw [exported]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: foreign
+  pointer device: size=0 writesThrough=true captured=false
+  pointer view: size=0 writesThrough=true captured=false
   stackSites=0 stackLocals=0
 function nishgfx_offscreen_create(device: NishGfxDevice, width: u32, height: u32): NishGfxOffscreen | null -> @nishgfx_offscreen_create [exported]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
@@ -5147,6 +5153,7 @@ import NishGfxView from "nish/gpu/sys" -> struct NishGfxView
 import nishgfx_offscreen_view from "nish/gpu/sys" -> function @nishgfx_offscreen_view
 import nishgfx_surface_acquire from "nish/gpu/sys" -> function @nishgfx_surface_acquire
 import nishgfx_ui_begin from "nish/gpu/sys" -> function @nishgfx_ui_begin
+import nishgfx_ui_draw from "nish/gpu/sys" -> function @nishgfx_ui_draw
 import nishgfx_ui_open from "nish/gpu/sys" -> function @nishgfx_ui_open
 import nishgfx_ui_texture from "nish/gpu/sys" -> function @nishgfx_ui_texture
 import nishgfx_ui_texture_write from "nish/gpu/sys" -> function @nishgfx_ui_texture_write
@@ -5191,7 +5198,7 @@ function nishgfx_ui_frame(data: f32[], len: u64, floats: u32): i32 -> @nishgfx_u
   sharedWrite: foreign
   pointer data: size=0 writesThrough=true captured=false
   stackSites=0 stackLocals=0
-function nishgfx_ui_draw(backdrop: u32, batches: i32[], len: u64, count: u32): i32 -> @nishgfx_ui_draw
+function nishgfx_ui_batches(batches: i32[], len: u64, count: u32): i32 -> @nishgfx_ui_batches
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: foreign
   pointer batches: size=0 writesThrough=true captured=false
@@ -5219,13 +5226,14 @@ function writePart(bytes: u8[], at: integer<0, 6138>, across: i32): void -> @nis
   calls: nish.larger nishgfx_ui_texture_write
   pointer bytes: size=0 writesThrough=false captured=false passedTo=nishgfx_ui_texture_write#5
   stackSites=0 stackLocals=0
-  callee +0:3 nishgfx_ui_texture_write -> @nishgfx_ui_texture_write
-  callee +1:11 larger -> @nish.larger
-  callee +2:11 larger -> @nish.larger
-  callee +3:11 larger -> @nish.larger
-  callee +4:11 larger -> @nish.larger
-  callee +5:11 larger -> @nish.larger
-  callee +8:11 larger -> @nish.larger
+  local +0:9 slot: u32 (const)
+  local +1:9 x: u32 (const)
+  local +2:9 y: u32 (const)
+  local +3:9 down: u32 (const)
+  callee +3:22 larger -> @nish.larger
+  local +4:9 begin: u64 (const)
+  callee +5:3 nishgfx_ui_texture_write -> @nishgfx_ui_texture_write
+  callee +5:46 larger -> @nish.larger
 function writeQuads(quads: f32[], count: i32): void -> @nish.writeQuads
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:3
@@ -5240,13 +5248,13 @@ function writeFrame(clips: f32[], floats: i32): void -> @nish.writeFrame
   pointer clips: size=0 writesThrough=true captured=false passedTo=nishgfx_ui_frame#0
   stackSites=0 stackLocals=0
   callee +0:3 nishgfx_ui_frame -> @nishgfx_ui_frame
-function drawBatches(batches: i32[], count: i32): i32 -> @nish.drawBatches
+function writeBatches(batches: i32[], count: i32): void -> @nish.writeBatches
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:3
-  calls: nishgfx_ui_draw
-  pointer batches: size=0 writesThrough=true captured=false passedTo=nishgfx_ui_draw#1
+  calls: nishgfx_ui_batches
+  pointer batches: size=0 writesThrough=true captured=false passedTo=nishgfx_ui_batches#0
   stackSites=0 stackLocals=0
-  callee +0:3 nishgfx_ui_draw -> @nishgfx_ui_draw
+  callee +0:3 nishgfx_ui_batches -> @nishgfx_ui_batches
 function UiPass.open(this: UiPass, gpu: GpuContext, format: i32, isPlain: boolean): void -> @nish.UiPass.open [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
@@ -5299,7 +5307,7 @@ function UiPass.upload(this: UiPass, gpu: GpuContext): void -> @nish.UiPass.uplo
 function UiPass.submit(this: UiPass, gpu: GpuContext, target: RenderTarget): i32 -> @nish.UiPass.submit [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
-  calls: nish.UiPass.hasFrame nish.UiPass.write nish.drawBatches nish.within nish.writeFrame nish.writeQuads nishgfx_offscreen_view nishgfx_surface_acquire nishgfx_ui_begin
+  calls: nish.UiPass.hasFrame nish.UiPass.write nish.within nish.writeBatches nish.writeFrame nish.writeQuads nishgfx_offscreen_view nishgfx_surface_acquire nishgfx_ui_draw
   pointer this: size=16 writesThrough=true captured=false passedTo=nish.UiPass.hasFrame#0 nish.UiPass.write#0
   pointer gpu: size=56 writesThrough=false captured=false passedTo=nish.UiPass.write#1
   pointer target: size=24 writesThrough=false captured=false
@@ -5321,8 +5329,8 @@ function UiPass.submit(this: UiPass, gpu: GpuContext, target: RenderTarget): i32
   callee +12:66 nishgfx_surface_acquire -> @nishgfx_surface_acquire
   local +13:11 view: NishGfxView | null (const)
   callee +13:51 nishgfx_offscreen_view -> @nishgfx_offscreen_view
-  callee +17:5 nishgfx_ui_begin -> @nishgfx_ui_begin
-  callee +18:12 drawBatches -> @nish.drawBatches
+  callee +17:5 writeBatches -> @nish.writeBatches
+  callee +18:12 nishgfx_ui_draw -> @nishgfx_ui_draw
 function UiPass.constructor(this: UiPass): void -> @nish.UiPass.constructor [exported constructor]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=true sharedWrite=false
   pointer this: size=16 writesThrough=true captured=false
@@ -5358,6 +5366,9 @@ const UI_GPU_BATCH_COUNT: i32 = 7 [exported]
 const UI_GPU_UPLOAD_COUNT: i32 = 8 [exported]
 const UI_GPU_EDITION: i32 = 9 [exported]
 const UI_GPU_SHADER: i32 = 10 [exported]
+const UI_GPU_OWNER: i32 = 11 [exported]
+const UI_GPU_PAINTERS: i32 = 12 [exported]
+const UI_GPU_FILLED: i32 = 13 [exported]
 const UI_GPU: i32[] = new Array<i32>(16) [exported]
 const UI_GPU_QUADS: f32[] = new Array<f32>(524288) [exported]
 const UI_GPU_CLIPS: f32[] = new Array<f32>(12280) [exported]
@@ -5365,7 +5376,7 @@ const UI_GPU_BATCHES: i32[] = new Array<i32>(768) [exported]
 const UI_GPU_TEXTURES: i32[] = new Array<i32>(48) [exported]
 const UI_GPU_UPLOADS: i32[] = new Array<i32>(6144) [exported]
 const UI_GPU_BYTES: u8[] = new Array<u8>(1048576) [exported]
-const WGSL_UI: string = "\nstruct Frame { size: vec4<f32>, clips: array<vec4<f32>, 3069> }\n@group(0) @binding(0) var<uniform> frame: Frame;\n@group(0) @binding(1) var glyphs: texture_2d<f32>;\n@group(0) @binding(2) var pictures: texture_2d<f32>;\nstruct Quad {\n  @builtin(position) at: vec4<f32>,\n  @location(0) @interpolate(flat) box: vec4<f32>,\n  @location(1) @interpolate(flat) radii: vec4<f32>,\n  @location(2) @interpolate(flat) more: vec4<f32>,\n  @location(3) @interpolate(flat) extra: vec4<f32>,\n  @location(4) @interpolate(flat) near: vec4<f32>,\n  @location(5) @interpolate(flat) next: vec4<f32>,\n  @location(6) @interpolate(flat) what: vec4<f32>,\n}\n@vertex\nfn vs(\n  @builtin(vertex_index) i: u32,\n  @location(0) edges: vec4<f32>,\n  @location(1) box: vec4<f32>,\n  @location(2) radii: vec4<f32>,\n  @location(3) more: vec4<f32>,\n  @location(4) extra: vec4<f32>,\n  @location(5) near: vec4<f32>,\n  @location(6) next: vec4<f32>,\n  @location(7) what: vec4<f32>,\n) -> Quad {\n  let x = select(edges.x, edges.z, i == 1u || i == 2u || i == 4u);\n  let y = select(edges.y, edges.w, i == 2u || i == 4u || i == 5u);\n  let at = vec4<f32>(2.0 * x / frame.size.x - 1.0, 1.0 - 2.0 * y / frame.size.y, 0.0, 1.0);\n  return Quad(at, box, radii, more, extra, near, next, what);\n}\nfn corner(across: f32, down: f32, radius: f32) -> f32 {\n  let p = vec2<f32>(radius - across, radius - down);\n  return select(-1.0, length(p), p.x > 0.0 && p.y > 0.0) - radius;\n}\nfn far(p: vec2<f32>, box: vec4<f32>, radii: vec4<f32>) -> f32 {\n  let a = p - box.xy;\n  let b = box.zw - p;\n  let out = -min(a, b);\n  var d = select(max(out.x, out.y), length(out), out.x > 0.0 && out.y > 0.0);\n  d = max(d, corner(a.x, a.y, radii.x));\n  d = max(d, corner(b.x, a.y, radii.y));\n  d = max(d, corner(b.x, b.y, radii.z));\n  return max(d, corner(a.x, b.y, radii.w));\n}\nfn covered(d: f32) -> f32 { return clamp(0.5 - d, 0.0, 1.0); }\nfn inside(p: vec2<f32>, box: vec4<f32>, radii: vec4<f32>) -> f32 {\n  if (box.z <= box.x || box.w <= box.y) { return 0.0; }\n  return covered(far(p, box, radii));\n}\nfn dye(c: vec2<f32>) -> vec4<f32> {\n  let hi = u32(c.x);\n  let lo = u32(c.y);\n  let v = vec4<f32>(f32(hi & 255u), f32(lo >> 8u), f32(lo & 255u), f32(hi >> 8u)) / 255.0;\n  return vec4<f32>(v.rgb * v.a, v.a);\n}\nfn stop(q: Quad, i: i32) -> vec4<f32> {\n  if (i == 0) { return dye(q.near.xy); }\n  if (i == 1) { return dye(q.near.zw); }\n  if (i == 2) { return dye(q.next.xy); }\n  return dye(q.next.zw);\n}\nfn gradient(q: Quad, p: vec2<f32>) -> vec4<f32> {\n  let t = dot(p, q.more.xy) + q.more.z;\n  let count = i32(q.what.w);\n  var last = 0;\n  for (var i = 1; i < count; i++) {\n    if (t >= q.extra[i]) { last = i; }\n  }\n  let c = stop(q, last);\n  if (last + 1 >= count) { return c; }\n  let a = q.extra[last];\n  let b = q.extra[last + 1];\n  if (t <= a || b <= a) { return c; }\n  return mix(c, stop(q, last + 1), (t - a) / (b - a));\n}\nfn bend(down: f32, radius: f32) -> f32 {\n  let y = radius - down;\n  return select(0.0, radius - sqrt(max(radius * radius - y * y, 0.0)), y > 0.0);\n}\nfn erf(x: f32) -> f32 {\n  let a = abs(x);\n  let p = 1.0 + a * (0.278393 + a * (0.230389 + a * (0.000972 + a * 0.078108)));\n  let q = p * p;\n  return sign(x) * (1.0 - 1.0 / (q * q));\n}\nfn blurred(p: vec2<f32>, box: vec4<f32>, radii: vec4<f32>, sigma: f32) -> f32 {\n  let start = max(box.y, p.y - 3.0 * sigma);\n  let step = (min(box.w, p.y + 3.0 * sigma) - start) / 4.0;\n  if (step <= 0.0) { return 0.0; }\n  let k = 0.7071067811865476 / sigma;\n  var sum = 0.0;\n  for (var i = 0; i < 4; i++) {\n    let y = start + (f32(i) + 0.5) * step;\n    let left = box.x + max(bend(y - box.y, radii.x), bend(box.w - y, radii.w));\n    let right = box.z - max(bend(y - box.y, radii.y), bend(box.w - y, radii.z));\n    let across = 0.5 * (erf((p.x - left) * k) - erf((p.x - right) * k));\n    let d = y - p.y;\n    sum += across * exp(-d * d / (2.0 * sigma * sigma)) / (2.5066282746310002 * sigma) * step;\n  }\n  return clamp(sum, 0.0, 1.0);\n}\nfn arc(q: Quad, p: vec2<f32>) -> f32 {\n  let v = p - q.box.xy;\n  let away = length(v);\n  var d = away - q.box.z;\n  if (q.box.w > 0.0) { d = max(d, q.box.w - away); }\n  if (q.what.w == 0.0) {\n    let along = dot(v, q.more.xy);\n    let aside = abs(v.x * q.more.y - v.y * q.more.x);\n    let line = aside * q.more.z - along * q.more.w;\n    if (along * q.more.z + aside * q.more.w > 0.0) {\n      d = max(d, line);\n    } else {\n      d = max(d, select(-away, away, line > 0.0));\n    }\n  }\n  return covered(d);\n}\nfn ink(p: vec2<f32>, more: vec4<f32>) -> f32 {\n  let side = 1.0 / more.z;\n  let a = (p - 0.5 - more.xy) * side;\n  let b = a + side;\n  let start = vec2<i32>(clamp(floor(a), vec2<f32>(0.0), vec2<f32>(6.0, 7.0)));\n  let end = vec2<i32>(clamp(ceil(b), vec2<f32>(0.0), vec2<f32>(6.0, 7.0)));\n  var sum = 0.0;\n  for (var y = start.y; y < end.y; y++) {\n    let high = min(b.y, f32(y + 1)) - max(a.y, f32(y));\n    for (var x = start.x; x < end.x; x++) {\n      let wide = min(b.x, f32(x + 1)) - max(a.x, f32(x));\n      sum += high * wide * textureLoad(glyphs, vec2<i32>(i32(more.w) * 6 + x, y), 0).r;\n    }\n  }\n  return sum / (side * side);\n}\nfn taken(at: vec2<f32>) -> vec4<f32> {\n  let c = textureLoad(pictures, vec2<i32>(at), 0).bgra;\n  return vec4<f32>(c.rgb * c.a, c.a);\n}\nfn sample(q: Quad, p: vec2<f32>) -> vec4<f32> {\n  let count = q.more.zw;\n  let at = clamp((p - q.box.xy) * (count / (q.box.zw - q.box.xy)) - 0.5, vec2<f32>(0.0), count - 1.0);\n  let a = floor(at);\n  let b = min(a + 1.0, count - 1.0);\n  let k = at - a;\n  let top = mix(taken(q.more.xy + a), taken(q.more.xy + vec2<f32>(b.x, a.y)), k.x);\n  let low = mix(taken(q.more.xy + vec2<f32>(a.x, b.y)), taken(q.more.xy + b), k.x);\n  return mix(top, low, k.y);\n}\n@fragment\nfn fs(q: Quad) -> @location(0) vec4<f32> {\n  let p = q.at.xy;\n  let kind = i32(q.what.x);\n  var c = dye(q.near.xy);\n  var k = q.what.y;\n  switch (kind) {\n    case 0: { k *= inside(p, q.box, q.radii); }\n    case 1: { k *= inside(p, q.box, q.radii) - inside(p, q.more, q.extra); }\n    case 2: { k *= inside(p, q.box, q.radii); c = gradient(q, p); }\n    case 3: { k *= blurred(p, q.box, q.radii, q.more.x); }\n    case 4: { k *= arc(q, p); }\n    case 5: { k *= textureLoad(glyphs, vec2<i32>(floor(p) + q.more.xy), 0).r; }\n    case 6: { k *= ink(p, q.more); }\n    default: { k *= inside(p, q.box, q.radii); c = sample(q, p); }\n  }\n  var clip = u32(q.what.z);\n  while (clip > 0u) {\n    let at = clip * 3u - 3u;\n    k *= inside(p, frame.clips[at], frame.clips[at + 1u]);\n    clip = u32(frame.clips[at + 2u].x);\n  }\n  if (c.a <= 0.0 || k <= 0.0) { return vec4<f32>(0.0); }\n  return vec4<f32>(c.rgb / c.a, c.a * k);\n}\n" [exported]
+const WGSL_UI: string = "\nstruct Frame { size: vec4<f32>, clips: array<vec4<f32>, 3069> }\n@group(0) @binding(0) var<uniform> frame: Frame;\n@group(0) @binding(1) var glyphs: texture_2d<f32>;\n@group(0) @binding(2) var pictures: texture_2d<f32>;\nstruct Quad {\n  @builtin(position) at: vec4<f32>,\n  @location(0) @interpolate(flat) box: vec4<f32>,\n  @location(1) @interpolate(flat) radii: vec4<f32>,\n  @location(2) @interpolate(flat) more: vec4<f32>,\n  @location(3) @interpolate(flat) extra: vec4<f32>,\n  @location(4) @interpolate(flat) near: vec4<f32>,\n  @location(5) @interpolate(flat) next: vec4<f32>,\n  @location(6) @interpolate(flat) what: vec4<f32>,\n}\n@vertex\nfn vs(\n  @builtin(vertex_index) i: u32,\n  @location(0) edges: vec4<f32>,\n  @location(1) box: vec4<f32>,\n  @location(2) radii: vec4<f32>,\n  @location(3) more: vec4<f32>,\n  @location(4) extra: vec4<f32>,\n  @location(5) near: vec4<f32>,\n  @location(6) next: vec4<f32>,\n  @location(7) what: vec4<f32>,\n) -> Quad {\n  let x = select(edges.x, edges.z, i == 1u || i == 2u || i == 4u);\n  let y = select(edges.y, edges.w, i == 2u || i == 4u || i == 5u);\n  let at = vec4<f32>(2.0 * x / frame.size.x - 1.0, 1.0 - 2.0 * y / frame.size.y, 0.0, 1.0);\n  return Quad(at, box, radii, more, extra, near, next, what);\n}\nfn corner(across: f32, down: f32, radius: f32) -> f32 {\n  let p = vec2<f32>(radius - across, radius - down);\n  return select(-1.0, length(p), p.x > 0.0 && p.y > 0.0) - radius;\n}\nfn far(p: vec2<f32>, box: vec4<f32>, radii: vec4<f32>) -> f32 {\n  let a = p - box.xy;\n  let b = box.zw - p;\n  let out = -min(a, b);\n  var d = select(max(out.x, out.y), length(out), out.x > 0.0 && out.y > 0.0);\n  d = max(d, corner(a.x, a.y, radii.x));\n  d = max(d, corner(b.x, a.y, radii.y));\n  d = max(d, corner(b.x, b.y, radii.z));\n  return max(d, corner(a.x, b.y, radii.w));\n}\nfn covered(d: f32) -> f32 { return clamp(0.5 - d, 0.0, 1.0); }\nfn inside(p: vec2<f32>, box: vec4<f32>, radii: vec4<f32>) -> f32 {\n  if (box.z <= box.x || box.w <= box.y) { return 0.0; }\n  return covered(far(p, box, radii));\n}\nfn dye(c: vec2<f32>) -> vec4<f32> {\n  let hi = u32(c.x);\n  let lo = u32(c.y);\n  let v = vec4<f32>(f32(hi & 255u), f32(lo >> 8u), f32(lo & 255u), f32(hi >> 8u)) / 255.0;\n  return vec4<f32>(v.rgb * v.a, v.a);\n}\nfn stop(q: Quad, i: i32) -> vec4<f32> {\n  if (i == 0) { return dye(q.near.xy); }\n  if (i == 1) { return dye(q.near.zw); }\n  if (i == 2) { return dye(q.next.xy); }\n  return dye(q.next.zw);\n}\nfn gradient(q: Quad, p: vec2<f32>) -> vec4<f32> {\n  let t = dot(p, q.more.xy) + q.more.z;\n  let count = i32(q.what.w);\n  var last = 0;\n  for (var i = 1; i < count; i++) {\n    if (t >= q.extra[i]) { last = i; }\n  }\n  let c = stop(q, last);\n  if (last + 1 >= count) { return c; }\n  let a = q.extra[last];\n  let b = q.extra[last + 1];\n  if (t <= a || b <= a) { return c; }\n  return mix(c, stop(q, last + 1), (t - a) / (b - a));\n}\nfn bend(down: f32, radius: f32) -> f32 {\n  let y = radius - down;\n  return select(0.0, radius - sqrt(max(radius * radius - y * y, 0.0)), y > 0.0);\n}\nfn erf(x: f32) -> f32 {\n  let a = abs(x);\n  let p = 1.0 + a * (0.278393 + a * (0.230389 + a * (0.000972 + a * 0.078108)));\n  let q = p * p;\n  return sign(x) * (1.0 - 1.0 / (q * q));\n}\nfn blurred(p: vec2<f32>, box: vec4<f32>, radii: vec4<f32>, sigma: f32) -> f32 {\n  let start = max(box.y, p.y - 3.0 * sigma);\n  let step = (min(box.w, p.y + 3.0 * sigma) - start) / 4.0;\n  if (step <= 0.0) { return 0.0; }\n  let k = 0.7071067811865476 / sigma;\n  var sum = 0.0;\n  for (var i = 0; i < 4; i++) {\n    let y = start + (f32(i) + 0.5) * step;\n    let left = box.x + max(bend(y - box.y, radii.x), bend(box.w - y, radii.w));\n    let right = box.z - max(bend(y - box.y, radii.y), bend(box.w - y, radii.z));\n    let across = 0.5 * (erf((p.x - left) * k) - erf((p.x - right) * k));\n    let d = y - p.y;\n    sum += across * exp(-d * d / (2.0 * sigma * sigma)) / (2.5066282746310002 * sigma) * step;\n  }\n  return clamp(sum, 0.0, 1.0);\n}\nfn arc(q: Quad, p: vec2<f32>) -> f32 {\n  let v = p - q.box.xy;\n  let away = length(v);\n  var d = away - q.box.z;\n  if (q.box.w > 0.0) { d = max(d, q.box.w - away); }\n  if (q.what.w == 0.0) {\n    let along = dot(v, q.more.xy);\n    let aside = abs(v.x * q.more.y - v.y * q.more.x);\n    let line = aside * q.more.z - along * q.more.w;\n    if (along * q.more.z + aside * q.more.w > 0.0) {\n      d = max(d, line);\n    } else {\n      d = max(d, select(-away, away, line > 0.0));\n    }\n  }\n  return covered(d);\n}\nfn ink(p: vec2<f32>, more: vec4<f32>) -> f32 {\n  let side = 1.0 / more.z;\n  let a = (p - 0.5 - more.xy) * side;\n  let b = a + side;\n  let start = vec2<i32>(clamp(floor(a), vec2<f32>(0.0), vec2<f32>(6.0, 7.0)));\n  let end = vec2<i32>(clamp(ceil(b), vec2<f32>(0.0), vec2<f32>(6.0, 7.0)));\n  var sum = 0.0;\n  for (var y = start.y; y < end.y; y++) {\n    let high = min(b.y, f32(y + 1)) - max(a.y, f32(y));\n    for (var x = start.x; x < end.x; x++) {\n      let wide = min(b.x, f32(x + 1)) - max(a.x, f32(x));\n      sum += high * wide * textureLoad(glyphs, vec2<i32>(i32(more.w) * 6 + x, y), 0).r;\n    }\n  }\n  return sum / (side * side);\n}\nfn taken(at: vec2<f32>) -> vec4<f32> {\n  let c = textureLoad(pictures, vec2<i32>(at), 0).bgra;\n  return vec4<f32>(c.rgb * c.a, c.a);\n}\nfn sample(q: Quad, p: vec2<f32>) -> vec4<f32> {\n  let count = q.more.zw;\n  let at = clamp((p - q.box.xy) * (count / (q.box.zw - q.box.xy)) - 0.5, vec2<f32>(0.0), count - 1.0);\n  let a = floor(at);\n  let b = min(a + 1.0, count - 1.0);\n  let k = at - a;\n  let top = mix(taken(q.more.xy + a), taken(q.more.xy + vec2<f32>(b.x, a.y)), k.x);\n  let low = mix(taken(q.more.xy + vec2<f32>(a.x, b.y)), taken(q.more.xy + b), k.x);\n  return mix(top, low, k.y);\n}\n@fragment\nfn fs(q: Quad) -> @location(0) vec4<f32> {\n  let p = q.at.xy;\n  let kind = i32(q.what.x);\n  var c = dye(q.near.xy);\n  var k = q.what.y;\n  switch (kind) {\n    case 0: { k *= inside(p, q.box, q.radii); }\n    case 1: { k *= inside(p, q.box, q.radii) - inside(p, q.more, q.extra); }\n    case 2: { k *= inside(p, q.box, q.radii); c = gradient(q, p); }\n    case 3: { k *= blurred(p, q.box, q.radii, q.more.x); }\n    case 4: { k *= arc(q, p); }\n    case 5: { k *= textureLoad(glyphs, vec2<i32>(floor(p) + q.more.xy), 0).r; }\n    case 6: { k *= ink(p, q.more); }\n    default: { k *= inside(p, q.box, q.radii); c = sample(q, p); }\n  }\n  var clip = u32(q.what.z);\n  while (clip > 0u) {\n    let at = clip * 3u - 3u;\n    k *= inside(p, frame.clips[at], frame.clips[at + 1u]);\n    // A parent is made before what it holds. One that is not would go round for ever.\n    let parent = u32(frame.clips[at + 2u].x);\n    clip = select(0u, parent, parent < clip);\n  }\n  if (c.a <= 0.0 || k <= 0.0) { return vec4<f32>(0.0); }\n  return vec4<f32>(c.rgb / c.a, c.a * k);\n}\n" [exported]
 module std/gfx/scale.ts [package nish]
 import GFX_APP from "nish/gfx/clock" -> const GFX_APP
 const GFX_SCALE_STEP: f64 = 0.0625 [exported]

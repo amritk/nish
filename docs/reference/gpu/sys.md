@@ -65,6 +65,7 @@ import {
   NISHGFX_STEP_INSTANCE,
   NISHGFX_STEP_VERTEX,
   NISHGFX_TEXTURE_MAX,
+  NISHGFX_UI_BATCHES,
   NISHGFX_UI_FRAME_MAX,
   NISHGFX_UI_QUADS_MAX,
   NISHGFX_UI_QUAD_BYTES,
@@ -196,6 +197,7 @@ import {
   nishgfx_texture_write,
   nishgfx_texture_write_part,
   nishgfx_ui_begin,
+  nishgfx_ui_draw,
   nishgfx_ui_open,
   nishgfx_ui_texture,
   nishgfx_ui_texture_write,
@@ -850,7 +852,13 @@ Copy the width x height pixels of a texture whose top left is (x, y) from data[a
 
 <scalar-card title="nishgfx_​ui_​begin" icon="phosphor/regular/function" href="#nishgfx_ui_begin">
 
-Name the device, and the view, that the nishgfx_ui_* calls after this one are for, until the next call or until the device is released.
+Name the device that the nishgfx_ui_* calls after this one that take none are for, until the next call or until the device is released.
+
+</scalar-card>
+
+<scalar-card title="nishgfx_​ui_​draw" icon="phosphor/regular/function" href="#nishgfx_ui_draw">
+
+Clear a view and draw the UI's batches over it, in a pass of their own that this submits.
 
 </scalar-card>
 
@@ -4948,14 +4956,11 @@ row shorter than width pixels, or rows that end past len (nothing is written)
 
 ### nishgfx_ui_begin
 
-Name the device, and the view, that the nishgfx_ui_* calls after this one
+Name the device that the nishgfx_ui_* calls after this one that take none
 are for, until the next call or until the device is released.
 
 ```ts
-const nishgfx_ui_begin: (
-  device: NishGfxDevice,
-  view: NishGfxView | null,
-) => void
+const nishgfx_ui_begin: (device: NishGfxDevice) => void
 ```
 
 <scalar-field name="device" type="NishGfxDevice" required>
@@ -4964,10 +4969,43 @@ the device drawn with
 
 </scalar-field>
 
-<scalar-field name="view" type="NishGfxView | null" required>
+<a id="nishgfx_ui_draw" style="scroll-margin-top: 65px"></a>
 
-what the next nishgfx_ui_draw() draws into, which then forgets
-it; null for a call that draws nothing
+### nishgfx_ui_draw
+
+Clear a view and draw the UI's batches over it, in a pass of their own that
+this submits. A batch outside the quads written, or whose picture texture
+was never made, is skipped.
+
+```ts
+const nishgfx_ui_draw: (
+  device: NishGfxDevice,
+  view: NishGfxView,
+  backdrop: u32,
+) => i32
+```
+
+<scalar-field name="device" type="NishGfxDevice" required>
+
+the device nishgfx_ui_open() made the pass on
+
+</scalar-field>
+
+<scalar-field name="view" type="NishGfxView" required>
+
+what is drawn into
+
+</scalar-field>
+
+<scalar-field name="backdrop" type="u32" required>
+
+the colour it is cleared to, 0xRRGGBB
+
+</scalar-field>
+
+<scalar-field name="returns" type="i32">
+
+the draw calls made, or -1 on a device with no UI pass
 
 </scalar-field>
 
@@ -5719,6 +5757,14 @@ The smallest uniform block binding 4 of the pass layout takes, in bytes: 32 floa
 `NISHGFX_SHARED_SHADERS: i32`
 
 How many modules a device keeps for nishgfx_shader_shared(): one per nish/gfx shader.
+
+</scalar-card>
+
+<scalar-card title="256" icon="phosphor/regular/hash">
+
+`NISHGFX_UI_BATCHES: i32`
+
+The most batches one nishgfx_ui_draw() draws.
 
 </scalar-card>
 

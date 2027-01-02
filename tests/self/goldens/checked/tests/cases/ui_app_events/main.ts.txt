@@ -6153,6 +6153,7 @@ import GFX_APP_STEP_AT from "../gfx/clock" -> const GFX_APP_STEP_AT
 import requestRedraw from "../gfx/clock" -> function @nish.requestRedraw
 import GFX_FRAMEBUFFER_MAX_LENT from "../gfx/framebuffer" -> const GFX_FRAMEBUFFER_MAX_LENT
 import GFX_FRAMEBUFFER_WINDOW from "../gfx/framebuffer" -> const GFX_FRAMEBUFFER_WINDOW
+import gfxPresent from "../gfx/framebuffer" -> function @nish.gfxPresent
 import gfxPresentPixels from "../gfx/framebuffer" -> function @nish.gfxPresentPixels
 import GFX_EVENT_TEXT from "../gfx/input" -> const GFX_EVENT_TEXT
 import GFX_EVENT_WORDS from "../gfx/input" -> const GFX_EVENT_WORDS
@@ -6414,12 +6415,13 @@ function UiApp.stretchY(this: UiApp): f64 -> @nish.UiApp.stretchY [exported meth
 function UiApp.present(this: UiApp): void -> @nish.UiApp.present [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:9
-  calls: nish.CpuPainter.repaint nish.CpuPainter.resize nish.Framebuffer.pixelData nish.GpuPainter.repaint nish.Paint.update nish.Paint.whole nish.UiApp.isForGpu nish.gfxPresentPixels nish.rasterFrame nish.shrinkFor nish.shrunk nish.sidePixels
+  calls: nish.CpuPainter.repaint nish.CpuPainter.resize nish.Framebuffer.pixelData nish.GpuPainter.forget nish.GpuPainter.repaint nish.Paint.update nish.Paint.whole nish.UiApp.isForGpu nish.gfxPresent nish.gfxPresentPixels nish.rasterFrame nish.requestRedraw nish.shrinkFor nish.shrunk nish.sidePixels
   pointer this: size=80 writesThrough=true captured=false passedTo=nish.UiApp.isForGpu#0
   stackSites=0 stackLocals=0
   local -9:11 ui: Ui (const)
   local -9:17 paint: Paint (const)
   local -9:24 pixels: CpuPainter (const)
+  local -9:32 gpu: GpuPainter (const)
   local -8:11 across: i32 (const)
   callee -8:20 sidePixels -> @nish.sidePixels
   local -7:11 down: i32 (const)
@@ -6429,19 +6431,22 @@ function UiApp.present(this: UiApp): void -> @nish.UiApp.present [exported metho
   local -5:11 isAsked: boolean (const)
   callee -5:21 UiApp.isForGpu -> @nish.UiApp.isForGpu
   callee -3:7 Paint.update -> @nish.Paint.update
-  callee -1:55 GpuPainter.repaint -> @nish.GpuPainter.repaint
-  local +5:11 width: i32 (const)
-  callee +5:19 shrunk -> @nish.shrunk
-  local +6:11 height: i32 (const)
-  callee +6:20 shrunk -> @nish.shrunk
-  callee +7:10 CpuPainter.resize -> @nish.CpuPainter.resize
-  callee +12:7 Paint.update -> @nish.Paint.update
-  callee +15:7 Paint.whole -> @nish.Paint.whole
-  callee +18:5 CpuPainter.repaint -> @nish.CpuPainter.repaint
-  local +19:11 frame: Framebuffer | null (const)
-  callee +21:7 gfxPresentPixels -> @nish.gfxPresentPixels
-  callee +21:24 rasterFrame -> @nish.rasterFrame
-  callee +21:36 Framebuffer.pixelData -> @nish.Framebuffer.pixelData
+  callee -1:72 GpuPainter.repaint -> @nish.GpuPainter.repaint
+  callee +2:9 gfxPresent -> @nish.gfxPresent
+  callee +7:9 requestRedraw -> @nish.requestRedraw
+  callee +10:9 GpuPainter.forget -> @nish.GpuPainter.forget
+  local +14:11 width: i32 (const)
+  callee +14:19 shrunk -> @nish.shrunk
+  local +15:11 height: i32 (const)
+  callee +15:20 shrunk -> @nish.shrunk
+  callee +16:10 CpuPainter.resize -> @nish.CpuPainter.resize
+  callee +21:7 Paint.update -> @nish.Paint.update
+  callee +24:7 Paint.whole -> @nish.Paint.whole
+  callee +27:5 CpuPainter.repaint -> @nish.CpuPainter.repaint
+  local +28:11 frame: Framebuffer | null (const)
+  callee +30:7 gfxPresentPixels -> @nish.gfxPresentPixels
+  callee +30:24 rasterFrame -> @nish.rasterFrame
+  callee +30:36 Framebuffer.pixelData -> @nish.Framebuffer.pixelData
 function UiApp.isForGpu(this: UiApp, across: i32, down: i32): boolean -> @nish.UiApp.isForGpu [exported method]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
@@ -15700,6 +15705,7 @@ struct Paint (class) size=168 align=8 exported
   method walk -> @nish.Paint.walk
   method spanStart -> @nish.Paint.spanStart
   method spanLength -> @nish.Paint.spanLength
+  method edge -> @nish.Paint.edge
   method side -> @nish.Paint.side
   method word -> @nish.Paint.word
   method setWord -> @nish.Paint.setWord
@@ -15837,20 +15843,20 @@ function Paint.walk(this: Paint, i: i32): void -> @nish.Paint.walk [exported met
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   escaping: i
-  calls: nish.Paint.side nish.Paint.span nish.Paint.unstack nish.Paint.word nish._________std_ui_paint$.cell nish._________std_ui_paint$.larger nish._________std_ui_paint$.smaller nish.getLength nish_array_grow
-  pointer this: size=168 writesThrough=true captured=false passedTo=nish.Paint.side#0 nish.Paint.side#0 nish.Paint.side#0 nish.Paint.side#0 nish.Paint.unstack#0 nish.Paint.span#0 nish.Paint.span#0 nish.Paint.side#0 nish.Paint.side#0 nish.Paint.side#0 nish.Paint.side#0 nish.Paint.word#0 nish.Paint.span#0 nish.Paint.word#0 nish.Paint.word#0
+  calls: nish.Paint.edge nish.Paint.span nish.Paint.unstack nish.Paint.word nish._________std_ui_paint$.cell nish._________std_ui_paint$.larger nish._________std_ui_paint$.smaller nish.getLength nish_array_grow
+  pointer this: size=168 writesThrough=true captured=false passedTo=nish.Paint.edge#0 nish.Paint.edge#0 nish.Paint.edge#0 nish.Paint.edge#0 nish.Paint.unstack#0 nish.Paint.span#0 nish.Paint.span#0 nish.Paint.edge#0 nish.Paint.edge#0 nish.Paint.edge#0 nish.Paint.edge#0 nish.Paint.word#0 nish.Paint.span#0 nish.Paint.word#0 nish.Paint.word#0
   stackSites=0 stackLocals=0
   local -5:11 stack: UiNode | null[] (const)
   local -5:20 looks: f64[] (const)
   local -5:27 clips: UiNode[] (const)
   local -4:9 left: f64 (let)
-  callee -4:22 Paint.side -> @nish.Paint.side
+  callee -4:22 Paint.edge -> @nish.Paint.edge
   local -3:9 top: f64 (let)
-  callee -3:21 Paint.side -> @nish.Paint.side
+  callee -3:21 Paint.edge -> @nish.Paint.edge
   local -2:9 right: f64 (let)
-  callee -2:23 Paint.side -> @nish.Paint.side
+  callee -2:23 Paint.edge -> @nish.Paint.edge
   local -1:9 bottom: f64 (let)
-  callee -1:24 Paint.side -> @nish.Paint.side
+  callee -1:24 Paint.edge -> @nish.Paint.edge
   local +1:16 root: UiNode (const)
   local +7:15 n: UiNode | null (const)
   callee +7:19 Paint.unstack -> @nish.Paint.unstack
@@ -15858,10 +15864,10 @@ function Paint.walk(this: Paint, i: i32): void -> @nish.Paint.walk [exported met
   local +13:15 id: i32 (const)
   local +13:21 children: UiNode[] (const)
   callee +16:11 Paint.span -> @nish.Paint.span
-  callee +17:24 Paint.side -> @nish.Paint.side
-  callee +18:23 Paint.side -> @nish.Paint.side
-  callee +19:25 Paint.side -> @nish.Paint.side
-  callee +20:26 Paint.side -> @nish.Paint.side
+  callee +17:24 Paint.edge -> @nish.Paint.edge
+  callee +18:23 Paint.edge -> @nish.Paint.edge
+  callee +19:25 Paint.edge -> @nish.Paint.edge
+  callee +20:26 Paint.edge -> @nish.Paint.edge
   local +21:22 c: UiNode (const)
   callee +22:20 larger -> @nish._________std_ui_paint$.larger
   callee +22:33 getLength -> @nish.getLength
@@ -15918,6 +15924,13 @@ function Paint.spanLength(this: Paint, k: i32): i32 -> @nish.Paint.spanLength [e
   pointer this: size=168 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   callee +0:55 get -> @nish.get
+function Paint.edge(this: Paint, i: i32, which: i32): i32 -> @nish.Paint.edge [exported method]
+  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  escaping: i which
+  calls: nish.Paint.side
+  pointer this: size=168 writesThrough=false captured=false passedTo=nish.Paint.side#0
+  stackSites=0 stackLocals=0
+  callee +0:14 Paint.side -> @nish.Paint.side
 function Paint.side(this: Paint, i: i32, which: i32): i32 -> @nish.Paint.side [exported method]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: nish.get
@@ -18188,21 +18201,24 @@ import UI_GLYPHS_ACROSS from "./ui-shader" -> const UI_GLYPHS_ACROSS
 import UI_GLYPHS_DOWN from "./ui-shader" -> const UI_GLYPHS_DOWN
 import UI_GPU from "./ui-shader" -> const UI_GPU
 import UI_GPU_BACKDROP from "./ui-shader" -> const UI_GPU_BACKDROP
-import UI_GPU_BATCH_COUNT from "./ui-shader" -> const UI_GPU_BATCH_COUNT
 import UI_GPU_BATCHES from "./ui-shader" -> const UI_GPU_BATCHES
+import UI_GPU_BATCH_COUNT from "./ui-shader" -> const UI_GPU_BATCH_COUNT
 import UI_GPU_BYTES from "./ui-shader" -> const UI_GPU_BYTES
-import UI_GPU_CLIP_COUNT from "./ui-shader" -> const UI_GPU_CLIP_COUNT
 import UI_GPU_CLIPS from "./ui-shader" -> const UI_GPU_CLIPS
+import UI_GPU_CLIP_COUNT from "./ui-shader" -> const UI_GPU_CLIP_COUNT
 import UI_GPU_EDITION from "./ui-shader" -> const UI_GPU_EDITION
+import UI_GPU_FILLED from "./ui-shader" -> const UI_GPU_FILLED
 import UI_GPU_HEIGHT from "./ui-shader" -> const UI_GPU_HEIGHT
-import UI_GPU_QUAD_COUNT from "./ui-shader" -> const UI_GPU_QUAD_COUNT
+import UI_GPU_OWNER from "./ui-shader" -> const UI_GPU_OWNER
+import UI_GPU_PAINTERS from "./ui-shader" -> const UI_GPU_PAINTERS
 import UI_GPU_QUADS from "./ui-shader" -> const UI_GPU_QUADS
+import UI_GPU_QUAD_COUNT from "./ui-shader" -> const UI_GPU_QUAD_COUNT
 import UI_GPU_READY from "./ui-shader" -> const UI_GPU_READY
 import UI_GPU_SHADER from "./ui-shader" -> const UI_GPU_SHADER
 import UI_GPU_SHOW from "./ui-shader" -> const UI_GPU_SHOW
 import UI_GPU_TEXTURES from "./ui-shader" -> const UI_GPU_TEXTURES
-import UI_GPU_UPLOAD_COUNT from "./ui-shader" -> const UI_GPU_UPLOAD_COUNT
 import UI_GPU_UPLOADS from "./ui-shader" -> const UI_GPU_UPLOADS
+import UI_GPU_UPLOAD_COUNT from "./ui-shader" -> const UI_GPU_UPLOAD_COUNT
 import UI_GPU_WIDTH from "./ui-shader" -> const UI_GPU_WIDTH
 import UI_GRADIENT from "./ui-shader" -> const UI_GRADIENT
 import UI_INK from "./ui-shader" -> const UI_INK
@@ -18212,8 +18228,8 @@ import UI_QUAD from "./ui-shader" -> const UI_QUAD
 import UI_QUADS from "./ui-shader" -> const UI_QUADS
 import UI_SHADOW from "./ui-shader" -> const UI_SHADOW
 import UI_TEXTURES from "./ui-shader" -> const UI_TEXTURES
-import UI_UPLOAD_BYTES from "./ui-shader" -> const UI_UPLOAD_BYTES
 import UI_UPLOADS from "./ui-shader" -> const UI_UPLOADS
+import UI_UPLOAD_BYTES from "./ui-shader" -> const UI_UPLOAD_BYTES
 import WGSL_UI from "./ui-shader" -> const WGSL_UI
 const DEEPEST: i32 = 100000000
 const LOWEST: i64 = -100000000
@@ -18230,6 +18246,7 @@ const GLYPH_DOWN: i32 = 7
 const FONT_ACROSS: i32 = 570
 const FONT_PIXELS: i32 = 3990
 const SLOTS: i32 = 8
+const INK_ROWS: i32 = 8
 const INKS: i32 = 0
 const SHARED: i32 = 1
 const OWN: i32 = 2
@@ -18256,40 +18273,42 @@ struct Kept (class) size=32 align=8
   field rows: i32 index=4 offset=20 initialized
   field frame: i32 index=5 offset=24 initialized
 struct GpuPainter (class) size=168 align=8 exported
-  field width: i32 index=0 offset=0 initialized
-  field height: i32 index=1 offset=4 initialized
-  field frame: i32 index=2 offset=8 initialized
-  field filled: i32 index=3 offset=12 initialized
-  field quads: i32 index=4 offset=16 initialized
-  field clips: i32 index=5 offset=20 initialized
-  field batches: i32 index=6 offset=24 initialized
-  field batched: i32 index=7 offset=28 initialized
-  field batch: i32 index=8 offset=32 initialized
-  field left: i32 index=9 offset=36 initialized
-  field top: i32 index=10 offset=40 initialized
-  field right: i32 index=11 offset=44 initialized
-  field bottom: i32 index=12 offset=48 initialized
-  field clip: i32 index=13 offset=52 initialized
-  field depth: i32 index=14 offset=56 initialized
-  field opacityCount: i32 index=15 offset=60 initialized
-  field levels: Level[] index=16 offset=64 initialized
-  field opacity: f64 index=17 offset=72 initialized
-  field opacities: f64[] index=18 offset=80 initialized
-  field atlases: GlyphAtlas | null[] index=19 offset=88 readonly
-  field used: i32[] index=20 offset=96 readonly initialized
-  field looseX: i32 index=21 offset=104 initialized
-  field looseY: i32 index=22 offset=108 initialized
-  field looseDown: i32 index=23 offset=112 initialized
-  field drawn: Coverage index=24 offset=120 readonly initialized
-  field outline: Outline index=25 offset=128 readonly initialized
-  field kept: Kept[] index=26 offset=136 readonly initialized
-  field owners: i32[] index=27 offset=144 readonly initialized
-  field packX: i32 index=28 offset=152 initialized
-  field packY: i32 index=29 offset=156 initialized
-  field packDown: i32 index=30 offset=160 initialized
-  field isStale: boolean index=31 offset=164 initialized
-  field fits: boolean index=32 offset=165 initialized
-  field isKept: boolean index=33 offset=166 initialized
+  field levels: Level[] index=0 offset=0 initialized
+  field opacity: f64 index=1 offset=8 initialized
+  field opacities: f64[] index=2 offset=16 initialized
+  field atlases: GlyphAtlas | null[] index=3 offset=24 readonly
+  field used: i32[] index=4 offset=32 readonly
+  field drawn: Coverage index=5 offset=40 readonly initialized
+  field outline: Outline index=6 offset=48 readonly initialized
+  field kept: Kept[] index=7 offset=56 readonly initialized
+  field owners: i32[] index=8 offset=64 readonly initialized
+  field width: i32 index=9 offset=72 initialized
+  field height: i32 index=10 offset=76 initialized
+  field frame: i32 index=11 offset=80 initialized
+  field id: i32 index=12 offset=84 initialized
+  field quads: i32 index=13 offset=88 initialized
+  field clips: i32 index=14 offset=92 initialized
+  field batches: i32 index=15 offset=96 initialized
+  field batched: i32 index=16 offset=100 initialized
+  field batch: i32 index=17 offset=104 initialized
+  field left: i32 index=18 offset=108 initialized
+  field top: i32 index=19 offset=112 initialized
+  field right: i32 index=20 offset=116 initialized
+  field bottom: i32 index=21 offset=120 initialized
+  field clip: i32 index=22 offset=124 initialized
+  field depth: i32 index=23 offset=128 initialized
+  field opacityCount: i32 index=24 offset=132 initialized
+  field looseX: i32 index=25 offset=136 initialized
+  field looseY: i32 index=26 offset=140
+  field looseDown: i32 index=27 offset=144 initialized
+  field packX: i32 index=28 offset=148 initialized
+  field packY: i32 index=29 offset=152 initialized
+  field packDown: i32 index=30 offset=156 initialized
+  field isWaiting: boolean index=31 offset=160 initialized
+  field isStale: boolean index=32 offset=161 initialized
+  field hasSent: boolean index=33 offset=162 initialized
+  field fits: boolean index=34 offset=163 initialized
+  field isKept: boolean index=35 offset=164 initialized
   constructor -> @nish.GpuPainter.constructor
   method isReady -> @nish.GpuPainter.isReady
   method resize -> @nish.GpuPainter.resize
@@ -18329,7 +18348,7 @@ struct GpuPainter (class) size=168 align=8 exported
   method own -> @nish.GpuPainter.own
   method stale -> @nish.GpuPainter.stale
   method empty -> @nish.GpuPainter.empty
-  method drop -> @nish.GpuPainter.drop
+  method claim -> @nish.GpuPainter.claim
   method fetch -> @nish.GpuPainter.fetch
 function most(a: f64, b: f64): f64 -> @nish._________std_ui_paint_gpu$.most
   facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
@@ -18386,27 +18405,34 @@ function setByte(at: i32, v: i32): void -> @nish.setByte
   escaping: at
   stackSites=0 stackLocals=0
 function texture(which: i32, across: i32, down: i32): void -> @nish.texture
-  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
   escaping: across down
-  calls: nish._________std_ui_paint_gpu$.plus
+  calls: nish._________std_ui_paint_gpu$.plus nish.word
   stackSites=0 stackLocals=0
   local -3:11 at: i32 (const)
   local -2:11 length: i32 (const)
   callee +2:33 plus -> @nish._________std_ui_paint_gpu$.plus
+  local +5:11 count: i32 (const)
+  callee +5:19 word -> @nish.word
+  local +6:14 i: i32 (let)
+  local +7:13 part: i32 (const)
 function GpuPainter.constructor(this: GpuPainter): void -> @nish.GpuPainter.constructor [exported constructor]
   facts: effect=write willReturn=true hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=true sharedWrite=true
-  sharedWrite: via nish.setByte
-  calls: nish.setByte nish.setWord nish_alloc_struct nish_array_grow
-  pointer this: size=168 writesThrough=true captured=false
+  sharedWrite: via nish.setWord
+  calls: nish.GpuPainter.isReady nish._________std_ui_paint_gpu$.plus nish.setByte nish.setWord nish.word nish_alloc_struct nish_array_grow
+  pointer this: size=168 writesThrough=true captured=false passedTo=nish.GpuPainter.isReady#0
   stackSites=0 stackLocals=0
-  local +0:11 text: string (const)
-  local +1:11 count: i32 (const)
-  local +2:14 i: i32 (let)
-  callee +3:7 setByte -> @nish.setByte
-  callee +5:5 setWord -> @nish.setWord
-  local +6:14 i: i32 (let)
-  local +9:14 i: i32 (let)
+  callee +0:15 plus -> @nish._________std_ui_paint_gpu$.plus
+  callee +0:20 word -> @nish.word
+  callee +1:5 setWord -> @nish.setWord
+  callee +2:10 GpuPainter.isReady -> @nish.GpuPainter.isReady
+  local +3:13 text: string (const)
+  local +4:13 count: i32 (const)
+  local +5:16 i: i32 (let)
+  callee +6:9 setByte -> @nish.setByte
+  callee +8:7 setWord -> @nish.setWord
+  local +10:14 i: i32 (let)
 function GpuPainter.isReady(this: GpuPainter): boolean -> @nish.GpuPainter.isReady [exported method]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: nish.word
@@ -18425,7 +18451,7 @@ function GpuPainter.forget(this: GpuPainter): void -> @nish.GpuPainter.forget [e
   calls: nish.setWord
   pointer this: size=168 writesThrough=true captured=false
   stackSites=0 stackLocals=0
-  callee +1:5 setWord -> @nish.setWord
+  callee +2:5 setWord -> @nish.setWord
 function GpuPainter.draw(this: GpuPainter, list: DisplayList, backdrop: i32): boolean -> @nish.GpuPainter.draw [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.GpuPainter.begin
@@ -18440,14 +18466,15 @@ function GpuPainter.draw(this: GpuPainter, list: DisplayList, backdrop: i32): bo
 function GpuPainter.repaint(this: GpuPainter, paint: Paint): boolean -> @nish.GpuPainter.repaint [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.setWord
-  calls: nish.GpuPainter.begin nish.GpuPainter.end nish.GpuPainter.run nish.Paint.spanLength nish.Paint.spanStart nish.Paint.walk nish.Paint.whole nish.setWord nish.word
+  calls: nish.GpuPainter.begin nish.GpuPainter.end nish.GpuPainter.run nish.Paint.spanLength nish.Paint.spanStart nish.Paint.walk nish.setWord nish.word
   pointer this: size=168 writesThrough=true captured=false passedTo=nish.GpuPainter.begin#0 nish.GpuPainter.run#0 nish.GpuPainter.end#0
-  pointer paint: size=168 writesThrough=true captured=false passedTo=nish.Paint.whole#0 nish.Paint.walk#0 nish.Paint.spanStart#0 nish.Paint.spanLength#0
+  pointer paint: size=168 writesThrough=true captured=false passedTo=nish.Paint.walk#0 nish.Paint.spanStart#0 nish.Paint.spanLength#0
   stackSites=0 stackLocals=0
-  callee +0:51 word -> @nish.word
-  callee +1:7 setWord -> @nish.setWord
-  callee +4:10 GpuPainter.begin -> @nish.GpuPainter.begin
-  callee +7:5 Paint.whole -> @nish.Paint.whole
+  local +0:11 isMine: boolean (const)
+  callee +0:20 word -> @nish.word
+  callee +1:61 word -> @nish.word
+  callee +2:7 setWord -> @nish.setWord
+  callee +5:10 GpuPainter.begin -> @nish.GpuPainter.begin
   callee +8:5 Paint.walk -> @nish.Paint.walk
   local +9:11 list: DisplayList (const)
   local +9:19 spanCount: i32 (const)
@@ -18460,38 +18487,43 @@ function GpuPainter.begin(this: GpuPainter, backdrop: i32): boolean -> @nish.Gpu
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   escaping: backdrop
-  calls: nish.GpuPainter.empty nish.GpuPainter.inks nish.GpuPainter.isReady nish._________std_ui_paint_gpu$.plus nish.setWord nish.texture nish.word
-  pointer this: size=168 writesThrough=true captured=false passedTo=nish.GpuPainter.isReady#0 nish.GpuPainter.inks#0 nish.GpuPainter.empty#0
+  calls: nish.GpuPainter.claim nish.GpuPainter.empty nish.GpuPainter.inks nish.GpuPainter.isReady nish._________std_ui_paint_gpu$.plus nish.setWord nish.texture nish.word
+  pointer this: size=168 writesThrough=true captured=false passedTo=nish.GpuPainter.isReady#0 nish.GpuPainter.claim#0 nish.GpuPainter.inks#0 nish.GpuPainter.empty#0
   stackSites=0 stackLocals=0
-  callee +1:5 setWord -> @nish.setWord
-  callee +2:28 GpuPainter.isReady -> @nish.GpuPainter.isReady
-  callee +5:37 plus -> @nish._________std_ui_paint_gpu$.plus
-  callee +6:9 word -> @nish.word
-  callee +27:7 GpuPainter.inks -> @nish.GpuPainter.inks
-  callee +31:7 texture -> @nish.texture
-  callee +34:7 GpuPainter.empty -> @nish.GpuPainter.empty
-  callee +36:5 setWord -> @nish.setWord
+  local -1:11 wasWaiting: boolean (const)
+  callee +2:5 setWord -> @nish.setWord
+  callee +3:28 GpuPainter.isReady -> @nish.GpuPainter.isReady
+  callee +7:23 word -> @nish.word
+  callee +10:37 plus -> @nish._________std_ui_paint_gpu$.plus
+  callee +11:20 word -> @nish.word
+  callee +13:7 setWord -> @nish.setWord
+  callee +15:9 word -> @nish.word
+  callee +16:7 GpuPainter.claim -> @nish.GpuPainter.claim
+  callee +36:7 GpuPainter.inks -> @nish.GpuPainter.inks
+  callee +40:7 texture -> @nish.texture
+  callee +43:7 GpuPainter.empty -> @nish.GpuPainter.empty
+  callee +45:5 setWord -> @nish.setWord
 function GpuPainter.end(this: GpuPainter): boolean -> @nish.GpuPainter.end [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: +0:5
+  sharedWrite: +0:7
   calls: nish.GpuPainter.closeBatch nish.GpuPainter.send nish._________std_ui_paint_gpu$.plus nish.setWord nish.word
   pointer this: size=168 writesThrough=true captured=false passedTo=nish.GpuPainter.send#0 nish.GpuPainter.closeBatch#0
   stackSites=0 stackLocals=0
-  local -11:11 atlases: GlyphAtlas | null[] (const)
-  local -10:14 i: i32 (let)
-  local -9:13 atlas: GlyphAtlas | null (const)
-  callee -7:9 GpuPainter.send -> @nish.GpuPainter.send
-  callee -1:5 GpuPainter.closeBatch -> @nish.GpuPainter.closeBatch
-  callee +2:5 setWord -> @nish.setWord
-  callee +3:5 setWord -> @nish.setWord
-  callee +4:5 setWord -> @nish.setWord
+  local -9:11 atlases: GlyphAtlas | null[] (const)
+  local -8:14 i: i32 (let)
+  local -7:13 atlas: GlyphAtlas | null (const)
+  callee -5:9 GpuPainter.send -> @nish.GpuPainter.send
+  callee -2:5 GpuPainter.closeBatch -> @nish.GpuPainter.closeBatch
   callee +5:5 setWord -> @nish.setWord
   callee +6:5 setWord -> @nish.setWord
   callee +7:5 setWord -> @nish.setWord
-  callee +7:29 word -> @nish.word
-  callee +7:58 plus -> @nish._________std_ui_paint_gpu$.plus
-  callee +7:63 word -> @nish.word
   callee +8:5 setWord -> @nish.setWord
+  callee +9:5 setWord -> @nish.setWord
+  callee +10:5 setWord -> @nish.setWord
+  callee +10:29 word -> @nish.word
+  callee +10:58 plus -> @nish._________std_ui_paint_gpu$.plus
+  callee +10:63 word -> @nish.word
+  callee +11:5 setWord -> @nish.setWord
 function GpuPainter.run(this: GpuPainter, list: DisplayList, start: i32, count: i32): void -> @nish.GpuPainter.run [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.GpuPainter.fill
@@ -18803,6 +18835,7 @@ function GpuPainter.stage(this: GpuPainter, which: i32, x: i32, y: i32, across: 
   local -7:11 n: i32 (const)
   callee -7:15 word -> @nish.word
   local -6:11 start: i32 (const)
+  callee -6:19 word -> @nish.word
   local -5:11 pixels: i32 (const)
   callee -5:20 times -> @nish.times
   local -4:11 bytes: i32 (const)
@@ -18810,7 +18843,8 @@ function GpuPainter.stage(this: GpuPainter, which: i32, x: i32, y: i32, across: 
   callee -2:18 less -> @nish._________std_ui_paint_gpu$.less
   local +3:11 at: i32 (const)
   callee +10:5 setWord -> @nish.setWord
-  callee +11:19 plus -> @nish._________std_ui_paint_gpu$.plus
+  callee +11:5 setWord -> @nish.setWord
+  callee +11:28 plus -> @nish._________std_ui_paint_gpu$.plus
 function GpuPainter.inks(this: GpuPainter): void -> @nish.GpuPainter.inks [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=true freshThis=false sharedWrite=true
   sharedWrite: via nish.texture
@@ -18842,33 +18876,33 @@ function GpuPainter.place(this: GpuPainter, atlas: GlyphAtlas): i32 -> @nish.Gpu
   local +3:13 last: i32 (const)
 function GpuPainter.send(this: GpuPainter, atlas: GlyphAtlas, slot: i32): void -> @nish.GpuPainter.send [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: via nish.GpuPainter.stage
+  sharedWrite: +0:7
   calls: nish.GlyphAtlas.clean nish.GlyphAtlas.rows nish.GpuPainter.copy nish.GpuPainter.stage nish._________std_ui_paint_gpu$.larger nish._________std_ui_paint_gpu$.less nish._________std_ui_paint_gpu$.lesser nish._________std_ui_paint_gpu$.plus nish.times
   pointer this: size=168 writesThrough=true captured=false passedTo=nish.GpuPainter.stage#0 nish.GpuPainter.copy#0
   pointer atlas: size=96 writesThrough=true captured=false passedTo=nish.GlyphAtlas.rows#0 nish.GpuPainter.copy#1 nish.GlyphAtlas.clean#0
   stackSites=0 stackLocals=0
-  local +0:11 left: i32 (const)
-  callee +0:18 larger -> @nish._________std_ui_paint_gpu$.larger
-  local +1:11 top: i32 (const)
-  callee +1:17 larger -> @nish._________std_ui_paint_gpu$.larger
-  local +2:11 right: i32 (const)
-  callee +2:19 lesser -> @nish._________std_ui_paint_gpu$.lesser
-  local +3:11 bottom: i32 (const)
-  callee +3:20 lesser -> @nish._________std_ui_paint_gpu$.lesser
-  callee +3:46 lesser -> @nish._________std_ui_paint_gpu$.lesser
-  callee +3:53 GlyphAtlas.rows -> @nish.GlyphAtlas.rows
-  local +5:13 x: i32 (const)
-  callee +5:17 plus -> @nish._________std_ui_paint_gpu$.plus
-  callee +5:28 times -> @nish.times
-  local +6:13 y: i32 (const)
-  callee +6:17 plus -> @nish._________std_ui_paint_gpu$.plus
-  callee +6:27 times -> @nish.times
-  local +7:13 at: i32 (const)
-  callee +7:18 GpuPainter.stage -> @nish.GpuPainter.stage
-  callee +7:41 less -> @nish._________std_ui_paint_gpu$.less
-  callee +7:60 less -> @nish._________std_ui_paint_gpu$.less
-  callee +11:7 GpuPainter.copy -> @nish.GpuPainter.copy
-  callee +13:5 GlyphAtlas.clean -> @nish.GlyphAtlas.clean
+  local -12:11 left: i32 (const)
+  callee -12:18 larger -> @nish._________std_ui_paint_gpu$.larger
+  local -11:11 top: i32 (const)
+  callee -11:17 larger -> @nish._________std_ui_paint_gpu$.larger
+  local -10:11 right: i32 (const)
+  callee -10:19 lesser -> @nish._________std_ui_paint_gpu$.lesser
+  local -9:11 bottom: i32 (const)
+  callee -9:20 lesser -> @nish._________std_ui_paint_gpu$.lesser
+  callee -9:46 lesser -> @nish._________std_ui_paint_gpu$.lesser
+  callee -9:53 GlyphAtlas.rows -> @nish.GlyphAtlas.rows
+  local -7:13 x: i32 (const)
+  callee -7:17 plus -> @nish._________std_ui_paint_gpu$.plus
+  callee -7:28 times -> @nish.times
+  local -6:13 y: i32 (const)
+  callee -6:17 plus -> @nish._________std_ui_paint_gpu$.plus
+  callee -6:27 times -> @nish.times
+  local -5:13 at: i32 (const)
+  callee -5:18 GpuPainter.stage -> @nish.GpuPainter.stage
+  callee -5:41 less -> @nish._________std_ui_paint_gpu$.less
+  callee -5:60 less -> @nish._________std_ui_paint_gpu$.less
+  callee -1:7 GpuPainter.copy -> @nish.GpuPainter.copy
+  callee +2:5 GlyphAtlas.clean -> @nish.GlyphAtlas.clean
 function GpuPainter.copy(this: GpuPainter, atlas: GlyphAtlas, left: i32, top: i32, right: i32, bottom: i32, start: i32): void -> @nish.GpuPainter.copy [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.setByte
@@ -19071,36 +19105,35 @@ function GpuPainter.image(this: GpuPainter, list: DisplayList, op: i32): void ->
   local -2:11 kept: Kept[] (const)
   local +3:11 one: Kept (const)
   callee +5:5 GpuPainter.fetch -> @nish.GpuPainter.fetch
-  callee +8:20 less -> @nish._________std_ui_paint_gpu$.less
-  callee +9:7 GpuPainter.closeBatch -> @nish.GpuPainter.closeBatch
-  callee +10:20 plus -> @nish._________std_ui_paint_gpu$.plus
-  callee +13:5 GpuPainter.four -> @nish.GpuPainter.four
-  callee +13:15 plus -> @nish._________std_ui_paint_gpu$.plus
-function GpuPainter.closeBatch(this: GpuPainter): void -> @nish.GpuPainter.closeBatch [exported method]
+  callee +8:7 GpuPainter.closeBatch -> @nish.GpuPainter.closeBatch
+  callee +8:23 less -> @nish._________std_ui_paint_gpu$.less
+  callee +11:5 GpuPainter.four -> @nish.GpuPainter.four
+  callee +11:15 plus -> @nish._________std_ui_paint_gpu$.plus
+function GpuPainter.closeBatch(this: GpuPainter, until: i32): void -> @nish.GpuPainter.closeBatch [exported method]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
+  escaping: until
   calls: nish._________std_ui_paint_gpu$.less
   pointer this: size=168 writesThrough=true captured=false
   stackSites=0 stackLocals=0
+  local -6:11 first: i32 (const)
   local -2:11 n: i32 (const)
   local +3:11 at: i32 (const)
-  local +4:11 first: i32 (const)
-  callee +9:30 less -> @nish._________std_ui_paint_gpu$.less
+  callee +5:30 less -> @nish._________std_ui_paint_gpu$.less
 function GpuPainter.keep(this: GpuPainter, picture: Picture): i32 -> @nish.GpuPainter.keep [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:9
-  calls: nish.GpuPainter.drop nish.GpuPainter.entry nish.GpuPainter.own nish.GpuPainter.stale nish._________std_ui_paint_gpu$.larger nish._________std_ui_paint_gpu$.plus nish.texture nish.times
-  pointer this: size=168 writesThrough=true captured=false passedTo=nish.GpuPainter.drop#0 nish.GpuPainter.entry#0 nish.GpuPainter.stale#0 nish.GpuPainter.own#0
+  calls: nish.GpuPainter.entry nish.GpuPainter.own nish.GpuPainter.stale nish._________std_ui_paint_gpu$.larger nish._________std_ui_paint_gpu$.plus nish.texture nish.times
+  pointer this: size=168 writesThrough=true captured=false passedTo=nish.GpuPainter.entry#0 nish.GpuPainter.stale#0 nish.GpuPainter.own#0
   pointer picture: size=24 writesThrough=true captured=true passedTo=nish.GpuPainter.entry#1 nish.GpuPainter.own#1
   stackSites=0 stackLocals=0
-  local -18:11 kept: Kept[] (const)
-  local -17:11 hint: i32 (const)
-  local -15:13 held: Picture | null (const)
-  local -10:11 width: i32 (const)
-  local -10:20 height: i32 (const)
-  callee -9:44 times -> @nish.times
-  callee -4:9 texture -> @nish.texture
-  callee -3:9 GpuPainter.drop -> @nish.GpuPainter.drop
+  local -17:11 kept: Kept[] (const)
+  local -16:11 hint: i32 (const)
+  local -14:13 held: Picture | null (const)
+  local -9:11 width: i32 (const)
+  local -9:20 height: i32 (const)
+  callee -8:44 times -> @nish.times
+  callee -3:9 texture -> @nish.texture
   callee -1:11 plus -> @nish._________std_ui_paint_gpu$.plus
   callee +1:22 plus -> @nish._________std_ui_paint_gpu$.plus
   callee +4:11 plus -> @nish._________std_ui_paint_gpu$.plus
@@ -19125,8 +19158,8 @@ function GpuPainter.entry(this: GpuPainter, picture: Picture, which: i32, left: 
 function GpuPainter.own(this: GpuPainter, picture: Picture): i32 -> @nish.GpuPainter.own [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
-  calls: nish.GpuPainter.drop nish.GpuPainter.entry nish.texture
-  pointer this: size=168 writesThrough=false captured=false passedTo=nish.GpuPainter.drop#0 nish.GpuPainter.entry#0
+  calls: nish.GpuPainter.entry nish.texture
+  pointer this: size=168 writesThrough=false captured=false passedTo=nish.GpuPainter.entry#0
   pointer picture: size=24 writesThrough=true captured=true passedTo=nish.GpuPainter.entry#1
   stackSites=0 stackLocals=0
   local -16:11 kept: Kept[] (const)
@@ -19138,10 +19171,9 @@ function GpuPainter.own(this: GpuPainter, picture: Picture): i32 -> @nish.GpuPai
   local -12:13 owner: i32 (const)
   local -11:13 last: i32 (const)
   local -2:11 owner: i32 (const)
-  callee +2:5 GpuPainter.drop -> @nish.GpuPainter.drop
-  callee +3:5 texture -> @nish.texture
-  local +4:11 at: i32 (const)
-  callee +4:16 GpuPainter.entry -> @nish.GpuPainter.entry
+  callee +2:5 texture -> @nish.texture
+  local +3:11 at: i32 (const)
+  callee +3:16 GpuPainter.entry -> @nish.GpuPainter.entry
 function GpuPainter.stale(this: GpuPainter): i32 -> @nish.GpuPainter.stale [exported method]
   facts: effect=read willReturn=true hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: nish._________std_ui_paint_gpu$.less nish._________std_ui_paint_gpu$.plus nish.times
@@ -19159,20 +19191,21 @@ function GpuPainter.empty(this: GpuPainter): void -> @nish.GpuPainter.empty [exp
   pointer this: size=168 writesThrough=true captured=false
   stackSites=0 stackLocals=0
   local +1:16 one: Kept (const)
-function GpuPainter.drop(this: GpuPainter, which: i32): void -> @nish.GpuPainter.drop [exported method]
+function GpuPainter.claim(this: GpuPainter): void -> @nish.GpuPainter.claim [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: +0:9
-  calls: nish.word
-  pointer this: size=168 writesThrough=false captured=false
+  sharedWrite: +0:7
+  calls: nish.GpuPainter.empty nish.setWord
+  pointer this: size=168 writesThrough=true captured=false passedTo=nish.GpuPainter.empty#0
   stackSites=0 stackLocals=0
-  local -4:11 count: i32 (const)
-  callee -4:19 word -> @nish.word
-  local -3:14 i: i32 (let)
-  local -2:13 at: i32 (const)
+  callee -3:5 setWord -> @nish.setWord
+  callee -2:5 GpuPainter.empty -> @nish.GpuPainter.empty
+  local -1:16 one: Kept (const)
+  local +2:14 i: i32 (let)
+  local +5:14 i: i32 (let)
 function GpuPainter.fetch(this: GpuPainter, one: Kept, picture: Picture): void -> @nish.GpuPainter.fetch [exported method]
   facts: effect=write willReturn=true hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
-  calls: nish.GpuPainter.stage nish._________std_ui_paint_gpu$.less nish._________std_ui_paint_gpu$.lesser nish._________std_ui_paint_gpu$.plus nish.setByte nish.times
+  calls: nish.GpuPainter.stage nish._________std_ui_paint_gpu$.less nish._________std_ui_paint_gpu$.lesser nish._________std_ui_paint_gpu$.plus nish.setByte nish.times nish.word
   pointer this: size=168 writesThrough=true captured=false passedTo=nish.GpuPainter.stage#0
   pointer one: size=32 writesThrough=true captured=false
   pointer picture: size=24 writesThrough=false captured=false
@@ -19187,6 +19220,7 @@ function GpuPainter.fetch(this: GpuPainter, one: Kept, picture: Picture): void -
   callee -3:18 lesser -> @nish._________std_ui_paint_gpu$.lesser
   callee -3:25 less -> @nish._________std_ui_paint_gpu$.less
   callee -3:45 less -> @nish._________std_ui_paint_gpu$.less
+  callee -3:67 word -> @nish.word
   local -2:11 start: i32 (const)
   callee -2:35 GpuPainter.stage -> @nish.GpuPainter.stage
   callee -2:69 plus -> @nish._________std_ui_paint_gpu$.plus
@@ -19238,6 +19272,9 @@ const UI_GPU_BATCH_COUNT: i32 = 7 [exported]
 const UI_GPU_UPLOAD_COUNT: i32 = 8 [exported]
 const UI_GPU_EDITION: i32 = 9 [exported]
 const UI_GPU_SHADER: i32 = 10 [exported]
+const UI_GPU_OWNER: i32 = 11 [exported]
+const UI_GPU_PAINTERS: i32 = 12 [exported]
+const UI_GPU_FILLED: i32 = 13 [exported]
 const UI_GPU: i32[] = new Array<i32>(16) [exported]
 const UI_GPU_QUADS: f32[] = new Array<f32>(524288) [exported]
 const UI_GPU_CLIPS: f32[] = new Array<f32>(12280) [exported]
@@ -19245,7 +19282,7 @@ const UI_GPU_BATCHES: i32[] = new Array<i32>(768) [exported]
 const UI_GPU_TEXTURES: i32[] = new Array<i32>(48) [exported]
 const UI_GPU_UPLOADS: i32[] = new Array<i32>(6144) [exported]
 const UI_GPU_BYTES: u8[] = new Array<u8>(1048576) [exported]
-const WGSL_UI: string = "\nstruct Frame { size: vec4<f32>, clips: array<vec4<f32>, 3069> }\n@group(0) @binding(0) var<uniform> frame: Frame;\n@group(0) @binding(1) var glyphs: texture_2d<f32>;\n@group(0) @binding(2) var pictures: texture_2d<f32>;\nstruct Quad {\n  @builtin(position) at: vec4<f32>,\n  @location(0) @interpolate(flat) box: vec4<f32>,\n  @location(1) @interpolate(flat) radii: vec4<f32>,\n  @location(2) @interpolate(flat) more: vec4<f32>,\n  @location(3) @interpolate(flat) extra: vec4<f32>,\n  @location(4) @interpolate(flat) near: vec4<f32>,\n  @location(5) @interpolate(flat) next: vec4<f32>,\n  @location(6) @interpolate(flat) what: vec4<f32>,\n}\n@vertex\nfn vs(\n  @builtin(vertex_index) i: u32,\n  @location(0) edges: vec4<f32>,\n  @location(1) box: vec4<f32>,\n  @location(2) radii: vec4<f32>,\n  @location(3) more: vec4<f32>,\n  @location(4) extra: vec4<f32>,\n  @location(5) near: vec4<f32>,\n  @location(6) next: vec4<f32>,\n  @location(7) what: vec4<f32>,\n) -> Quad {\n  let x = select(edges.x, edges.z, i == 1u || i == 2u || i == 4u);\n  let y = select(edges.y, edges.w, i == 2u || i == 4u || i == 5u);\n  let at = vec4<f32>(2.0 * x / frame.size.x - 1.0, 1.0 - 2.0 * y / frame.size.y, 0.0, 1.0);\n  return Quad(at, box, radii, more, extra, near, next, what);\n}\nfn corner(across: f32, down: f32, radius: f32) -> f32 {\n  let p = vec2<f32>(radius - across, radius - down);\n  return select(-1.0, length(p), p.x > 0.0 && p.y > 0.0) - radius;\n}\nfn far(p: vec2<f32>, box: vec4<f32>, radii: vec4<f32>) -> f32 {\n  let a = p - box.xy;\n  let b = box.zw - p;\n  let out = -min(a, b);\n  var d = select(max(out.x, out.y), length(out), out.x > 0.0 && out.y > 0.0);\n  d = max(d, corner(a.x, a.y, radii.x));\n  d = max(d, corner(b.x, a.y, radii.y));\n  d = max(d, corner(b.x, b.y, radii.z));\n  return max(d, corner(a.x, b.y, radii.w));\n}\nfn covered(d: f32) -> f32 { return clamp(0.5 - d, 0.0, 1.0); }\nfn inside(p: vec2<f32>, box: vec4<f32>, radii: vec4<f32>) -> f32 {\n  if (box.z <= box.x || box.w <= box.y) { return 0.0; }\n  return covered(far(p, box, radii));\n}\nfn dye(c: vec2<f32>) -> vec4<f32> {\n  let hi = u32(c.x);\n  let lo = u32(c.y);\n  let v = vec4<f32>(f32(hi & 255u), f32(lo >> 8u), f32(lo & 255u), f32(hi >> 8u)) / 255.0;\n  return vec4<f32>(v.rgb * v.a, v.a);\n}\nfn stop(q: Quad, i: i32) -> vec4<f32> {\n  if (i == 0) { return dye(q.near.xy); }\n  if (i == 1) { return dye(q.near.zw); }\n  if (i == 2) { return dye(q.next.xy); }\n  return dye(q.next.zw);\n}\nfn gradient(q: Quad, p: vec2<f32>) -> vec4<f32> {\n  let t = dot(p, q.more.xy) + q.more.z;\n  let count = i32(q.what.w);\n  var last = 0;\n  for (var i = 1; i < count; i++) {\n    if (t >= q.extra[i]) { last = i; }\n  }\n  let c = stop(q, last);\n  if (last + 1 >= count) { return c; }\n  let a = q.extra[last];\n  let b = q.extra[last + 1];\n  if (t <= a || b <= a) { return c; }\n  return mix(c, stop(q, last + 1), (t - a) / (b - a));\n}\nfn bend(down: f32, radius: f32) -> f32 {\n  let y = radius - down;\n  return select(0.0, radius - sqrt(max(radius * radius - y * y, 0.0)), y > 0.0);\n}\nfn erf(x: f32) -> f32 {\n  let a = abs(x);\n  let p = 1.0 + a * (0.278393 + a * (0.230389 + a * (0.000972 + a * 0.078108)));\n  let q = p * p;\n  return sign(x) * (1.0 - 1.0 / (q * q));\n}\nfn blurred(p: vec2<f32>, box: vec4<f32>, radii: vec4<f32>, sigma: f32) -> f32 {\n  let start = max(box.y, p.y - 3.0 * sigma);\n  let step = (min(box.w, p.y + 3.0 * sigma) - start) / 4.0;\n  if (step <= 0.0) { return 0.0; }\n  let k = 0.7071067811865476 / sigma;\n  var sum = 0.0;\n  for (var i = 0; i < 4; i++) {\n    let y = start + (f32(i) + 0.5) * step;\n    let left = box.x + max(bend(y - box.y, radii.x), bend(box.w - y, radii.w));\n    let right = box.z - max(bend(y - box.y, radii.y), bend(box.w - y, radii.z));\n    let across = 0.5 * (erf((p.x - left) * k) - erf((p.x - right) * k));\n    let d = y - p.y;\n    sum += across * exp(-d * d / (2.0 * sigma * sigma)) / (2.5066282746310002 * sigma) * step;\n  }\n  return clamp(sum, 0.0, 1.0);\n}\nfn arc(q: Quad, p: vec2<f32>) -> f32 {\n  let v = p - q.box.xy;\n  let away = length(v);\n  var d = away - q.box.z;\n  if (q.box.w > 0.0) { d = max(d, q.box.w - away); }\n  if (q.what.w == 0.0) {\n    let along = dot(v, q.more.xy);\n    let aside = abs(v.x * q.more.y - v.y * q.more.x);\n    let line = aside * q.more.z - along * q.more.w;\n    if (along * q.more.z + aside * q.more.w > 0.0) {\n      d = max(d, line);\n    } else {\n      d = max(d, select(-away, away, line > 0.0));\n    }\n  }\n  return covered(d);\n}\nfn ink(p: vec2<f32>, more: vec4<f32>) -> f32 {\n  let side = 1.0 / more.z;\n  let a = (p - 0.5 - more.xy) * side;\n  let b = a + side;\n  let start = vec2<i32>(clamp(floor(a), vec2<f32>(0.0), vec2<f32>(6.0, 7.0)));\n  let end = vec2<i32>(clamp(ceil(b), vec2<f32>(0.0), vec2<f32>(6.0, 7.0)));\n  var sum = 0.0;\n  for (var y = start.y; y < end.y; y++) {\n    let high = min(b.y, f32(y + 1)) - max(a.y, f32(y));\n    for (var x = start.x; x < end.x; x++) {\n      let wide = min(b.x, f32(x + 1)) - max(a.x, f32(x));\n      sum += high * wide * textureLoad(glyphs, vec2<i32>(i32(more.w) * 6 + x, y), 0).r;\n    }\n  }\n  return sum / (side * side);\n}\nfn taken(at: vec2<f32>) -> vec4<f32> {\n  let c = textureLoad(pictures, vec2<i32>(at), 0).bgra;\n  return vec4<f32>(c.rgb * c.a, c.a);\n}\nfn sample(q: Quad, p: vec2<f32>) -> vec4<f32> {\n  let count = q.more.zw;\n  let at = clamp((p - q.box.xy) * (count / (q.box.zw - q.box.xy)) - 0.5, vec2<f32>(0.0), count - 1.0);\n  let a = floor(at);\n  let b = min(a + 1.0, count - 1.0);\n  let k = at - a;\n  let top = mix(taken(q.more.xy + a), taken(q.more.xy + vec2<f32>(b.x, a.y)), k.x);\n  let low = mix(taken(q.more.xy + vec2<f32>(a.x, b.y)), taken(q.more.xy + b), k.x);\n  return mix(top, low, k.y);\n}\n@fragment\nfn fs(q: Quad) -> @location(0) vec4<f32> {\n  let p = q.at.xy;\n  let kind = i32(q.what.x);\n  var c = dye(q.near.xy);\n  var k = q.what.y;\n  switch (kind) {\n    case 0: { k *= inside(p, q.box, q.radii); }\n    case 1: { k *= inside(p, q.box, q.radii) - inside(p, q.more, q.extra); }\n    case 2: { k *= inside(p, q.box, q.radii); c = gradient(q, p); }\n    case 3: { k *= blurred(p, q.box, q.radii, q.more.x); }\n    case 4: { k *= arc(q, p); }\n    case 5: { k *= textureLoad(glyphs, vec2<i32>(floor(p) + q.more.xy), 0).r; }\n    case 6: { k *= ink(p, q.more); }\n    default: { k *= inside(p, q.box, q.radii); c = sample(q, p); }\n  }\n  var clip = u32(q.what.z);\n  while (clip > 0u) {\n    let at = clip * 3u - 3u;\n    k *= inside(p, frame.clips[at], frame.clips[at + 1u]);\n    clip = u32(frame.clips[at + 2u].x);\n  }\n  if (c.a <= 0.0 || k <= 0.0) { return vec4<f32>(0.0); }\n  return vec4<f32>(c.rgb / c.a, c.a * k);\n}\n" [exported]
+const WGSL_UI: string = "\nstruct Frame { size: vec4<f32>, clips: array<vec4<f32>, 3069> }\n@group(0) @binding(0) var<uniform> frame: Frame;\n@group(0) @binding(1) var glyphs: texture_2d<f32>;\n@group(0) @binding(2) var pictures: texture_2d<f32>;\nstruct Quad {\n  @builtin(position) at: vec4<f32>,\n  @location(0) @interpolate(flat) box: vec4<f32>,\n  @location(1) @interpolate(flat) radii: vec4<f32>,\n  @location(2) @interpolate(flat) more: vec4<f32>,\n  @location(3) @interpolate(flat) extra: vec4<f32>,\n  @location(4) @interpolate(flat) near: vec4<f32>,\n  @location(5) @interpolate(flat) next: vec4<f32>,\n  @location(6) @interpolate(flat) what: vec4<f32>,\n}\n@vertex\nfn vs(\n  @builtin(vertex_index) i: u32,\n  @location(0) edges: vec4<f32>,\n  @location(1) box: vec4<f32>,\n  @location(2) radii: vec4<f32>,\n  @location(3) more: vec4<f32>,\n  @location(4) extra: vec4<f32>,\n  @location(5) near: vec4<f32>,\n  @location(6) next: vec4<f32>,\n  @location(7) what: vec4<f32>,\n) -> Quad {\n  let x = select(edges.x, edges.z, i == 1u || i == 2u || i == 4u);\n  let y = select(edges.y, edges.w, i == 2u || i == 4u || i == 5u);\n  let at = vec4<f32>(2.0 * x / frame.size.x - 1.0, 1.0 - 2.0 * y / frame.size.y, 0.0, 1.0);\n  return Quad(at, box, radii, more, extra, near, next, what);\n}\nfn corner(across: f32, down: f32, radius: f32) -> f32 {\n  let p = vec2<f32>(radius - across, radius - down);\n  return select(-1.0, length(p), p.x > 0.0 && p.y > 0.0) - radius;\n}\nfn far(p: vec2<f32>, box: vec4<f32>, radii: vec4<f32>) -> f32 {\n  let a = p - box.xy;\n  let b = box.zw - p;\n  let out = -min(a, b);\n  var d = select(max(out.x, out.y), length(out), out.x > 0.0 && out.y > 0.0);\n  d = max(d, corner(a.x, a.y, radii.x));\n  d = max(d, corner(b.x, a.y, radii.y));\n  d = max(d, corner(b.x, b.y, radii.z));\n  return max(d, corner(a.x, b.y, radii.w));\n}\nfn covered(d: f32) -> f32 { return clamp(0.5 - d, 0.0, 1.0); }\nfn inside(p: vec2<f32>, box: vec4<f32>, radii: vec4<f32>) -> f32 {\n  if (box.z <= box.x || box.w <= box.y) { return 0.0; }\n  return covered(far(p, box, radii));\n}\nfn dye(c: vec2<f32>) -> vec4<f32> {\n  let hi = u32(c.x);\n  let lo = u32(c.y);\n  let v = vec4<f32>(f32(hi & 255u), f32(lo >> 8u), f32(lo & 255u), f32(hi >> 8u)) / 255.0;\n  return vec4<f32>(v.rgb * v.a, v.a);\n}\nfn stop(q: Quad, i: i32) -> vec4<f32> {\n  if (i == 0) { return dye(q.near.xy); }\n  if (i == 1) { return dye(q.near.zw); }\n  if (i == 2) { return dye(q.next.xy); }\n  return dye(q.next.zw);\n}\nfn gradient(q: Quad, p: vec2<f32>) -> vec4<f32> {\n  let t = dot(p, q.more.xy) + q.more.z;\n  let count = i32(q.what.w);\n  var last = 0;\n  for (var i = 1; i < count; i++) {\n    if (t >= q.extra[i]) { last = i; }\n  }\n  let c = stop(q, last);\n  if (last + 1 >= count) { return c; }\n  let a = q.extra[last];\n  let b = q.extra[last + 1];\n  if (t <= a || b <= a) { return c; }\n  return mix(c, stop(q, last + 1), (t - a) / (b - a));\n}\nfn bend(down: f32, radius: f32) -> f32 {\n  let y = radius - down;\n  return select(0.0, radius - sqrt(max(radius * radius - y * y, 0.0)), y > 0.0);\n}\nfn erf(x: f32) -> f32 {\n  let a = abs(x);\n  let p = 1.0 + a * (0.278393 + a * (0.230389 + a * (0.000972 + a * 0.078108)));\n  let q = p * p;\n  return sign(x) * (1.0 - 1.0 / (q * q));\n}\nfn blurred(p: vec2<f32>, box: vec4<f32>, radii: vec4<f32>, sigma: f32) -> f32 {\n  let start = max(box.y, p.y - 3.0 * sigma);\n  let step = (min(box.w, p.y + 3.0 * sigma) - start) / 4.0;\n  if (step <= 0.0) { return 0.0; }\n  let k = 0.7071067811865476 / sigma;\n  var sum = 0.0;\n  for (var i = 0; i < 4; i++) {\n    let y = start + (f32(i) + 0.5) * step;\n    let left = box.x + max(bend(y - box.y, radii.x), bend(box.w - y, radii.w));\n    let right = box.z - max(bend(y - box.y, radii.y), bend(box.w - y, radii.z));\n    let across = 0.5 * (erf((p.x - left) * k) - erf((p.x - right) * k));\n    let d = y - p.y;\n    sum += across * exp(-d * d / (2.0 * sigma * sigma)) / (2.5066282746310002 * sigma) * step;\n  }\n  return clamp(sum, 0.0, 1.0);\n}\nfn arc(q: Quad, p: vec2<f32>) -> f32 {\n  let v = p - q.box.xy;\n  let away = length(v);\n  var d = away - q.box.z;\n  if (q.box.w > 0.0) { d = max(d, q.box.w - away); }\n  if (q.what.w == 0.0) {\n    let along = dot(v, q.more.xy);\n    let aside = abs(v.x * q.more.y - v.y * q.more.x);\n    let line = aside * q.more.z - along * q.more.w;\n    if (along * q.more.z + aside * q.more.w > 0.0) {\n      d = max(d, line);\n    } else {\n      d = max(d, select(-away, away, line > 0.0));\n    }\n  }\n  return covered(d);\n}\nfn ink(p: vec2<f32>, more: vec4<f32>) -> f32 {\n  let side = 1.0 / more.z;\n  let a = (p - 0.5 - more.xy) * side;\n  let b = a + side;\n  let start = vec2<i32>(clamp(floor(a), vec2<f32>(0.0), vec2<f32>(6.0, 7.0)));\n  let end = vec2<i32>(clamp(ceil(b), vec2<f32>(0.0), vec2<f32>(6.0, 7.0)));\n  var sum = 0.0;\n  for (var y = start.y; y < end.y; y++) {\n    let high = min(b.y, f32(y + 1)) - max(a.y, f32(y));\n    for (var x = start.x; x < end.x; x++) {\n      let wide = min(b.x, f32(x + 1)) - max(a.x, f32(x));\n      sum += high * wide * textureLoad(glyphs, vec2<i32>(i32(more.w) * 6 + x, y), 0).r;\n    }\n  }\n  return sum / (side * side);\n}\nfn taken(at: vec2<f32>) -> vec4<f32> {\n  let c = textureLoad(pictures, vec2<i32>(at), 0).bgra;\n  return vec4<f32>(c.rgb * c.a, c.a);\n}\nfn sample(q: Quad, p: vec2<f32>) -> vec4<f32> {\n  let count = q.more.zw;\n  let at = clamp((p - q.box.xy) * (count / (q.box.zw - q.box.xy)) - 0.5, vec2<f32>(0.0), count - 1.0);\n  let a = floor(at);\n  let b = min(a + 1.0, count - 1.0);\n  let k = at - a;\n  let top = mix(taken(q.more.xy + a), taken(q.more.xy + vec2<f32>(b.x, a.y)), k.x);\n  let low = mix(taken(q.more.xy + vec2<f32>(a.x, b.y)), taken(q.more.xy + b), k.x);\n  return mix(top, low, k.y);\n}\n@fragment\nfn fs(q: Quad) -> @location(0) vec4<f32> {\n  let p = q.at.xy;\n  let kind = i32(q.what.x);\n  var c = dye(q.near.xy);\n  var k = q.what.y;\n  switch (kind) {\n    case 0: { k *= inside(p, q.box, q.radii); }\n    case 1: { k *= inside(p, q.box, q.radii) - inside(p, q.more, q.extra); }\n    case 2: { k *= inside(p, q.box, q.radii); c = gradient(q, p); }\n    case 3: { k *= blurred(p, q.box, q.radii, q.more.x); }\n    case 4: { k *= arc(q, p); }\n    case 5: { k *= textureLoad(glyphs, vec2<i32>(floor(p) + q.more.xy), 0).r; }\n    case 6: { k *= ink(p, q.more); }\n    default: { k *= inside(p, q.box, q.radii); c = sample(q, p); }\n  }\n  var clip = u32(q.what.z);\n  while (clip > 0u) {\n    let at = clip * 3u - 3u;\n    k *= inside(p, frame.clips[at], frame.clips[at + 1u]);\n    // A parent is made before what it holds. One that is not would go round for ever.\n    let parent = u32(frame.clips[at + 2u].x);\n    clip = select(0u, parent, parent < clip);\n  }\n  if (c.a <= 0.0 || k <= 0.0) { return vec4<f32>(0.0); }\n  return vec4<f32>(c.rgb / c.a, c.a * k);\n}\n" [exported]
 import gfxTakeRedraw from "nish/gfx/clock" -> function @nish.gfxTakeRedraw
 import GFX_WINDOW_EVENT_WORDS from "nish/gfx/input" -> const GFX_WINDOW_EVENT_WORDS
 import gfxPushInput from "nish/gfx/input" -> function @nish.gfxPushInput

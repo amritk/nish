@@ -13660,6 +13660,7 @@ struct Paint (class) size=168 align=8 exported
   method walk -> @nish.Paint.walk
   method spanStart -> @nish.Paint.spanStart
   method spanLength -> @nish.Paint.spanLength
+  method edge -> @nish.Paint.edge
   method side -> @nish.Paint.side
   method word -> @nish.Paint.word
   method setWord -> @nish.Paint.setWord
@@ -13797,20 +13798,20 @@ function Paint.walk(this: Paint, i: i32): void -> @nish.Paint.walk [exported met
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   escaping: i
-  calls: nish.Paint.side nish.Paint.span nish.Paint.unstack nish.Paint.word nish.___std_ui_paint$.cell nish.___std_ui_paint$.larger nish.___std_ui_paint$.smaller nish.getLength nish_array_grow
-  pointer this: size=168 writesThrough=true captured=false passedTo=nish.Paint.side#0 nish.Paint.side#0 nish.Paint.side#0 nish.Paint.side#0 nish.Paint.unstack#0 nish.Paint.span#0 nish.Paint.span#0 nish.Paint.side#0 nish.Paint.side#0 nish.Paint.side#0 nish.Paint.side#0 nish.Paint.word#0 nish.Paint.span#0 nish.Paint.word#0 nish.Paint.word#0
+  calls: nish.Paint.edge nish.Paint.span nish.Paint.unstack nish.Paint.word nish.___std_ui_paint$.cell nish.___std_ui_paint$.larger nish.___std_ui_paint$.smaller nish.getLength nish_array_grow
+  pointer this: size=168 writesThrough=true captured=false passedTo=nish.Paint.edge#0 nish.Paint.edge#0 nish.Paint.edge#0 nish.Paint.edge#0 nish.Paint.unstack#0 nish.Paint.span#0 nish.Paint.span#0 nish.Paint.edge#0 nish.Paint.edge#0 nish.Paint.edge#0 nish.Paint.edge#0 nish.Paint.word#0 nish.Paint.span#0 nish.Paint.word#0 nish.Paint.word#0
   stackSites=0 stackLocals=0
   local -5:11 stack: UiNode | null[] (const)
   local -5:20 looks: f64[] (const)
   local -5:27 clips: UiNode[] (const)
   local -4:9 left: f64 (let)
-  callee -4:22 Paint.side -> @nish.Paint.side
+  callee -4:22 Paint.edge -> @nish.Paint.edge
   local -3:9 top: f64 (let)
-  callee -3:21 Paint.side -> @nish.Paint.side
+  callee -3:21 Paint.edge -> @nish.Paint.edge
   local -2:9 right: f64 (let)
-  callee -2:23 Paint.side -> @nish.Paint.side
+  callee -2:23 Paint.edge -> @nish.Paint.edge
   local -1:9 bottom: f64 (let)
-  callee -1:24 Paint.side -> @nish.Paint.side
+  callee -1:24 Paint.edge -> @nish.Paint.edge
   local +1:16 root: UiNode (const)
   local +7:15 n: UiNode | null (const)
   callee +7:19 Paint.unstack -> @nish.Paint.unstack
@@ -13818,10 +13819,10 @@ function Paint.walk(this: Paint, i: i32): void -> @nish.Paint.walk [exported met
   local +13:15 id: i32 (const)
   local +13:21 children: UiNode[] (const)
   callee +16:11 Paint.span -> @nish.Paint.span
-  callee +17:24 Paint.side -> @nish.Paint.side
-  callee +18:23 Paint.side -> @nish.Paint.side
-  callee +19:25 Paint.side -> @nish.Paint.side
-  callee +20:26 Paint.side -> @nish.Paint.side
+  callee +17:24 Paint.edge -> @nish.Paint.edge
+  callee +18:23 Paint.edge -> @nish.Paint.edge
+  callee +19:25 Paint.edge -> @nish.Paint.edge
+  callee +20:26 Paint.edge -> @nish.Paint.edge
   local +21:22 c: UiNode (const)
   callee +22:20 larger -> @nish.___std_ui_paint$.larger
   callee +22:33 getLength -> @nish.getLength
@@ -13878,6 +13879,13 @@ function Paint.spanLength(this: Paint, k: i32): i32 -> @nish.Paint.spanLength [e
   pointer this: size=168 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   callee +0:55 get -> @nish.get
+function Paint.edge(this: Paint, i: i32, which: i32): i32 -> @nish.Paint.edge [exported method]
+  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  escaping: i which
+  calls: nish.Paint.side
+  pointer this: size=168 writesThrough=false captured=false passedTo=nish.Paint.side#0
+  stackSites=0 stackLocals=0
+  callee +0:14 Paint.side -> @nish.Paint.side
 function Paint.side(this: Paint, i: i32, which: i32): i32 -> @nish.Paint.side [exported method]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: nish.get

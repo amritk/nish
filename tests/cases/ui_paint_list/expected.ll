@@ -1,6 +1,6 @@
 %struct.Suite = type { i8*, i32, i32, i32, %struct.nish_array* }
 %struct.DisplayList = type { %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, %struct.nish_array*, i32, i32 }
-%struct.Picture = type { %struct.nish_array*, i32, i32 }
+%struct.Picture = type { %struct.nish_array*, i32, i32, i32 }
 %struct.Shape = type { double, double, double, double, double, double, double, double }
 %struct.CpuPainter = type { %struct.Framebuffer*, i32, i32, %struct.nish_array*, i32, i32, i32, i32, %struct.nish_array*, %struct.nish_array*, i32, i32, %struct.nish_array*, i32, i32, double, i32, i32, i32, i32, double, double, double, double, %struct.Outline*, %struct.Coverage*, %struct.Round*, %struct.Round* }
 %struct.Framebuffer = type { i32, i32, %struct.nish_array*, i32 }
@@ -157,7 +157,7 @@ declare void @nish.DisplayList.glyphs(%struct.DisplayList* noundef nonnull align
 declare void @nish.DisplayList.typeset(%struct.DisplayList* noundef nonnull align 8 dereferenceable(56) nocapture, double noundef, double noundef, double noundef, i32 noundef, %struct.TextLines* noundef nonnull readonly align 8 dereferenceable(176) nocapture) #0
 declare void @nish.DisplayList.run(%struct.DisplayList* noundef nonnull align 8 dereferenceable(56) nocapture, double noundef, double noundef, double noundef, i32 noundef) #2
 declare void @nish.DisplayList.glyph(%struct.DisplayList* noundef nonnull align 8 dereferenceable(56) nocapture, i8 noundef) #2
-declare void @nish.DisplayList.image(%struct.DisplayList* noundef nonnull align 8 dereferenceable(56) nocapture, %struct.Shape* noundef nonnull readonly align 8 dereferenceable(64) nocapture, %struct.Picture* noundef nonnull align 8 dereferenceable(16)) #2
+declare void @nish.DisplayList.image(%struct.DisplayList* noundef nonnull align 8 dereferenceable(56) nocapture, %struct.Shape* noundef nonnull readonly align 8 dereferenceable(64) nocapture, %struct.Picture* noundef nonnull align 8 dereferenceable(24)) #2
 declare void @nish.DisplayList.pushClip(%struct.DisplayList* noundef nonnull align 8 dereferenceable(56) nocapture, %struct.Shape* noundef nonnull readonly align 8 dereferenceable(64) nocapture) #2
 declare void @nish.DisplayList.popClip(%struct.DisplayList* noundef nonnull align 8 dereferenceable(56) nocapture) #2
 declare void @nish.DisplayList.pushOpacity(%struct.DisplayList* noundef nonnull align 8 dereferenceable(56) nocapture, double noundef) #2
@@ -172,7 +172,7 @@ declare void @nish.DisplayList.dye(%struct.DisplayList* noundef nonnull readonly
 declare noundef i32 @nish.DisplayList.add(%struct.DisplayList* noundef nonnull align 8 dereferenceable(56) nocapture, i32 noundef) #2
 declare noundef i32 @nish.DisplayList.shape(%struct.DisplayList* noundef nonnull align 8 dereferenceable(56) nocapture, i32 noundef, %struct.Shape* noundef nonnull readonly align 8 dereferenceable(64) nocapture) #2
 declare noundef i32 @nish.opaque(i32 noundef) #4
-declare void @nish.Picture.constructor(%struct.Picture* noundef nonnull noalias align 8 dereferenceable(16) nocapture, %struct.nish_array* noundef nonnull align 8 dereferenceable(24), i32 noundef, i32 noundef) #2
+declare void @nish.Picture.constructor(%struct.Picture* noundef nonnull noalias align 8 dereferenceable(24) nocapture, %struct.nish_array* noundef nonnull align 8 dereferenceable(24), i32 noundef, i32 noundef) #2
 declare noundef nonnull align 8 dereferenceable(64) %struct.Shape* @nish.Shape.place(%struct.Shape* noundef nonnull align 8 dereferenceable(64), double noundef, double noundef, double noundef, double noundef) #2
 declare noundef nonnull align 8 dereferenceable(64) %struct.Shape* @nish.Shape.round(%struct.Shape* noundef nonnull align 8 dereferenceable(64), double noundef) #2
 declare noundef nonnull align 8 dereferenceable(64) %struct.Shape* @nish.Shape.corners(%struct.Shape* noundef nonnull align 8 dereferenceable(64), double noundef, double noundef, double noundef, double noundef) #2
@@ -257,6 +257,7 @@ declare noundef i32 @nish.Paint.damageBottom(%struct.Paint* noundef nonnull read
 declare void @nish.Paint.walk(%struct.Paint* noundef nonnull align 8 dereferenceable(168) nocapture, i32 noundef) #0
 declare noundef i32 @nish.Paint.spanStart(%struct.Paint* noundef nonnull readonly align 8 dereferenceable(168) nocapture, i32 noundef) #1
 declare noundef i32 @nish.Paint.spanLength(%struct.Paint* noundef nonnull readonly align 8 dereferenceable(168) nocapture, i32 noundef) #1
+declare noundef i32 @nish.Paint.edge(%struct.Paint* noundef nonnull readonly align 8 dereferenceable(168) nocapture, i32 noundef, i32 noundef) #1
 declare noundef i32 @nish.Paint.side(%struct.Paint* noundef nonnull readonly align 8 dereferenceable(168) nocapture, i32 noundef, i32 noundef) #1
 declare noundef i32 @nish.Paint.word(%struct.Paint* noundef nonnull readonly align 8 dereferenceable(168) nocapture, i32 noundef, i32 noundef) #1
 declare void @nish.Paint.setWord(%struct.Paint* noundef nonnull readonly align 8 dereferenceable(168) nocapture, i32 noundef, i32 noundef, i32 noundef) #2
@@ -282,6 +283,7 @@ declare void @nish.Face.constructor(%struct.Face* noundef nonnull noalias align 
 declare noundef align 8 %struct.GlyphAtlas* @nish.Face.atlas(%struct.Face* noundef nonnull align 8 dereferenceable(32) nocapture, double noundef, i32 noundef) #0
 declare void @nish.GlyphAtlas.constructor(%struct.GlyphAtlas* noundef nonnull noalias align 8 dereferenceable(96) nocapture, %struct.Font* noundef nonnull align 8 dereferenceable(72), double noundef) #2
 declare noundef double @nish.GlyphAtlas.size(%struct.GlyphAtlas* noundef nonnull readonly align 8 dereferenceable(96) nocapture) #1
+declare noundef i32 @nish.GlyphAtlas.rows(%struct.GlyphAtlas* noundef nonnull readonly align 8 dereferenceable(96) nocapture) #1
 declare noundef i32 @nish.GlyphAtlas.find(%struct.GlyphAtlas* noundef nonnull align 8 dereferenceable(96) nocapture, i32 noundef, i32 noundef) #0
 declare noundef i32 @nish.GlyphAtlas.x(%struct.GlyphAtlas* noundef nonnull readonly align 8 dereferenceable(96) nocapture, i32 noundef) #1
 declare noundef i32 @nish.GlyphAtlas.y(%struct.GlyphAtlas* noundef nonnull readonly align 8 dereferenceable(96) nocapture, i32 noundef) #1
@@ -2170,14 +2172,14 @@ entry:
   %55 = load %struct.DisplayList*, %struct.DisplayList** %list.addr, align 8
   %56 = load %struct.Shape*, %struct.Shape** %s.addr, align 8
   %57 = call %struct.Shape* @nish.Shape.place(%struct.Shape* %56, double 0x0000000000000000, double 0x0000000000000000, double 0x4020000000000000, double 0x4020000000000000)
-  %58 = call i8* @nish_alloc_struct(i64 16)
+  %58 = call i8* @nish_alloc_struct(i64 24)
   %59 = bitcast i8* %58 to %struct.Picture*
   %60 = load %struct.nish_array*, %struct.nish_array** %none.addr, align 8
   call void @nish.Picture.constructor(%struct.Picture* %59, %struct.nish_array* %60, i32 4, i32 4)
   call void @nish.DisplayList.image(%struct.DisplayList* %55, %struct.Shape* %57, %struct.Picture* %59)
   %61 = load %struct.DisplayList*, %struct.DisplayList** %list.addr, align 8
   %62 = load %struct.Shape*, %struct.Shape** %s.addr, align 8
-  %63 = call i8* @nish_alloc_struct(i64 16)
+  %63 = call i8* @nish_alloc_struct(i64 24)
   %64 = bitcast i8* %63 to %struct.Picture*
   %65 = load %struct.nish_array*, %struct.nish_array** %none.addr, align 8
   call void @nish.Picture.constructor(%struct.Picture* %64, %struct.nish_array* %65, i32 0, i32 -1)
@@ -2244,7 +2246,7 @@ push.store.1:
   %102 = load %struct.DisplayList*, %struct.DisplayList** %list.addr, align 8
   %103 = load %struct.Shape*, %struct.Shape** %s.addr, align 8
   %104 = call %struct.Shape* @nish.Shape.place(%struct.Shape* %103, double 0x4010000000000000, double 0x4010000000000000, double 0x4000000000000000, double 0x3FF0000000000000)
-  %105 = call i8* @nish_alloc_struct(i64 16)
+  %105 = call i8* @nish_alloc_struct(i64 24)
   %106 = bitcast i8* %105 to %struct.Picture*
   %107 = load %struct.nish_array*, %struct.nish_array** %dots.addr, align 8
   call void @nish.Picture.constructor(%struct.Picture* %106, %struct.nish_array* %107, i32 2, i32 1)
@@ -2373,7 +2375,7 @@ entry:
   %54 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %51, i64 0, i32 2
   store i8* null, i8** %54, align 8, !alias.scope !15, !noalias !16, !tbaa !22
   store %struct.nish_array* %51, %struct.nish_array** %none.addr, align 8
-  %55 = call i8* @nish_alloc_struct(i64 16)
+  %55 = call i8* @nish_alloc_struct(i64 24)
   %56 = bitcast i8* %55 to %struct.Picture*
   %57 = load %struct.nish_array*, %struct.nish_array** %none.addr, align 8
   call void @nish.Picture.constructor(%struct.Picture* %56, %struct.nish_array* %57, i32 4, i32 4)
@@ -2389,7 +2391,7 @@ entry:
   call void @nish.DisplayList.image(%struct.DisplayList* %62, %struct.Shape* %63, %struct.Picture* %64)
   %65 = load %struct.DisplayList*, %struct.DisplayList** %list.addr, align 8
   %66 = load %struct.Shape*, %struct.Shape** %s.addr, align 8
-  %67 = call i8* @nish_alloc_struct(i64 16)
+  %67 = call i8* @nish_alloc_struct(i64 24)
   %68 = bitcast i8* %67 to %struct.Picture*
   %69 = load %struct.nish_array*, %struct.nish_array** %none.addr, align 8
   call void @nish.Picture.constructor(%struct.Picture* %68, %struct.nish_array* %69, i32 4, i32 4)
@@ -2702,7 +2704,7 @@ entry:
   %2 = call i32 @nish.opaque(i32 16711680)
   call void @nish.DisplayList.fill(%struct.DisplayList* %list, %struct.Shape* %1, i32 %2)
   %3 = call %struct.Shape* @nish.Shape.place(%struct.Shape* %s, double 0x4014000000000000, double 0x4018000000000000, double 0x401C000000000000, double 0x4020000000000000)
-  %4 = call i8* @nish_alloc_struct(i64 16)
+  %4 = call i8* @nish_alloc_struct(i64 24)
   %5 = bitcast i8* %4 to %struct.Picture*
   call void @nish.Picture.constructor(%struct.Picture* %5, %struct.nish_array* %none, i32 4, i32 4)
   call void @nish.DisplayList.image(%struct.DisplayList* %list, %struct.Shape* %3, %struct.Picture* %5)
