@@ -189,7 +189,7 @@ class Layers {
   private grain: f32[] = silence(GRAIN)
 
   constructor(rate: i32, seconds: f64, seed: i32, tuning: Tuning | null = null) {
-    const tuned = tuning === null ? new Tuning() : tuning
+    const tuned = tuning ?? new Tuning()
     this.rate = rate >= 1000 && rate <= 1000000 ? rate : 48000
     this.hz = toF64(this.rate)
     this.pitch = within(tuned.pitch, 0.25, 4.0, 1.0)

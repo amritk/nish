@@ -30,7 +30,7 @@ import { SOUND_NO_VOICE, SOUND_NOW, SoundWorld } from "nish/sound/mixer"
 import { Tuning } from "nish/sound/parts"
 import { Suite } from "nish/testing"
 import { badSamples, bandDb, clickSize, decaySeconds, loudnessDb, peakOf, pitchOf, sampleAt, spectrum } from "../sound_measure"
-import { isFinished, Making, pinned, tuned, tunes } from "../sound_music/listen"
+import { isFinished, pinned, trials, tuned, tunes } from "../sound_music/listen"
 
 const RATE: i32 = 48000
 const ZERO: f64 = 0.0
@@ -1147,8 +1147,11 @@ const pushOf = (xs: readonly f32[]): f64 => {
   return end
 }
 
-/** How long a blast pushes is its pitch, so a tuning's pitch changes it and its length does not. */
-const pushes = (t: Suite, name: string, make: Making): void => {
+/**
+ * How long a blast pushes is its pitch, so a tuning's pitch changes it and its
+ * length does not. `make` is a sound that has one.
+ */
+const pushes = (t: Suite, name: string, make: (tuning: Tuning | null) => f32[]): void => {
   const plain = pushOf(make(null))
   const long = pushOf(make(tuned(1.0, 1.0, 2.0)))
   t.ok(`${name}: length leaves the push alone`, long > plain * 0.85 && long < plain * 1.15)
@@ -1160,26 +1163,43 @@ const pushes = (t: Suite, name: string, make: Making): void => {
 
 /** What a tuning does to every sound that takes one. */
 const testTunings = (t: Suite): void => {
-  for (const h of handlings()) {
-    const what = h
-    tunes(t, handlingName(what), (tuning: Tuning | null): f32[] => gunHandling(RATE, what, 7, tuning), 0.6)
+  const all = trials()
+  for (const what of handlings()) {
+    const takes: f32[][] = []
+    for (const tuning of all) {
+      takes.push(gunHandling(RATE, what, 7, tuning))
+    }
+    tunes(t, handlingName(what), gunHandling(RATE, what, 7), takes, 0.6)
   }
-  for (const g of grenades()) {
-    const what = g
-    tunes(t, grenadeName(what), (tuning: Tuning | null): f32[] => grenade(RATE, what, 7, tuning), 0.6)
+  for (const what of grenades()) {
+    const takes: f32[][] = []
+    for (const tuning of all) {
+      takes.push(grenade(RATE, what, 7, tuning))
+    }
+    tunes(t, grenadeName(what), grenade(RATE, what, 7), takes, 0.6)
   }
-  for (const b of bombs()) {
-    const what = b
-    tunes(t, bombName(what), (tuning: Tuning | null): f32[] => bomb(RATE, what, 7, tuning), 0.6)
+  for (const what of bombs()) {
+    const takes: f32[][] = []
+    for (const tuning of all) {
+      takes.push(bomb(RATE, what, 7, tuning))
+    }
+    tunes(t, bombName(what), bomb(RATE, what, 7), takes, 0.6)
   }
-  const crack = (tuning: Tuning | null): f32[] => bulletCrack(RATE, 7, tuning)
-  tunes(t, "crack", crack, 0.6)
-  tunes(t, "whiz", (tuning: Tuning | null): f32[] => bulletWhiz(RATE, 7, tuning), 0.6)
-  tunes(t, "ricochet", (tuning: Tuning | null): f32[] => ricochet(RATE, 7, tuning), 0.6)
+  const cracks: f32[][] = []
+  const whizzes: f32[][] = []
+  const ricochets: f32[][] = []
+  for (const tuning of all) {
+    cracks.push(bulletCrack(RATE, 7, tuning))
+    whizzes.push(bulletWhiz(RATE, 7, tuning))
+    ricochets.push(ricochet(RATE, 7, tuning))
+  }
+  tunes(t, "crack", bulletCrack(RATE, 7), cracks, 0.6)
+  tunes(t, "whiz", bulletWhiz(RATE, 7), whizzes, 0.6)
+  tunes(t, "ricochet", ricochet(RATE, 7), ricochets, 0.6)
   pushes(t, "grenade", (tuning: Tuning | null): f32[] => grenade(RATE, Grenade.Explosive, 7, tuning))
   pushes(t, "flash", (tuning: Tuning | null): f32[] => grenade(RATE, Grenade.Flash, 7, tuning))
   pushes(t, "bomb", (tuning: Tuning | null): f32[] => bomb(RATE, Bomb.Blast, 7, tuning))
-  pushes(t, "crack", crack)
+  pushes(t, "crack", (tuning: Tuning | null): f32[] => bulletCrack(RATE, 7, tuning))
 
   // At the lowest and the highest rate, where a filter and a ring meet their limits.
   let clean = true

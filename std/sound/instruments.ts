@@ -488,7 +488,13 @@ export const noteSound = (timbre: Timbre, note: i32, seconds: f64): f32[] => {
   if (timbre === Timbre.Drums) {
     return []
   }
-  return whole(timbre, Math.max(LOWEST_NOTE, Math.min(HIGHEST_NOTE, note)), lengthOf(seconds), USUAL_SEED, new Tuning())
+  return whole(
+    timbre,
+    Math.max(LOWEST_NOTE, Math.min(HIGHEST_NOTE, note)),
+    lengthOf(seconds),
+    USUAL_SEED,
+    new Tuning()
+  )
 }
 
 /**
@@ -504,7 +510,7 @@ export const noteSound = (timbre: Timbre, note: i32, seconds: f64): f32[] => {
  */
 export const drumHit = (drum: Drum, seed: i32 = 11, tuning: Tuning | null = null): f32[] => {
   const note = drumNote(drum)
-  const tuned = tuning === null ? new Tuning() : tuning
+  const tuned = tuning ?? new Tuning()
   const samples = Math.round(toF64(lengthOf(drumSeconds(note))) * lengthening(tuned))
   return whole(Timbre.Drums, note, toI32(samples), seed, tuned)
 }

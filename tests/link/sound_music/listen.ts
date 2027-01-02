@@ -140,9 +140,6 @@ const passedAt = (xs: readonly f32[], part: f64): f64 => {
   return at
 }
 
-/** A sound that can be made again with another tuning, and the same but for that. */
-export type Making = (tuning: Tuning | null) => f32[]
-
 /** Whether two sounds are one, sample for sample. */
 const isSame = (a: f32[], b: f32[]): boolean => a.length === b.length && apart(a, b, 0, toI32(a.length)) === 0.0
 
@@ -154,16 +151,14 @@ export const isFinished = (xs: readonly f32[]): boolean =>
   sampleAt(xs, 0) === 0.0 &&
   sampleAt(xs, toI32(xs.length) - 1) === 0.0
 
-/** Whether `loudness` gives the plain sound at another level: its peak times `loudness`, or 0.949999. */
-const isScaled = (make: Making, loudness: f64): boolean => {
-  const plain = make(null)
+/** Whether `xs` is `plain` at another level: its peak times `loudness`, or 0.949999. */
+const isScaled = (xs: f32[], plain: readonly f32[], loudness: f64): boolean => {
   const peak = peakOf(plain)
   const want = Math.min(peak * loudness, 0.949999)
   const scaled: f32[] = []
   for (const x of plain) {
     scaled.push(toF32((toF64(x) * want) / peak))
   }
-  const xs = make(tuned(loudness, 1.0, 1.0))
   return (
     xs.length === plain.length &&
     Math.abs(peakOf(xs) - want) < 0.000002 &&
@@ -172,24 +167,57 @@ const isScaled = (make: Making, loudness: f64): boolean => {
 }
 
 /**
- * Hold a sound to what each number of a `Tuning` does to it. `half` is the most
- * that the middle of its pitches may be at a pitch of 0.5, as a part of what it
- * is at 1: a half for a tone, and more for the hiss of a cymbal, which the
- * highest pitch there is holds down already.
+ * The tunings `tunes` wants a sound made with, in the order it reads them. They
+ * are handed over, and not a function that makes the sound: a build as a library
+ * refuses an export that takes a function.
  */
-export const tunes = (t: Suite, name: string, make: Making, half: f64): void => {
-  const plain = make(null)
+export const trials = (): Tuning[] => [
+  tuned(1.0, 1.0, 1.0),
+  tuned(0.5, 1.0, 1.0),
+  tuned(1.5, 1.0, 1.0),
+  tuned(4.0, 1.0, 1.0),
+  tuned(1.0, 0.5, 1.0),
+  tuned(1.0, 1.5, 1.0),
+  tuned(1.0, 1.0, 0.5),
+  tuned(1.0, 1.0, 2.0),
+  tuned(4.0, 4.0, 4.0),
+  tuned(INFINITE, INFINITE, INFINITE),
+  tuned(1.0e300, 4.5, 1.0e300),
+  tuned(1.0, 0.25, 0.25),
+  tuned(1.0, -INFINITE, -1.0),
+  tuned(1.0, 0.0, 0.2),
+  tuned(-1.0, 1.0, 1.0),
+  tuned(NAN, NAN, NAN),
+]
+
+/** One of the takes, or no samples where there is none. */
+const takeAt = (takes: f32[][], i: i32): f32[] => (i >= 0 && i < toI32(takes.length) ? takes[i] : [])
+
+/**
+ * Hold a sound to what each number of a `Tuning` does to it. `plain` is the
+ * sound without one and `takes` the sound with each of `trials`. `half` is the
+ * most that the middle of its pitches may be at a pitch of 0.5, as a part of
+ * what it is at 1: a half for a tone, and more for the hiss of a cymbal, which
+ * the highest pitch there is holds down already.
+ */
+export const tunes = (t: Suite, name: string, plain: f32[], takes: f32[][], half: f64): void => {
+  if (takes.length !== 16) {
+    t.fail(`${name}: a take for each trial`, `got ${toI32(takes.length)}`)
+    return
+  }
   const size = toF64(plain.length)
-  t.ok(`${name}: a tuning of ones changes nothing`, isSame(make(new Tuning()), plain))
+  t.ok(`${name}: a tuning of ones changes nothing`, isSame(takeAt(takes, 0), plain))
 
   t.ok(
     `${name}: loudness multiplies the peak, up to 0.95`,
-    isScaled(make, 0.5) && isScaled(make, 1.5) && isScaled(make, 4.0)
+    isScaled(takeAt(takes, 1), plain, 0.5) &&
+      isScaled(takeAt(takes, 2), plain, 1.5) &&
+      isScaled(takeAt(takes, 3), plain, 4.0)
   )
 
   const middle = middleHz(plain)
-  const low = make(tuned(1.0, 0.5, 1.0))
-  const high = make(tuned(1.0, 1.5, 1.0))
+  const low = takeAt(takes, 4)
+  const high = takeAt(takes, 5)
   t.ok(
     `${name}: pitch moves its pitches and not its length`,
     middleHz(low) < middle * half &&
@@ -200,8 +228,8 @@ export const tunes = (t: Suite, name: string, make: Making, half: f64): void => 
 
   // Not only the count: what is in the sound comes that much sooner or later.
   const passed = passedAt(plain, 0.95)
-  const short = make(tuned(1.0, 1.0, 0.5))
-  const long = make(tuned(1.0, 1.0, 2.0))
+  const short = takeAt(takes, 6)
+  const long = takeAt(takes, 7)
   const shorter = passedAt(short, 0.95) / passed
   const longer = passedAt(long, 0.95) / passed
   t.ok(
@@ -214,19 +242,19 @@ export const tunes = (t: Suite, name: string, make: Making, half: f64): void => 
       longer < 2.5
   )
 
-  const most = make(tuned(4.0, 4.0, 4.0))
-  const least = make(tuned(1.0, 0.25, 0.25))
+  const most = takeAt(takes, 8)
+  const least = takeAt(takes, 11)
   t.ok(
     `${name}: a number out of range is the nearest in it`,
-    isSame(make(tuned(INFINITE, INFINITE, INFINITE)), most) &&
-      isSame(make(tuned(1.0e300, 4.5, 1.0e300)), most) &&
-      isSame(make(tuned(1.0, -INFINITE, -1.0)), least) &&
-      isSame(make(tuned(1.0, 0.0, 0.2)), least) &&
-      peakOf(make(tuned(-1.0, 1.0, 1.0))) === 0.0 &&
+    isSame(takeAt(takes, 9), most) &&
+      isSame(takeAt(takes, 10), most) &&
+      isSame(takeAt(takes, 12), least) &&
+      isSame(takeAt(takes, 13), least) &&
+      peakOf(takeAt(takes, 14)) === 0.0 &&
       toF64(most.length) === size * 4.0 &&
       toF64(least.length) === size * 0.25 &&
       isFinished(most) &&
       isFinished(least)
   )
-  t.ok(`${name}: one that is not a number is 1`, isSame(make(tuned(NAN, NAN, NAN)), plain))
+  t.ok(`${name}: one that is not a number is 1`, isSame(takeAt(takes, 15), plain))
 }

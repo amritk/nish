@@ -17,7 +17,7 @@ import { SOUND_NO_SOUND, SOUND_NOW, SOUND_RATE, SoundWorld } from "nish/sound/mi
 import { Tuning } from "nish/sound/parts"
 import { Suite } from "nish/testing"
 import { badSamples, bandDb, cents, loudnessDb, peakOf, pitchOf, sampleAt, spectrum } from "../sound_measure"
-import { apart, heard, pinned, tuned, tunes } from "./listen"
+import { apart, heard, pinned, trials, tuned, tunes } from "./listen"
 
 const ZERO: f64 = 0.0
 const NAN: f64 = ZERO / ZERO
@@ -261,11 +261,14 @@ const differ = (a: f32[], b: f32[]): boolean => a.length === b.length && apart(a
 
 /** What a seed and a tuning do to every drum. */
 const settings = (t: Suite): void => {
-  for (const d of drums()) {
-    const drum = d
+  for (const drum of drums()) {
     const name = drumName(drum)
     const cymbal = drum === Drum.Hat || drum === Drum.OpenHat || drum === Drum.Crash
-    tunes(t, name, (tuning: Tuning | null): f32[] => drumHit(drum, 11, tuning), cymbal ? 0.95 : 0.6)
+    const takes: f32[][] = []
+    for (const tuning of trials()) {
+      takes.push(drumHit(drum, 11, tuning))
+    }
+    tunes(t, name, drumHit(drum), takes, cymbal ? 0.95 : 0.6)
     const one = drumHit(drum, 1)
     const again = drumHit(drum, 1)
     t.ok(
