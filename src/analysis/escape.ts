@@ -37,6 +37,10 @@ import {
   isJoinedParts,
   LoopScope,
   ParamUse,
+  PAYLOAD_FREE,
+  PAYLOAD_KEPT,
+  PAYLOAD_RETURNED,
+  PointerParamFacts,
   pushedOnto,
   takesArray,
   USE_ARGUMENT,
@@ -44,6 +48,7 @@ import {
   USE_READ,
   USE_WRITE,
   yieldsInteriorPointer,
+  hasArrow,
 } from "./attributes"
 import {
   answersMaybe,
@@ -86,7 +91,7 @@ import {
   ROLE_FUNCTION,
   StructInfo,
 } from "../checker/program"
-import { isFindCall } from "../checker/arrays"
+import { arrayMethodOf, isFindCall } from "../checker/arrays"
 import { taggedMember } from "../checker/c-layout"
 import { Local, STORAGE_LOCAL, STORAGE_PARAM } from "../checker/symbols"
 import { isNumeric, T_BOOL, T_CPTR, T_STRING, T_VOID, TypeTable } from "../checker/types"
@@ -169,8 +174,7 @@ const isVoidFileResult = (name: string): boolean =>
 /**
  * Whether `expr` is a call that answers a `Result` whose payload may be memory
  * the same call allocated: an allocating builtin's (`readFileSync`'s string,
- * `readdirSync`'s array), a function value's (whose body is not known here),
- * or a function's that returns one with a fresh payload
+ * `readdirSync`'s array) or a function's that returns one with a fresh payload
  * (`FunctionFacts.returnsFreshPayload`). Reading the payload out (`r.value`,
  * `r.unwrapOr(d)`, ...) hands that memory on, so the walk follows the read as
  * the site itself (`carriesPayload`). `Ok(v)` and `Err(e)` are not: their
@@ -188,10 +192,6 @@ const isPayloadCall = (program: CheckedProgram, table: TypeTable, facts: FactsTa
   }
   const callee = program.nodeCallees[e.id]
   if (callee === null) {
-    const target = e.children[0]
-    if (target.kind === NodeKind.Ident && program.nodeLocals[target.id] !== null) {
-      return true
-    }
     return isAllocatingBuiltin(builtinNameOf(program, e))
   }
   const g = facts.get(callee.name)
@@ -200,8 +200,9 @@ const isPayloadCall = (program: CheckedProgram, table: TypeTable, facts: FactsTa
 
 /**
  * Whether `expr` is a listing, whose elements are followed as the listing
- * itself: a call of such a builtin, or of a function that returns an array
- * holding elements allocated by the call (`FunctionFacts.returnsFreshElements`).
+ * itself: a call of such a builtin, or of a function that returns an array, or
+ * a `Result` carrying one, whose elements the call allocated
+ * (`FunctionFacts.returnsFreshElements`).
  */
 const isListingCall = (program: CheckedProgram, facts: FactsTable, expr: Node): boolean => {
   const e = unwrapParens(expr)
@@ -215,6 +216,27 @@ const isListingCall = (program: CheckedProgram, facts: FactsTable, expr: Node): 
   const g = facts.get(callee.name)
   return g !== null && g.returnsFreshElements
 }
+
+/**
+ * Whether a value of `type` is an array, or a `Result` that carries one in
+ * either arm however deep: what a function returns when its callers read a
+ * listing's elements out of the answer.
+ */
+const carriesArray = (table: TypeTable, type: i32): boolean => {
+  const inner = table.stripNull(type)
+  if (table.isResult(inner)) {
+    return carriesArray(table, table.okOf(inner)) || carriesArray(table, table.errOf(inner))
+  }
+  return table.isArray(inner)
+}
+
+/** How many objects and arrays, one inside the other's reads, `heldOutcome` follows a payload through. */
+const HOLDER_DEPTH: i32 = 3
+
+/** What an array payload's elements are to the payload walk (`payloadElements`). */
+const ELEMENTS_NONE: i32 = 0
+const ELEMENTS_STRING: i32 = 1
+const ELEMENTS_UNKNOWN: i32 = 2
 
 export class EscapeResult {
   /** Node id -> the allocation there is lowered to an entry-block alloca. */
@@ -307,6 +329,13 @@ export class EscapeResult {
    * may still release its strings (`passesToFreeElements`).
    */
   freeElementParams: string[]
+  /**
+   * The `Result` parameters, by name, whose payload this function does not
+   * keep past the call (`decidePayloadParams`), and beside each its
+   * `PAYLOAD_FREE` or `PAYLOAD_RETURNED`.
+   */
+  payloadParams: string[]
+  payloadFates: i32[]
 
   constructor(nodeCount: i32) {
     this.escapingNodes = []
@@ -327,6 +356,8 @@ export class EscapeResult {
     this.escapeSite = null
     this.fillsParam = -1
     this.freeElementParams = []
+    this.payloadParams = []
+    this.payloadFates = []
   }
 
   /** Set `allocEscapes`, remembering `node` unless an earlier escape already is its site. */
@@ -407,6 +438,60 @@ const outlivesCall = (g: FunctionFacts | null, index: i32): boolean => {
   return pointer !== null ? pointer.outlives : g.escaping.has(name)
 }
 
+/**
+ * Whether a value of `type` is a pointer into the arena. For a `Result` it
+ * answers by type alone, so it is true of an all-scalar one too wide for
+ * the word: whether that one crosses a call by value depends on the
+ * callee's ABI (`passesResultByValue`), which a caller asks first, as
+ * `visitCall` does.
+ */
+const isPointerResult = (table: TypeTable, type: i32): boolean => {
+  const inner = table.stripNull(type)
+  // A `Result` (WP16) is a pointer into the arena like the others, so a call
+  // that answers one is an allocation site of its caller — unless WP17 packs
+  // it into a register, in which case the callee allocated nothing and the
+  // caller's copy is its own (see the `byValue` arm of `visitCall`, which
+  // asks before this does).
+  return (
+    table.isStruct(inner) ||
+    table.isArray(inner) ||
+    table.isUnion(inner) ||
+    inner === T_STRING ||
+    (table.isResult(inner) && !table.resultByValue(inner))
+  )
+}
+
+const isPointerPayload = (table: TypeTable, type: i32): boolean =>
+  isPointerResult(table, type) || table.isResult(table.stripNull(type))
+
+/**
+ * Whether `type` is a `Result` with a pointer in either arm. A `Result`
+ * held by another is a pointer there whatever its own arms are: only a call
+ * packs one into a register.
+ */
+const holdsPayload = (table: TypeTable, type: i32): boolean => {
+  const inner = table.stripNull(type)
+  return (
+    type >= 0 &&
+    table.isResult(inner) &&
+    (isPointerPayload(table, table.okOf(inner)) || isPointerPayload(table, table.errOf(inner)))
+  )
+}
+
+/**
+ * Whether the memory the `Result` passed as `g`'s parameter `index` carries is
+ * reachable once a call has returned: what `outlivesCall` cannot say, since it
+ * is about the `Result` object, and a `return r.value` does not keep that.
+ */
+const payloadOutlivesCall = (table: TypeTable, g: FunctionFacts, index: i32, arg: i32): boolean => {
+  if (!holdsPayload(table, arg)) {
+    return false
+  }
+  const pointer: PointerParamFacts | null =
+    index < g.paramNames.length ? g.pointerParam(g.paramNames[index]) : null
+  return pointer === null || pointer.payloadFate !== PAYLOAD_FREE
+}
+
 /** Whether `node` reads a C tagged union, which allocates a copy of the member its tag names. */
 const readsTagged = (unit: AnalysisUnit, table: TypeTable, node: Node): boolean =>
   taggedMember(unit.program, table, node) !== null && !isAssignmentTarget(unit.parents.parentOf(node), node)
@@ -440,6 +525,11 @@ class EscapeAnalysis {
    * the last call whose result was followed (`answeredOutcome`).
    */
   assignedPath: Local[]
+  /**
+   * The holders whose reads are being followed (`heldOutcome`), outermost
+   * first.
+   */
+  holders: Node[]
   /** The signature being analysed; WP17 reads its parameter list. */
   sig: FunctionSig
   /**
@@ -473,6 +563,20 @@ class EscapeAnalysis {
    * listing is.
    */
   carriesPayload: boolean
+  /**
+   * The walk answers `fateOf`, not a site: only whether the memory leaves the
+   * frame and whether it is returned matter, so a `let` or an array of this
+   * frame that holds it is no worse than a `const`. A site is also asked
+   * whether its slot may be reused, which those do refuse.
+   */
+  asksFate: boolean
+  /**
+   * The parameter `decidePayloadParams` is deciding, and the fate it tries: a
+   * call of this function that hands the payload on as the same parameter is
+   * answered with it. -1 when none is tried.
+   */
+  assumedIndex: i32
+  assumedFate: i32
 
   constructor(
     unit: AnalysisUnit,
@@ -502,8 +606,12 @@ class EscapeAnalysis {
     this.outcomeValues = []
     this.reliedOn = 0
     this.assignedPath = []
+    this.holders = []
     this.listing = false
     this.carriesPayload = false
+    this.asksFate = false
+    this.assumedIndex = -1
+    this.assumedFate = PAYLOAD_KEPT
     this.captured = []
     this.captureTargets = []
   }
@@ -710,7 +818,7 @@ class EscapeAnalysis {
       // into an object of this function's arena, as a `string` result is.
       const foreignPointer =
         callee.foreign() && !callee.byValueResult && this.table.stripNull(callee.returnType) !== T_STRING
-      if (!byValue && !foreignPointer && this.isPointerResult(callee.returnType)) {
+      if (!byValue && !foreignPointer && isPointerResult(this.table, callee.returnType)) {
         const site = new Site(call, false)
         // WP27 S3.2: a `string` from a `declare function` is copied into this
         // function's arena at the call (`emitForeignStringResult`), so it is
@@ -819,29 +927,6 @@ class EscapeAnalysis {
     }
   }
 
-  /**
-   * Whether a value of `type` is a pointer into the arena. For a `Result` it
-   * answers by type alone, so it is true of an all-scalar one too wide for
-   * the word: whether that one crosses a call by value depends on the
-   * callee's ABI (`passesResultByValue`), which a caller asks first, as
-   * `visitCall` does.
-   */
-  isPointerResult(type: i32): boolean {
-    const inner = this.table.stripNull(type)
-    // A `Result` (WP16) is a pointer into the arena like the others, so a call
-    // that answers one is an allocation site of its caller — unless WP17 packs
-    // it into a register, in which case the callee allocated nothing and the
-    // caller's copy is its own (see the `byValue` arm of `visitCall`, which
-    // asks before this does).
-    return (
-      this.table.isStruct(inner) ||
-      this.table.isArray(inner) ||
-      this.table.isUnion(inner) ||
-      inner === T_STRING ||
-      (this.table.isResult(inner) && !this.table.resultByValue(inner))
-    )
-  }
-
   // ---- Flow of one value -------------------------------------------------------------
 
   /**
@@ -864,10 +949,48 @@ class EscapeAnalysis {
     if (above !== null && above.kind === NodeKind.Call && above.children[0] === access) {
       const method = resultMethodName(program, this.table, above)
       const takes = method === "unwrapOr" || method === "expect" || method === "orReturn"
-      return takes && this.isPointerResult(program.nodeTypes[above.id]) ? above : null
+      return takes && isPointerPayload(this.table, program.nodeTypes[above.id]) ? above : null
     }
     const takes = access.text === "value" || access.text === "error"
-    return takes && this.isPointerResult(program.nodeTypes[access.id]) ? access : null
+    return takes && isPointerPayload(this.table, program.nodeTypes[access.id]) ? access : null
+  }
+
+  /**
+   * Under `carriesPayload`, whether the value of `expr` reaches an
+   * `orReturn()` whose error arm is a pointer: the `Err` it builds and returns
+   * holds that pointer, which is a second way out beside the value the call
+   * answers.
+   */
+  propagatesError(expr: Node): boolean {
+    const program = this.unit.program
+    let node = expr
+    while (this.carriesPayload) {
+      const parent = this.unit.parents.parentOf(node)
+      if (parent === null) {
+        return false
+      }
+      const above = this.unit.parents.parentOf(parent)
+      const type = program.nodeTypes[node.id]
+      if (
+        above !== null &&
+        above.kind === NodeKind.Call &&
+        above.children[0] === parent &&
+        parent.kind === NodeKind.Member &&
+        parent.children[0] === node &&
+        type >= 0 &&
+        this.table.isResult(this.table.stripNull(type)) &&
+        isPointerPayload(this.table, this.table.errOf(this.table.stripNull(type))) &&
+        resultMethodName(program, this.table, above) === "orReturn"
+      ) {
+        return true
+      }
+      const next = handsOnValue(parent, node) ? parent : this.payloadRead(node)
+      if (next === null) {
+        return false
+      }
+      node = next
+    }
+    return false
   }
 
   /** The local the value is stored in, or the return value, or neither. */
@@ -1038,18 +1161,31 @@ class EscapeAnalysis {
       return new Outcome(FLOW_LOCAL, true, false)
     }
     if (found.kind === USE_ARGUMENT) {
+      const payload = this.payloadOutcome(expr, found, visiting)
+      if (payload !== null) {
+        return payload
+      }
       const kept = this.argumentOutcome(found.callee, found.index)
-      return kept.escapes ? (this.answeredOutcome(expr, found, visiting) ?? kept) : kept
+      return kept.escapes
+        ? (this.answeredOutcome(expr, found, visiting) ?? this.heldOutcome(expr, visiting) ?? kept)
+        : kept
     }
     // Held by a local of this frame, as `x = <expr>` is below: not a fixed
     // binding, and kept past the pass that pushed it, but not reachable by
     // the caller.
     if (this.pushedIntoJoinedParts(expr)) {
+      if (this.asksFate) {
+        return new Outcome(FLOW_LOCAL, false, false)
+      }
       return new Outcome(FLOW_LEAKS, true, false)
     }
     const carried = this.storedIntoReturnedArray(expr, visiting)
     if (carried !== null) {
       return carried
+    }
+    const inHolder = this.heldOutcome(expr, visiting)
+    if (inHolder !== null) {
+      return inHolder
     }
     const target = this.assignedLocal(expr)
     if (target === null) {
@@ -1061,11 +1197,16 @@ class EscapeAnalysis {
     // gets a placeholder, not the local's outcome.
     const pending = this.memoised(target) === null && holdsLocal(visiting, target)
     const held = this.localOutcome(target, visiting)
-    // A `Result` assigned to a `let` of this frame goes where the `let` goes:
+    // A `Result` assigned to a `let` of this frame, or any payload whose fate
+    // is asked, goes where the `let` goes:
     // its flow and whether it is settled are the local's, and it is never
     // `stable`, so the slot rule for `const` still refuses it. A cycle keeps
     // the old answer.
-    if (!this.listing && !pending && this.table.isResult(this.table.stripNull(target.type))) {
+    if (
+      !this.listing &&
+      !pending &&
+      (this.asksFate || this.table.isResult(this.table.stripNull(target.type)))
+    ) {
       const followed = new Outcome(held.flow, false, held.escapes)
       followed.settled = held.settled
       return followed
@@ -1083,8 +1224,8 @@ class EscapeAnalysis {
    * result is: returned when the result is, and kept by a `let` it is assigned
    * to only as that `let` is. Null, which leaves `argumentOutcome`'s answer,
    * when the result is reachable past the frame some other way. What outlives
-   * a pass inside the frame is `isOld`'s to refuse. A listing's elements and a
-   * `Result`'s payload are not followed through a call here.
+   * a pass inside the frame is `isOld`'s to refuse. A listing's elements are not
+   * followed through a call here, and a `Result`'s payload is `payloadOutcome`'s.
    *
    * An array whose result stays in the frame under fixed bindings may still be
    * a stack slot, as one sorted in place is: the result
@@ -1110,18 +1251,327 @@ class EscapeAnalysis {
     if (call === null) {
       return null
     }
+    const result = this.resultOutcome(call, visiting)
+    if (result.escapes) {
+      return null
+    }
+    const fixed = this.assignedLocal(call) === null && result.flow === FLOW_LOCAL && result.stable
+    return fixed && takesArray(this.table, callee, found.index)
+      ? result
+      : new Outcome(result.flow, false, false)
+  }
+
+  /** What becomes of the value `call` answers, a `let` it is assigned to included. */
+  resultOutcome(call: Node, visiting: Local[]): Outcome {
     const target = this.assignedLocal(call)
     const path = this.assignedPath
     this.assignedPath = []
     const result = target === null ? this.valueOutcome(call, visiting) : this.localOutcome(target, visiting)
     this.assignedPath = path
-    if (result.escapes) {
+    return result
+  }
+
+  /**
+   * `f(<expr>)` under `carriesPayload`, where `expr` is the `Result` itself
+   * with its payload still inside. Whether `f` keeps the `Result` says nothing
+   * about the payload, which `r.value` reads out, so this is the callee's
+   * answer about the payload (`PointerParamFacts.payloadFate`): handed back
+   * only through the call's result, it goes where that result goes
+   * (`resultOutcome`); kept, or not known, it escapes. Null, which leaves the
+   * answer to `argumentOutcome`, when the callee keeps nothing of it or `expr`
+   * is not such a `Result`.
+   */
+  payloadOutcome(expr: Node, found: ParamUse, visiting: Local[]): Outcome | null {
+    const callee = found.callee
+    if (
+      !this.carriesPayload ||
+      callee === null ||
+      callee.foreign() ||
+      !holdsPayload(this.table, this.unit.program.nodeTypes[expr.id])
+    ) {
       return null
     }
-    const fixed = target === null && result.flow === FLOW_LOCAL && result.stable
-    return fixed && takesArray(this.table, callee, found.index)
-      ? result
-      : new Outcome(result.flow, false, false)
+    const pointer = this.pointerParamAt(callee, found.index)
+    let fate = pointer === null || isSpawnEntry(callee) ? PAYLOAD_KEPT : pointer.payloadFate
+    if (callee === this.sig && found.index === this.assumedIndex) {
+      fate = this.assumedFate
+    }
+    if (fate === PAYLOAD_FREE) {
+      return null
+    }
+    const call = callHolding(this.unit, expr, callee)
+    if (pointer === null || fate === PAYLOAD_KEPT || pointer.keptPast || call === null) {
+      return new Outcome(FLOW_LEAKS, true, true)
+    }
+    const result = this.resultOutcome(call, visiting)
+    return result.escapes ? result : new Outcome(result.flow, false, false)
+  }
+
+  /**
+   * Under `carriesPayload`, where memory goes that is put in an object or an
+   * array this function makes for itself: a field of an object literal, an
+   * element of an array literal, a `push` onto a fresh local array, or an
+   * argument of `new C(<expr>)` whose constructor only stores it
+   * (`storesInThisOnly`). The payload is reachable only through that holder,
+   * so it goes where the reads of the holder go (`heldFlow`). A holder that
+   * is returned, captured, aliased, handed to a call or put in another holder
+   * could hand it on unseen, so the answer is null and the payload stays kept.
+   *
+   * A holder `HOLDER_DEPTH` deep answers null, which ends the walk when what a
+   * holder holds is read back into it. And for a call site of this function
+   * (`asksFate` off) a read that is returned answers null: a field of an
+   * object made in a pass reads as older than the pass (`PassWalk.isOld`), so
+   * the pass would release what it returns.
+   */
+  heldOutcome(expr: Node, visiting: Local[]): Outcome | null {
+    if (!this.carriesPayload || this.listing || this.holders.length >= HOLDER_DEPTH) {
+      return null
+    }
+    const type = this.unit.program.nodeTypes[expr.id]
+    if (type < 0 || this.table.isResult(this.table.stripNull(type))) {
+      return null
+    }
+    const holder = this.holderOf(expr)
+    if (holder === null) {
+      return null
+    }
+    this.holders.push(holder)
+    const flow = this.heldFlow(holder, visiting)
+    this.holders.pop()
+    if (flow < 0 || (flow === FLOW_RETURNED && !this.asksFate)) {
+      return null
+    }
+    // A store into a holder from before a pass outlives the pass, which this
+    // flow does not say: the pass is refused by `refuseCarriedStores`.
+    const store = this.unit.parents.parentOf(outermostParens(this.unit, expr))
+    const carrier: Local | null = this.unit.program.nodeLocals[holder.id]
+    if (!this.asksFate && carrier !== null && store !== null && store.kind === NodeKind.Binary) {
+      this.result.carriedStores.push(store)
+      this.result.carriers.push(carrier)
+    }
+    return new Outcome(flow, false, false)
+  }
+
+  /**
+   * The expression that makes what `expr` is put in: the array literal, the
+   * object literal or the `new`, or the receiver of the `push` or the store.
+   * Null when `expr` is put in nothing this function made.
+   */
+  holderOf(expr: Node): Node | null {
+    const program = this.unit.program
+    const node = outermostParens(this.unit, expr)
+    const parent = this.unit.parents.parentOf(node)
+    if (parent === null) {
+      return null
+    }
+    const type = program.nodeTypes[parent.id]
+    if (parent.kind === NodeKind.Array) {
+      return type >= 0 && this.table.isArray(type) ? parent : null
+    }
+    const above = this.unit.parents.parentOf(parent)
+    if (above === null) {
+      return null
+    }
+    if (parent.kind === NodeKind.Property) {
+      return parent.children.length === 1 && above.kind === NodeKind.Object ? above : null
+    }
+    if (parent.kind === NodeKind.Binary) {
+      const stores = parent.text === "=" && parent.children[1] === node && above.kind === NodeKind.ExprStmt
+      return stores ? this.storeHolder(parent.children[0]) : null
+    }
+    if (parent.kind !== NodeKind.List) {
+      return null
+    }
+    if (above.kind === NodeKind.New) {
+      const found = classifyUse(this.unit, this.table, expr)
+      const ctor: FunctionSig | null = found.kind === USE_ARGUMENT ? found.callee : null
+      return ctor !== null && this.storesInThisOnly(ctor, found.index) ? above : null
+    }
+    if (!isPushCall(program, this.table, above) || above.children[1] !== parent) {
+      return null
+    }
+    const receiver = unwrapParens(above.children[0].children[0])
+    return this.freshArrayLocal(receiver) !== null ? receiver : null
+  }
+
+  /**
+   * The local a store to `target` puts a payload in: an array this function
+   * made, for an element, or an object literal it wrote, for a field. Null for
+   * any other target, an object made with `new` included, whose constructor
+   * may have kept it.
+   */
+  storeHolder(target: Node): Node | null {
+    if (target.kind !== NodeKind.Index && target.kind !== NodeKind.Member) {
+      return null
+    }
+    const program = this.unit.program
+    const receiver = unwrapParens(target.children[0])
+    if (target.kind === NodeKind.Index) {
+      return this.freshArrayLocal(receiver) !== null ? receiver : null
+    }
+    const local: Local | null = receiver.kind === NodeKind.Ident ? program.nodeLocals[receiver.id] : null
+    const decl: Node | null = local === null ? null : this.declarationOf(local)
+    if (decl === null || decl.kind !== NodeKind.VarDecl || decl.children.length < 3) {
+      return null
+    }
+    return unwrapParens(decl.children[2]).kind === NodeKind.Object ? receiver : null
+  }
+
+  /**
+   * Where the payload in `holder` goes, `FLOW_LOCAL` or `FLOW_RETURNED`, or -1
+   * when some use of the holder is not one `heldUse` can follow. A holder bound
+   * to a local is followed through every use of that local; one that is not is
+   * followed through the one use it has.
+   */
+  heldFlow(holder: Node, visiting: Local[]): i32 {
+    const decl = this.unit.parents.parentOf(holder)
+    const bound: Node | null =
+      decl !== null && decl.kind === NodeKind.VarDecl && decl.children[2] === holder ? decl : null
+    if (bound === null && holder.kind !== NodeKind.Ident) {
+      return this.heldUse(holder, visiting)
+    }
+    const named: Node = bound ?? holder
+    const local = this.unit.program.nodeLocals[named.id]
+    if (local === null || this.isCaptured(local)) {
+      return -1
+    }
+    let flow = FLOW_LOCAL
+    for (const ref of this.refsOf(local)) {
+      const used = this.heldUse(ref, visiting)
+      if (used !== FLOW_LOCAL) {
+        flow = used
+      }
+      if (used < 0) {
+        break
+      }
+    }
+    return flow
+  }
+
+  /**
+   * Where the payload goes in one use of its holder `held`: nowhere for a
+   * `length`, a scalar field, a `join`, an `indexOf`, an `includes` or a write
+   * over a field or an element, and wherever the value read goes for a field,
+   * an element, a `for...of` variable or a `pop`. What a `slice` copies is one
+   * more holder. -1 for anything else.
+   */
+  heldUse(held: Node, visiting: Local[]): i32 {
+    const program = this.unit.program
+    const node = outermostParens(this.unit, held)
+    const parent = this.unit.parents.parentOf(node)
+    const type = program.nodeTypes[held.id]
+    if (parent === null || type < 0 || parent.children.length === 0) {
+      return -1
+    }
+    const isArray = this.table.isArray(type)
+    if (parent.kind === NodeKind.ForOf) {
+      const names = parent.children[0]
+      const loop: Local | null =
+        isArray && parent.children[1] === node && names.children.length === 1
+          ? program.nodeLocals[names.children[0].children[0].id]
+          : null
+      return loop === null ? -1 : this.readFlow(this.localOutcome(loop, visiting))
+    }
+    const above = this.unit.parents.parentOf(parent)
+    if (parent.children[0] !== node || above === null) {
+      return -1
+    }
+    if (parent.kind === NodeKind.List) {
+      // The checker rewrites `a.slice()` to a call whose first argument is `a`.
+      const copies = isArray && above.kind === NodeKind.Call && above.children[1] === parent
+      if (!copies || arrayMethodOf(above) !== "slice" || this.holders.length >= HOLDER_DEPTH) {
+        return -1
+      }
+      this.holders.push(above)
+      const copied = this.heldFlow(above, visiting)
+      this.holders.pop()
+      return copied
+    }
+    const read = program.nodeTypes[parent.id]
+    if (isArray ? parent.kind === NodeKind.Index : parent.kind === NodeKind.Member) {
+      // The target of a plain store has no type of its own, so it is asked first.
+      if (isAssignmentTarget(above, parent) && above.text === "=") {
+        return FLOW_LOCAL
+      }
+      if (read < 0) {
+        return -1
+      }
+      if (isScalarArgument(this.table, read)) {
+        return FLOW_LOCAL
+      }
+      return this.readFlow(this.valueOutcome(parent, visiting))
+    }
+    if (!isArray || parent.kind !== NodeKind.Member) {
+      return -1
+    }
+    if (parent.text === "length") {
+      return FLOW_LOCAL
+    }
+    const method = arrayMethodName(program, this.table, above)
+    if (method === "push" || method === "join" || method === "indexOf" || method === "includes") {
+      return FLOW_LOCAL
+    }
+    return method === "pop" ? this.readFlow(this.valueOutcome(above, visiting)) : -1
+  }
+
+  /** The flow of a payload read back out of its holder, or -1 when the read keeps it. */
+  readFlow(read: Outcome): i32 {
+    return read.escapes || read.flow === FLOW_LEAKS ? -1 : read.flow
+  }
+
+  /**
+   * Whether the constructor `ctor` only stores its parameter `index` with
+   * `this.f = p` or reads the `length` of a string or an array in it, and uses
+   * `this` only to write a field, so the object is the only thing that holds
+   * `p` afterwards. It reads the shape of the body and nothing looked up by
+   * node id: `ctor` may be another module's, and those tables are this one's.
+   */
+  storesInThisOnly(ctor: FunctionSig, index: i32): boolean {
+    const body: Node | null = ctor.role === ROLE_CONSTRUCTOR ? ctor.body() : null
+    if (
+      body === null ||
+      index < 1 ||
+      index >= ctor.paramNames.length ||
+      index >= ctor.paramTypes.length ||
+      hasArrow(body)
+    ) {
+      return false
+    }
+    const type = this.table.stripNull(ctor.paramTypes[index])
+    return this.storesOnly(body, ctor.paramNames[index], type === T_STRING || this.table.isArray(type))
+  }
+
+  /**
+   * `storesInThisOnly` for everything under `node`, a part of the
+   * constructor's body; `measured` is whether `name.length` is a number.
+   */
+  storesOnly(node: Node, name: string, measured: boolean): boolean {
+    const assigns = node.kind === NodeKind.Binary && node.text === "="
+    for (let i = 0; i < node.children.length; i++) {
+      const child = node.children[i]
+      const field = child.kind === NodeKind.Member ? child.children[0] : child
+      if (assigns && i === 0 && child.kind === NodeKind.Member && field.kind === NodeKind.This) {
+        continue
+      }
+      if (child.kind === NodeKind.This) {
+        return false
+      }
+      if (child.kind === NodeKind.Ident && child.text === name) {
+        const held =
+          assigns &&
+          i === 1 &&
+          node.children[0].kind === NodeKind.Member &&
+          node.children[0].children[0].kind === NodeKind.This
+        const length = measured && node.kind === NodeKind.Member && i === 0 && node.text === "length"
+        if (!held && !length) {
+          return false
+        }
+      }
+      if (!this.storesOnly(child, name, measured)) {
+        return false
+      }
+    }
+    return true
   }
 
   /**
@@ -1165,8 +1615,9 @@ class EscapeAnalysis {
    * `argumentOutcome` as `f(v)` would be. A listing captured by an arrow is
    * an argument in front of which an element may be handed on
    * (`handsOutElements` answers so for every array argument), unless the
-   * arrow proved it keeps none (`elementsFreeAt`). Null when some capture
-   * has no target, which is an escape.
+   * arrow proved it keeps none (`elementsFreeAt`). No arrow captures a
+   * `Result`: the checker refuses it. Null when some capture has no target,
+   * which is an escape.
    *
    * An object this answers `local` for may be an alloca: the call that hands
    * it over is never a tail call while it passes captures (`planTailCall`), and
@@ -1571,12 +2022,17 @@ class EscapeAnalysis {
 
   /** Whether `callee` proved it keeps no element of its parameter `index` (`elementsFree`). */
   elementsFreeAt(callee: FunctionSig, index: i32): boolean {
+    const pointer = this.pointerParamAt(callee, index)
+    return pointer !== null && pointer.elementsFree
+  }
+
+  /** The facts of `callee`'s pointer parameter `index`, or null when nothing is known of it. */
+  pointerParamAt(callee: FunctionSig, index: i32): PointerParamFacts | null {
     const g = this.facts.get(callee.name)
     if (g === null || index < 0 || index >= g.paramNames.length) {
-      return false
+      return null
     }
-    const pointer = g.pointerParam(g.paramNames[index])
-    return pointer !== null && pointer.elementsFree
+    return g.pointerParam(g.paramNames[index])
   }
 
   memoised(v: Local): Outcome | null {
@@ -1655,6 +2111,16 @@ class EscapeAnalysis {
   }
 
   valueOutcome(expr: Node, visiting: Local[]): Outcome {
+    const outcome = this.flowOutcome(expr, visiting)
+    if (outcome.flow === FLOW_LOCAL && this.propagatesError(expr)) {
+      const propagated = new Outcome(FLOW_RETURNED, outcome.stable, outcome.escapes)
+      propagated.settled = outcome.settled
+      return propagated
+    }
+    return outcome
+  }
+
+  flowOutcome(expr: Node, visiting: Local[]): Outcome {
     const target = this.flowTarget(expr)
     if (target.isReturn) {
       // WP17: `return r` on a by-value `Result` copies the two live words into
@@ -1705,7 +2171,7 @@ class EscapeAnalysis {
       ) {
         const refs: Node[] = []
         paramRefs(program, body, this.sig.paramNames[i], refs)
-        if (this.elementsStay(refs)) {
+        if (this.fateOf(refs, true, false) === PAYLOAD_FREE) {
           this.result.freeElementParams.push(this.sig.paramNames[i])
         }
       }
@@ -1714,11 +2180,93 @@ class EscapeAnalysis {
   }
 
   /**
-   * Every one of `refs` is a `local` use under the listing rule. The walk is
-   * a question, not a decision, so what it records on the result as it goes
-   * (`storedIntoReturnedArray`, `storedIntoChunkDst`) is put back after it.
+   * What this function does with the payload of each `Result` parameter
+   * (`payloadParams`), read as a payload call's own payload is
+   * (`this.carriesPayload`) from every reference to the parameter. It asks of
+   * the same bodies `decideElementParams` does, and a parameter it does not
+   * name is one that may keep its payload.
+   *
+   * A `string[]` payload is a listing too, whose elements go where the walk
+   * follows them. Any other array of pointers keeps the conservative answer.
    */
-  elementsStay(refs: Node[]): boolean {
+  decidePayloadParams(body: Node, from: i32): void {
+    let i = from
+    while (i < this.sig.paramNames.length && i < this.sig.paramTypes.length) {
+      const type = this.table.stripNull(this.sig.paramTypes[i])
+      if (holdsPayload(this.table, type)) {
+        const ok = this.payloadElements(this.table.okOf(type))
+        const err = this.payloadElements(this.table.errOf(type))
+        if (ok !== ELEMENTS_UNKNOWN && err !== ELEMENTS_UNKNOWN) {
+          const refs: Node[] = []
+          paramRefs(this.unit.program, body, this.sig.paramNames[i], refs)
+          const fate = this.recursiveFateOf(refs, ok === ELEMENTS_STRING || err === ELEMENTS_STRING, i)
+          if (fate !== PAYLOAD_KEPT) {
+            this.result.payloadParams.push(this.sig.paramNames[i])
+            this.result.payloadFates.push(fate)
+          }
+        }
+      }
+      i = i + 1
+    }
+  }
+
+  /**
+   * `fateOf` for the payload of parameter `index`, where the body may hand it
+   * to this function again as the same parameter. Trying a fate there and
+   * getting the same one back is a proof by induction on the depth of the
+   * calls: the innermost makes no such call, and each one above it does what
+   * the walk saw plus what the one below it does. A cycle through another
+   * function, or through another parameter, reads the fact that function has.
+   */
+  recursiveFateOf(refs: Node[], listing: boolean, index: i32): i32 {
+    this.assumedIndex = index
+    this.assumedFate = PAYLOAD_FREE
+    let fate = this.fateOf(refs, listing, true)
+    if (fate === PAYLOAD_RETURNED) {
+      this.assumedFate = PAYLOAD_RETURNED
+      fate = this.fateOf(refs, listing, true)
+      if (fate !== PAYLOAD_RETURNED) {
+        fate = PAYLOAD_KEPT
+      }
+    }
+    this.assumedIndex = -1
+    return fate
+  }
+
+  /** What an array payload's elements are: none to follow, strings, or something the walk cannot follow. */
+  payloadElements(type: i32): i32 {
+    const inner = this.table.stripNull(type)
+    if (this.table.isResult(inner)) {
+      const ok = this.payloadElements(this.table.okOf(inner))
+      const err = this.payloadElements(this.table.errOf(inner))
+      if (ok === ELEMENTS_UNKNOWN || err === ELEMENTS_UNKNOWN) {
+        return ELEMENTS_UNKNOWN
+      }
+      return ok === ELEMENTS_STRING ? ok : err
+    }
+    if (!this.table.isArray(inner)) {
+      return ELEMENTS_NONE
+    }
+    const element = this.table.refOf(inner)
+    if (this.table.stripNull(element) === T_STRING) {
+      return ELEMENTS_STRING
+    }
+    return isNumeric(element) || this.table.isEnum(element) || element === T_BOOL
+      ? ELEMENTS_NONE
+      : ELEMENTS_UNKNOWN
+  }
+
+  /**
+   * The worst of what `refs` do under the listing rule, the payload rule, or
+   * both: `PAYLOAD_FREE` when each is a `local` use, `PAYLOAD_RETURNED` when
+   * some also hand the memory back as the call's own result. Memory stored
+   * into an array this function returns or fills comes back inside another
+   * object, which a caller following the result would not look into, so that is
+   * kept. The walk is a question, not a decision, so what it records on the
+   * result as it goes (`storedIntoReturnedArray`, `storedIntoChunkDst`) is put
+   * back after it.
+   */
+  fateOf(refs: Node[], listing: boolean, carriesPayload: boolean): i32 {
     const memoLocals = this.outcomeLocals
     const memoValues = this.outcomeValues
     const carriedStores = this.result.carriedStores
@@ -1729,10 +2277,12 @@ class EscapeAnalysis {
     this.outcomeValues = []
     this.result.carriedStores = []
     this.result.carriers = []
-    this.listing = true
-    let stays = true
+    this.listing = listing
+    this.carriesPayload = carriesPayload
+    this.asksFate = true
+    let fate = PAYLOAD_FREE
     let k = 0
-    while (stays && k < refs.length) {
+    while (fate !== PAYLOAD_KEPT && k < refs.length) {
       const ref = refs[k]
       const parent = this.unit.parents.parentOf(ref)
       const rebinds =
@@ -1743,18 +2293,27 @@ class EscapeAnalysis {
       if (!rebinds) {
         const fresh: Local[] = []
         const step = this.valueOutcome(ref, fresh)
-        stays = step.flow === FLOW_LOCAL && !step.escapes
+        if (step.escapes || step.flow === FLOW_LEAKS) {
+          fate = PAYLOAD_KEPT
+        } else if (step.flow === FLOW_RETURNED) {
+          fate = PAYLOAD_RETURNED
+        }
       }
       k = k + 1
     }
+    if (fate === PAYLOAD_RETURNED && this.result.carriedStores.length > 0) {
+      fate = PAYLOAD_KEPT
+    }
     this.listing = false
+    this.carriesPayload = false
+    this.asksFate = false
     this.outcomeLocals = memoLocals
     this.outcomeValues = memoValues
     this.result.carriedStores = carriedStores
     this.result.carriers = carriers
     this.result.returnsFreshElements = returnsFreshElements
     this.result.fillsParam = fillsParam
-    return stays
+    return fate
   }
 
   // ---- Decisions ----------------------------------------------------------------------
@@ -1857,11 +2416,7 @@ class EscapeAnalysis {
       const outcome = this.valueOutcome(site.node, fresh)
       // A listing returned on is this function's own: its callers follow it
       // too. An element of one returned alone is a fresh string like any other.
-      if (
-        this.listing &&
-        outcome.flow === FLOW_RETURNED &&
-        this.table.isArray(this.table.stripNull(this.sig.returnType))
-      ) {
+      if (this.listing && outcome.flow === FLOW_RETURNED && carriesArray(this.table, this.sig.returnType)) {
         this.result.returnsFreshElements = true
       }
       // A payload call returned on, or an allocation returned inside the
@@ -2426,16 +2981,6 @@ const paramRefs = (program: CheckedProgram, node: Node, name: string, out: Node[
   }
 }
 
-/** `node` writes an arrow or a function inside it. */
-const namesNestedFunction = (node: Node): boolean => {
-  for (const child of node.children) {
-    if (child.kind === NodeKind.Arrow || child.kind === NodeKind.FunctionDecl || namesNestedFunction(child)) {
-      return true
-    }
-  }
-  return false
-}
-
 export const analyzeEscapes = (
   unit: AnalysisUnit,
   table: TypeTable,
@@ -2472,10 +3017,18 @@ export const analyzeEscapes = (
   // are decided, because the function that wrote the arrow reads each one as
   // an argument to it (`captureTarget`), and a capture this proves nothing
   // about would read as kept anyway.
-  if (!sig.lifted && !namesNestedFunction(body)) {
-    analysis.decideElementParams(body, 0)
-  } else if (sig.lifted && sig.capturesForCall && !namesNestedFunction(body)) {
+  const nested = hasArrow(body)
+  if (!sig.lifted) {
+    if (!nested) {
+      analysis.decideElementParams(body, 0)
+    }
+    // No nested function can read a parameter that is a `Result`, and a
+    // payload read into a local that one captures is followed there
+    // (`captureOutcome`).
+    analysis.decidePayloadParams(body, 0)
+  } else if (sig.lifted && sig.capturesForCall && !nested) {
     analysis.decideElementParams(body, sig.writtenArity())
+    analysis.decidePayloadParams(body, sig.writtenArity())
   }
   return analysis.result
 }
@@ -2532,6 +3085,17 @@ export const analyzeEscapes = (
 // itself (`arenaNodes`) or call something that leaves memory behind
 // (`netAllocates`), or the bracket would be two runtime calls around nothing.
 
+/** `expr` with every parenthesis written around it. */
+const outermostParens = (unit: AnalysisUnit, expr: Node): Node => {
+  let node = expr
+  let parent = unit.parents.parentOf(node)
+  while (parent !== null && parent.kind === NodeKind.Paren) {
+    node = parent
+    parent = unit.parents.parentOf(node)
+  }
+  return node
+}
+
 /** Whether `list` holds `local`, by identity. */
 export const holdsLocal = (list: Local[], local: Local): boolean => {
   for (const candidate of list) {
@@ -2585,6 +3149,12 @@ class PassWalk {
    */
   elementLocals: Local[]
   elementSources: Node[]
+  /**
+   * Each `const` bound to a call that answers a `Result`, or to a field or an
+   * element, and what it is bound to (`isOldPayload`).
+   */
+  readLocals: Local[]
+  readSources: Node[]
   /** The body's own locals it binds to a `readdirSync` listing, whose elements are as new as it (CG-5). */
   listingLocals: Local[]
   /** The pass bumps the arena, itself or through a callee that leaves memory behind. */
@@ -2615,6 +3185,8 @@ class PassWalk {
     this.locals = []
     this.elementLocals = []
     this.elementSources = []
+    this.readLocals = []
+    this.readSources = []
     this.allocates = false
     this.makesBuilders = false
     this.listingLocals = []
@@ -2633,12 +3205,23 @@ class PassWalk {
     // methods (#2981), so `names.value[0]` is as new as `names[0]` was.
     if (
       e.kind === NodeKind.Member &&
-      e.text === "value" &&
+      (e.text === "value" || e.text === "error") &&
       this.table.isResult(this.unit.program.nodeTypes[e.children[0].id])
     ) {
       return this.isPassListing(e.children[0])
     }
+    if (e.kind === NodeKind.Conditional) {
+      return this.isPassListing(e.children[1]) || this.isPassListing(e.children[2])
+    }
+    if (e.kind === NodeKind.Binary && e.text === "??") {
+      return this.isPassListing(e.children[0]) || this.isPassListing(e.children[1])
+    }
     if (e.kind === NodeKind.Call) {
+      // A callee may hand back the listing it was given, bare or inside a
+      // `Result`, and its facts do not say that the elements came with it.
+      if (carriesArray(this.table, this.unit.program.nodeTypes[e.id]) && this.takesPassListing(e)) {
+        return true
+      }
       const method = resultMethodName(this.unit.program, this.table, e)
       if (method === "unwrapOr" || method === "expect" || method === "orReturn") {
         return this.isPassListing(e.children[0].children[0])
@@ -2646,6 +3229,16 @@ class PassWalk {
     }
     const local: Local | null = e.kind === NodeKind.Ident ? this.unit.program.nodeLocals[e.id] : null
     return local !== null && holdsLocal(this.listingLocals, local)
+  }
+
+  /** Whether an argument of `call`, `Ok(xs)` and `Err(xs)` included, is a listing this pass made. */
+  takesPassListing(call: Node): boolean {
+    for (const argument of call.children[1].children) {
+      if (this.isPassListing(argument)) {
+        return true
+      }
+    }
+    return false
   }
 
   /** Record the first reason, in the order the body is read. */
@@ -2662,8 +3255,9 @@ class PassWalk {
   }
 
   /**
-   * A value stored into an array that is returned with it (`carriedStores`)
-   * is in memory older than the pass unless the pass declared the array, so
+   * A value stored into an array that is returned with it, or a payload stored
+   * into an array or an object the function made (`carriedStores`), is in
+   * memory older than the pass unless the pass declared that holder, so
    * it is a store like any other here. Called after `visit`, which records
    * the pass's own locals.
    */
@@ -2671,11 +3265,35 @@ class PassWalk {
     let i = 0
     while (i < f.carriedStores.length) {
       const store = f.carriedStores[i]
-      if (store.start >= start && store.end <= end && !this.declaredInPass(f.carriers[i])) {
+      if (
+        store.start >= start &&
+        store.end <= end &&
+        !this.declaredInPass(f.carriers[i]) &&
+        !this.storesOlderPayload(store)
+      ) {
         this.refuse(ScopeBar.LoopStored, store, "")
       }
       i = i + 1
     }
+  }
+
+  /**
+   * Whether `store` is `h = r.value` or `h = r.error` for a `const` `Result`
+   * from before the pass, whose payload the pass did not allocate. Nothing
+   * wider is asked: `isOld` takes a field of any object for an old one.
+   */
+  storesOlderPayload(store: Node): boolean {
+    const value = store.kind === NodeKind.Binary ? unwrapParens(store.children[1]) : store
+    const from = value.kind === NodeKind.Member ? unwrapParens(value.children[0]) : value
+    const program = this.unit.program
+    const local: Local | null =
+      value.kind === NodeKind.Member && from.kind === NodeKind.Ident ? program.nodeLocals[from.id] : null
+    return (
+      local !== null &&
+      !local.mutable &&
+      this.table.isResult(this.table.stripNull(local.type)) &&
+      !this.declaredInPass(local)
+    )
   }
 
   /**
@@ -2711,6 +3329,12 @@ class PassWalk {
       if (taggedMember(program, this.table, e) !== null) {
         return false
       }
+      // What a `Result` carries is as new as the `Result`: the call that made
+      // one may have allocated both, and no store of its own says so.
+      const holder = program.nodeTypes[e.children[0].id]
+      if (holder >= 0 && this.table.isResult(this.table.stripNull(holder))) {
+        return this.isOld(e.children[0]) || this.isOldPayload(e)
+      }
       return this.holdsLayout(e) ? this.isOld(e.children[0]) : !this.isPassListing(e)
     }
     if (e.kind === NodeKind.Index) {
@@ -2741,6 +3365,70 @@ class PassWalk {
       return callee !== null && g !== null && !g.allocates && !this.answersNewArgument(e, callee, g)
     }
     return false
+  }
+
+  /** What a `const` of the pass in `readLocals` was bound to, or `expr` itself. */
+  readSource(expr: Node): Node {
+    const e = unwrapParens(expr)
+    const local: Local | null = e.kind === NodeKind.Ident ? this.unit.program.nodeLocals[e.id] : null
+    let i = 0
+    while (local !== null && i < this.readLocals.length) {
+      if (this.readLocals[i] === local) {
+        return unwrapParens(this.readSources[i])
+      }
+      i = i + 1
+    }
+    return e
+  }
+
+  /**
+   * `access` reads the payload of a `Result` a call answered, and that payload
+   * was there before the pass: no payload the callee answers is memory the call
+   * allocated (`FunctionFacts.returnsFreshPayload`), and what it was handed is
+   * older than the pass. A string holds nothing, so one the callee does not
+   * answer may be the pass's own. A callee that stores new memory where the
+   * payload is read from has `allocEscapes`, which refuses the whole pass
+   * (`visitCallee`).
+   */
+  isOldPayload(access: Node): boolean {
+    return (
+      (access.text === "value" || access.text === "error") &&
+      this.answersOld(access.children[0], access.text === "value")
+    )
+  }
+
+  /**
+   * The `Ok` of the `Result` that `expr` is, or its `Err`, carries what is older
+   * than the pass. An arm of a ternary that cannot be the one read carries none.
+   */
+  answersOld(expr: Node, ok: boolean): boolean {
+    const program = this.unit.program
+    const call = this.readSource(expr)
+    if (call.kind === NodeKind.Conditional) {
+      return this.answersOld(call.children[1], ok) && this.answersOld(call.children[2], ok)
+    }
+    if (call.kind === NodeKind.Call && isResultConstructorCall(program, this.table, call)) {
+      const args = call.children[1].children
+      return (call.children[0].text === "Ok") !== ok || args.length === 0 || this.isOld(args[0])
+    }
+    const callee: FunctionSig | null = call.kind === NodeKind.Call ? program.nodeCallees[call.id] : null
+    const g: FunctionFacts | null = callee === null ? null : this.facts.get(callee.name)
+    if (callee === null || g === null || g.allocEscapes) {
+      return false
+    }
+    if (g.returnsFreshPayload || this.answersNewArgument(call, callee, g)) {
+      return false
+    }
+    const receiver: Node | null = callee.owner === null ? null : methodReceiver(call)
+    if (callee.owner !== null && (receiver === null || !this.isOld(this.readSource(receiver)))) {
+      return false
+    }
+    for (const arg of call.children[1].children) {
+      if (program.nodeTypes[arg.id] !== T_STRING && !this.isOld(this.readSource(arg))) {
+        return false
+      }
+    }
+    return true
   }
 
   /**
@@ -2778,7 +3466,8 @@ class PassWalk {
 
   /**
    * `call` may answer an argument or a receiver the pass allocated: `callee`
-   * lets that parameter outlive the call, which one it returns does.
+   * lets that parameter outlive the call, which one it returns does, or hands
+   * back what a `Result` passed there carries.
    */
   answersNewArgument(call: Node, callee: FunctionSig, g: FunctionFacts): boolean {
     const method = callee.owner !== null
@@ -2790,7 +3479,9 @@ class PassWalk {
     }
     let at = method ? 1 : 0
     for (const arg of call.children[1].children) {
-      if (outlivesCall(g, at) && !this.isOld(arg)) {
+      const outlives =
+        outlivesCall(g, at) || payloadOutlivesCall(this.table, g, at, this.unit.program.nodeTypes[arg.id])
+      if (outlives && !this.isOld(arg)) {
         return true
       }
       at = at + 1
@@ -2900,6 +3591,15 @@ class PassWalk {
         if (isFindCall(unwrapParens(node.children[2]))) {
           this.elementLocals.push(local)
           this.elementSources.push(node.children[2])
+        }
+        const source = unwrapParens(node.children[2])
+        const read = source.kind === NodeKind.Member || source.kind === NodeKind.Index
+        const answers =
+          (source.kind === NodeKind.Call || source.kind === NodeKind.Conditional) &&
+          this.table.isResult(local.type)
+        if (!local.mutable && (read || answers)) {
+          this.readLocals.push(local)
+          this.readSources.push(source)
         }
       }
     } else if (node.kind === NodeKind.ForOf) {

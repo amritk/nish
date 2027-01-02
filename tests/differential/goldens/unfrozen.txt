@@ -731,6 +731,23 @@ cases/mem_loop_scope_threads added after R6: no rewriter to freeze it with
 cases/mem_read_value_scope added after R6: no rewriter to freeze it with
 cases/mem_readdir_scope stale since R6: tests/cases/mem_readdir_scope.ts changed since the rewrite was frozen (01b245394bb86557 -> 8755257eafe33841)
 cases/mem_reclaim_guards stale since R6: tests/cases/mem_reclaim_guards.ts changed since the rewrite was frozen (e4af7d4a1888fb72 -> 034139e9618f89a5)
+cases/mem_result_payload_elements added after R6: no rewriter to freeze it with
+cases/mem_result_payload_expect added after R6: no rewriter to freeze it with
+cases/mem_result_payload_fn_value added after R6: no rewriter to freeze it with
+cases/mem_result_payload_forms added after R6: no rewriter to freeze it with
+cases/mem_result_payload_held added after R6: no rewriter to freeze it with
+cases/mem_result_payload_holder added after R6: no rewriter to freeze it with
+cases/mem_result_payload_holder_kept added after R6: no rewriter to freeze it with
+cases/mem_result_payload_loop added after R6: no rewriter to freeze it with
+cases/mem_result_payload_old added after R6: no rewriter to freeze it with
+cases/mem_result_payload_old_kept added after R6: no rewriter to freeze it with
+cases/mem_result_payload_or_return added after R6: no rewriter to freeze it with
+cases/mem_result_payload_outlives added after R6: no rewriter to freeze it with
+cases/mem_result_payload_read added after R6: no rewriter to freeze it with
+cases/mem_result_payload_release added after R6: no rewriter to freeze it with
+cases/mem_result_payload_shapes added after R6: no rewriter to freeze it with
+cases/mem_result_payload_unwrap_or added after R6: no rewriter to freeze it with
+cases/mem_result_payload_value added after R6: no rewriter to freeze it with
 cases/mem_return_array_callee added after R6: no rewriter to freeze it with
 cases/mem_return_array_caller added after R6: no rewriter to freeze it with
 cases/mem_return_array_nested added after R6: no rewriter to freeze it with
@@ -741,6 +758,8 @@ cases/mem_spawn_piped_scope added after R6: no rewriter to freeze it with
 cases/mem_terminal_size_scope added after R6: no rewriter to freeze it with
 cases/mem_using_arena added after R6: no rewriter to freeze it with
 cases/mem_using_arena_or_return added after R6: no rewriter to freeze it with
+cases/mem_using_arena_payload added after R6: no rewriter to freeze it with
+cases/mem_using_arena_payload_old added after R6: no rewriter to freeze it with
 cases/mem_using_arena_tail added after R6: no rewriter to freeze it with
 cases/mem_wait_pid_scope added after R6: no rewriter to freeze it with
 cases/method_arg_literal added after R6: no rewriter to freeze it with

@@ -1,0 +1,34 @@
+true
+pushReturn the payload of the file
+pushSave the payload of the file
+pushHand the payload of the file
+literalReturn the payload of the file
+literalSave the payload of the file
+literalHand the payload of the file
+storeReturn the payload of the file
+storeSave the payload of the file
+storeHand the payload of the file
+objectReturn the payload of the file
+objectSave the payload of the file
+objectHand the payload of the file
+fieldReturn the payload of the file
+fieldSave the payload of the file
+fieldHand the payload of the file
+newReturn the payload of the file
+newSave the payload of the file
+newHand the payload of the file
+constReturn the payload of the file
+forOfSave the payload of the file
+popReturn the payload of the file
+popHand the payload of the file
+sliceReturn the payload of the file
+sliceSave the payload of the file
+wholeReturn the payload of the file
+aliasSave the payload of the file
+popSave the payload of the file
+passedSave the payload of the file
+wrapped the payload of the file
+captured 23
+selfStored 2
+selfField 23
+listed 0

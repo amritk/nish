@@ -278,6 +278,11 @@ export class AnalysisUnit {
 /** Where one end of an answer edge stands in `PointerParamFacts.handedOn`: the `places` first, then the locals. */
 const answerSlot = (end: i32, places: i32): i32 => (end >= 0 ? end : places - 1 - end)
 
+/** What a function does with a `Result` parameter's payload (`payloadFate`), worst first. */
+export const PAYLOAD_KEPT: i32 = 0
+export const PAYLOAD_RETURNED: i32 = 1
+export const PAYLOAD_FREE: i32 = 2
+
 /** What a function does with one pointer-typed parameter: a struct (`this` included) or an array. */
 export class PointerParamFacts {
   name: string
@@ -368,6 +373,16 @@ export class PointerParamFacts {
    */
   elementsFree: boolean
   /**
+   * What the function does with the payload of a `Result` parameter: keeps it
+   * or is not known not to (`PAYLOAD_KEPT`, the answer for every other
+   * parameter), hands it back only through the call's result
+   * (`PAYLOAD_RETURNED`), or neither (`PAYLOAD_FREE`). `captured`, `outlives`
+   * and `keptPast` are about the `Result` object, which a `return r.value`
+   * does not keep. Settled with the fresh-element fixpoint
+   * (`markFreshElements`), where it only rises.
+   */
+  payloadFate: i32
+  /**
    * WP49 stage 6: the function stores a pointer value (anything but a
    * number, a `boolean` or an `enum`; strings count) somewhere the parameter
    * reaches, or grows an array it reaches, directly or via a callee
@@ -415,6 +430,7 @@ export class PointerParamFacts {
     this.answerSources = []
     this.answerHolders = 0
     this.elementsFree = false
+    this.payloadFate = PAYLOAD_KEPT
     this.storesReach = false
     this.leaks = false
     this.leaksVia = []
@@ -2216,7 +2232,7 @@ const collectRefs = (program: CheckedProgram, node: Node, local: Local, out: Nod
 }
 
 /** Whether there is an arrow at or under `node`. */
-const hasArrow = (node: Node): boolean =>
+export const hasArrow = (node: Node): boolean =>
   node.kind === NodeKind.Arrow || node.children.some((child) => hasArrow(child))
 
 /**
@@ -6896,7 +6912,7 @@ const analyzeInstanceEscapes = (
 /**
  * Record in `known` each function whose result now says it returns fresh
  * elements or a fresh `Result` payload, fills a parameter or keeps no element
- * of one; answer the new ones.
+ * or payload of one; answer the new ones.
  */
 const markFreshElements = (escapes: EscapeSet, sigs: FunctionSig[], known: FactsTable): StringSet => {
   const added = new StringSet()
@@ -6920,6 +6936,13 @@ const markFreshElements = (escapes: EscapeSet, sigs: FunctionSig[], known: Facts
         const pointer = f.pointerParam(name)
         if (pointer !== null && !pointer.elementsFree) {
           pointer.elementsFree = true
+          added.add(sig.name)
+        }
+      }
+      for (let i = 0; i < result.payloadParams.length && i < result.payloadFates.length; i++) {
+        const pointer = f.pointerParam(result.payloadParams[i])
+        if (pointer !== null && pointer.payloadFate < result.payloadFates[i]) {
+          pointer.payloadFate = result.payloadFates[i]
           added.add(sig.name)
         }
       }
@@ -7802,6 +7825,7 @@ const sameParams = (f: FunctionFacts, g: FunctionFacts): boolean => {
       a.keptInThis !== b.keptInThis ||
       a.polluted !== b.polluted ||
       a.elementsFree !== b.elementsFree ||
+      a.payloadFate !== b.payloadFate ||
       a.storesReach !== b.storesReach ||
       a.leaks !== b.leaks ||
       a.leaksVia.length !== b.leaksVia.length
