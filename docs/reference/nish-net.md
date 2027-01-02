@@ -1992,7 +1992,8 @@ Holds a connection's small writes back while an earlier one is unacknowledged, o
 library that knows the next write is coming before the program can block, and it works only
 where nobody chose: on a connection accepted from a listener `tcpListen` opened or
 `NET_TCP_JOINABLE` marked, until the program sets `NET_TCP_NODELAY` on it. It costs one system
-call, and none on a descriptor without the mark.
+call, two when a connection's first call is 0 (it reads the option, then sets it), and none
+on a descriptor without the mark.
 
 It answers, in this order: `-95` for a live slot handle and `-9` for a closed one; `-22` for a
 `value` other than 0 or 1; `-95` for a descriptor without the mark (a listener, a connection

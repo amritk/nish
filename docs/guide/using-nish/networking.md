@@ -649,9 +649,9 @@ wait until the client acknowledges what was sent before it, which can take
 handler that writes a piece and then works for a long time before it returns
 to `wait` should not count on the client having that piece.
 
-Nothing is asked of the program. It costs two system calls for each turn
-that sends two or more pieces, so a program that has the whole answer should
-still write it once.
+Nothing is asked of the program. It costs two system calls for each answer
+sent in two or more pieces, and each answer to a pipelined request counts, so a
+program that has the whole answer should still write it once.
 Answers to pipelined requests can take a packet each where they shared one
 before. An answer that leaves in one send costs no more calls.
 
@@ -665,20 +665,24 @@ acknowledgement:
 - any answer on a listener from `tcpListenFlags`, or from
   `HandlerLimits.listen`, without flag `2`. That includes flag `1` alone,
   chosen only to share a port: add `2` to it to send small writes at once;
-- any answer on a connection where the program set `NET_TCP_NODELAY` to 0, or
-  on a `tcpListen` listener where it set that option itself, to 0 or to 1;
 - any answer on macOS or Windows, where nothing is joined.
 
-After a turn that was joined, the connection sends small pieces as soon as
+To choose for yourself, set `NET_TCP_NODELAY` on the connection's own
+descriptor: that choice is always kept. Through another descriptor of the same
+socket, such as a `dup`, a 1 set before the first joined answer is kept and a 0
+is not.
+
+After an answer that was joined, the connection sends small pieces as soon as
 they are written, in later turns too. A stream that writes one small piece a
 turn then sends a packet for each, where pieces could share one before. Each
 piece arrives sooner, and the server does more work for it.
 
 With one 20-byte piece every millisecond to a client 20 ms away, the middle
 piece took 10.4 ms to arrive, not 19.7, and cost 9.8 µs of CPU, not 5.3:
-about half a percent more of one core for each such stream. With a piece every 10 ms it took 10.6 ms, not
-20.9, and cost 17 µs, not 9. Pieces written as fast as the loop turns cost
-about 2.4 times the CPU and 6 times the packets: gather those before writing.
+about half a percent more of one core for each such stream. With a piece every
+10 ms it took 10.6 ms, not 20.9, and cost 17 µs, not 9. Pieces written as fast
+as the loop turns cost about 2.4 times the CPU and 6 times the packets: gather
+those before writing.
 
 <a id="reserving-rings-for-a-burst-net_ring_reserve"></a>
 
@@ -836,7 +840,7 @@ one of eight ids `nish:net` exports, and any other number answers `-22`:
 | `NET_SO_RCVBUF` | the receive buffer, in bytes (Linux stores twice the value) |
 | `NET_RING_RESERVE` | connections to make a ring listener's rings for now ([above](#reserving-rings-for-a-burst-net_ring_reserve)); `-95` on a connection whatever the value, then `-22` for a negative value, then `-95` on any other socket |
 | `NET_TCP_JOINABLE` | `1` marks a listener a program got by other means as one `tcpListen` opened, so a library may use the next option on its connections. Do not mark a listener whose `NET_TCP_NODELAY` you set to 0 yourself: a 0 set before the mark is not seen. `-95` on anything but a listening TCP socket, on one whose `NET_TCP_NODELAY` is 1 or was set after an earlier mark, and everywhere but on Linux |
-| `NET_TCP_HOLD` | for a library that knows another write is coming: `1` holds small writes, `0` sends them at once; `-95` on a connection whose program chose for itself, and everywhere but on Linux |
+| `NET_TCP_HOLD` | for a library that knows another write is coming: `1` holds small writes, `0` sends them at once; `-95` on a connection that is not marked as joinable, and everywhere but on Linux |
 
 It answers `0`, or a negative error: `-9` for a closed descriptor, `-88` for
 one that is not a socket.
@@ -1003,8 +1007,8 @@ Set `listenPort` and the supervisor binds the listeners itself, one per
 worker, before any worker starts: worker `k` takes its own with
 `preforkListener(process.argv)` and accepts from it, and gets the same one
 back after a restart. `listenHost`, `listenBacklog` and `listenFlags`
-shape them. Left alone, `listenFlags` means what `tcpListen` does; `0` and `2`
-(`TCP_NODELAY`) are the program's own choice; port `0` picks a free port for the whole
+shape them. Left alone, `listenFlags` means what `tcpListen` does; assign `0` or `2`
+(`TCP_NODELAY`) to choose for yourself, and do not mask bits off the default; port `0` picks a free port for the whole
 group, and with `listenUdp` one that no UDP or TCP socket holds, so two
 groups on port `0` never share a port and never receive each other's
 datagrams.

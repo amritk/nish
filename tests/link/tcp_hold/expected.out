@@ -118,6 +118,10 @@ PASS  elsewhere: hold 0 then turns it on
 PASS  elsewhere: which reads back
 PASS  elsewhere: and is not taken for a choice
 PASS  elsewhere: so it goes off again
+PASS  elsewhere: TCP_NODELAY 0 on a copy before any hold
+PASS  elsewhere: a first hold does not see it
+PASS  elsewhere: and hold 0 sends small writes at once
+PASS  elsewhere: which the copy reads back
 PASS  elsewhere: TCP_NODELAY 1 on a copy of the listener
 PASS  elsewhere: the next connection takes a held one's number
 PASS  elsewhere: it starts with TCP_NODELAY on

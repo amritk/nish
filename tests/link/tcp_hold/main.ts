@@ -301,6 +301,18 @@ const elsewhere = (c: Checks): void => {
   c.same("elsewhere: and is not taken for a choice", netSetOption(held, NET_TCP_HOLD, 1), 0)
   c.same("elsewhere: so it goes off again", nodelay(held), 0)
 
+  // The stated limit: 0 set through a copy before the first hold reads like the default, so it is not seen.
+  const quiet: i32 = c.dial(open)
+  const plain: i32 = c.take(open)
+  const twin: i32 = dup(plain)
+  c.same("elsewhere: TCP_NODELAY 0 on a copy before any hold", netSetOption(twin, NET_TCP_NODELAY, 0), 0)
+  c.same("elsewhere: a first hold does not see it", netSetOption(plain, NET_TCP_HOLD, 1), 0)
+  c.same("elsewhere: and hold 0 sends small writes at once", netSetOption(plain, NET_TCP_HOLD, 0), 0)
+  c.same("elsewhere: which the copy reads back", nodelay(twin), 1)
+  netClose(twin)
+  netClose(plain)
+  netClose(quiet)
+
   // The number of that connection, for one whose listener was given the option through a copy.
   const second: i32 = dup(open)
   c.same("elsewhere: TCP_NODELAY 1 on a copy of the listener", netSetOption(second, NET_TCP_NODELAY, 1), 0)

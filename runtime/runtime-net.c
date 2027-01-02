@@ -95,7 +95,9 @@
    on is a choice. Later the option is on because a hold ended, so the second
    bit of a connection's pair, NISH_JOIN_HELD, says that the first hold is
    over. What stays unseen is a 0 chosen that way, which looks like no choice,
-   and any choice made that way after the first hold.
+   and any choice made that way after the first hold. Two threads that hold and
+   choose at the same moment are not ordered: the last `setsockopt` stands, and
+   the holds after it leave the connection alone.
 
    Linux only, because only Linux says which socket a descriptor is: macOS
    answers inode 0 for every one and Windows has no number but the handle. A
@@ -129,9 +131,17 @@ static unsigned int nish_join_bits(int fd) {
   return (__atomic_load_n(&nish_net_joinable[at / 16], __ATOMIC_RELAXED) >> (at % 16 * 2)) & 3;
 }
 
-/* Adds one of a connection's two bits. `fd` is inside the map. */
-static void nish_join_set(int fd, unsigned int bit) {
-  __atomic_fetch_or(&nish_net_joinable[(unsigned int)fd / 16], bit << ((unsigned int)fd % 16 * 2), __ATOMIC_RELAXED);
+/* A connection's first hold: 0 when it is not marked any more, because another
+   thread set TCP_NODELAY on `fd` since the caller read the mark. Setting the
+   bit whatever it finds would leave it behind without the mark, and every hold
+   after that would undo that thread's choice. `fd` is inside the map. */
+static int nish_join_held(int fd) {
+  unsigned int *word = &nish_net_joinable[(unsigned int)fd / 16], at = (unsigned int)fd % 16 * 2;
+  unsigned int was = __atomic_load_n(word, __ATOMIC_RELAXED);
+  do {
+    if (!(was >> at & NISH_JOIN_MARK)) return 0;
+  } while (!__atomic_compare_exchange_n(word, &was, was | NISH_JOIN_HELD << at, 1, __ATOMIC_RELAXED, __ATOMIC_RELAXED));
+  return 1;
 }
 
 /* Marks a listener: 0 when it is past the map, nothing says which it is, or
@@ -171,7 +181,8 @@ static void nish_join_accepted(int fd, int c) {
   unsigned int from = (unsigned int)fd;
   if (fd < 0 || from >= NISH_JOIN_LISTENERS || (unsigned int)c >= NISH_JOIN_FDS) return;
   unsigned int id = __atomic_load_n(&nish_net_listeners[from], __ATOMIC_RELAXED);
-  if (id != 0 && id == nish_join_id(fd)) nish_join_set(c, NISH_JOIN_MARK);
+  if (id != 0 && id == nish_join_id(fd))
+    __atomic_fetch_or(&nish_net_joinable[(unsigned int)c / 16], NISH_JOIN_MARK << ((unsigned int)c % 16 * 2), __ATOMIC_RELAXED);
 }
 #else
 #define nish_join_listener(fd) ((void)(fd))
@@ -3379,9 +3390,9 @@ int32_t nish_net_set_option(int32_t fd, int32_t option, int32_t value) {
      once (0), which pushes what is held. Only a connection accepted from a
      marked listener takes it. The bit says so without a system call, so a
      caller pays nothing to find out that it may not, and one `setsockopt` each
-     way when it may. The first hold reads the option in place of setting it: a
-     0 there is the hold, and a 1 is a choice made through another descriptor,
-     which takes the mark off. */
+     way when it may. A connection's first call reads the option before that: a
+     1 is a choice made through another descriptor, which takes the mark off,
+     and a 0 is already the hold, so only a first 0 makes both calls. */
   if (option == 8) {
     if ((uint32_t)value > 1) return -22;
 #if defined(__linux__)
@@ -3396,7 +3407,7 @@ int32_t nish_net_set_option(int32_t fd, int32_t option, int32_t value) {
         nish_join_clear(fd);
         return -95;
       }
-      nish_join_set(fd, NISH_JOIN_HELD);
+      if (!nish_join_held(fd)) return -95;
       if (value == 1) return 0;
     }
     return setsockopt(fd, IPPROTO_TCP, TCP_NODELAY, &off, sizeof off) != 0 ? nish_net_fail() : 0;

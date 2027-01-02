@@ -234,7 +234,8 @@ export class PreforkConfig {
    * `tcpListen` has them, so an `HttpHandler` may send the later writes of an
    * answer without waiting for the client. The default says so with a bit,
    * 65536, that no listen flag uses: `listenFlags |= 2` still asks for
-   * `TCP_NODELAY`, and `listenFlags & 2` is 0 until something does.
+   * `TCP_NODELAY`, and `listenFlags & 2` is 0 until something does. To turn
+   * it off assign 0: `listenFlags &= ~2` leaves the default in place.
    * `tcpListenFlags` refuses that bit, so give it flags of your own.
    */
   listenFlags: i32 = LISTEN_FLAGS_UNSET

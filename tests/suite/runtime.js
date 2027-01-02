@@ -5934,18 +5934,37 @@ int main(void) {
         }
         // The maps behind NET_TCP_JOINABLE and NET_TCP_HOLD end at descriptor
         // 2^16 for a listener and 2^20 for a connection, which Linux's default
-        // `fs.nr_open` never gives out. Here they both end at 64, so the last descriptor inside and the first one past them are both
-        // real sockets. `-fsanitize=bounds` traps on an index past a map.
+        // `fs.nr_open` never gives out. Here they both end at 64, so the last
+        // descriptor inside and the first one past them are both real sockets.
+        // The runtime's `getsockopt` goes through `asked`, which puts another
+        // thread's choice between a first hold's read and its mark every time. `-fsanitize=bounds` traps on an index past a map.
         {
           const src = path.join(buildDir, "join-map-test.c")
           fs.writeFileSync(
             src,
             String.raw`#define NISH_JOIN_FDS 64
 #define NISH_JOIN_LISTENERS 64
+#define _GNU_SOURCE
+#include <sys/socket.h>
+static int asked(int fd, int level, int name, void *v, socklen_t *n);
+#define getsockopt asked
 #include "runtime-net.c"
+#undef getsockopt
 #define FAIL(...) do { printf(__VA_ARGS__); printf("\n"); return 1; } while (0)
 int32_t nish_signal_fd_made(void) { return -1; }
 void nish_signal_fd_closing(int32_t fd) { (void)fd; }
+/* The runtime's own reads of an option. When "racing" is a descriptor, its next
+   read is answered and then TCP_NODELAY is set on it, as another thread would
+   between the first hold's read and its mark. */
+static int racing = -1;
+static int asked(int fd, int level, int name, void *v, socklen_t *n) {
+  int r = getsockopt(fd, level, name, v, n);
+  if (fd == racing) {
+    racing = -1;
+    if (nish_net_set_option(fd, 1, 1) != 0) abort();
+  }
+  return r;
+}
 static int nodelay(int fd) {
   int v = -1;
   socklen_t n = sizeof v;
@@ -5990,6 +6009,12 @@ int main(void) {
   if (c != 63) FAIL("the first accept is %d", c);
   if (nish_net_set_option(63, 8, 0) != 0 || nodelay(63) != 1) FAIL("63 was not released");
   if (nish_net_set_option(63, 8, 1) != 0 || nodelay(63) != 0) FAIL("63 was not held");
+  /* Another thread's choice, made inside a connection's first hold, stands. */
+  if (nish_net_close(63) != 0 || close(l + 1) != 0 || taken(l, port, 63) != 63) FAIL("the accept for the race");
+  racing = 63;
+  int32_t first = nish_net_set_option(63, 8, 1), later = nish_net_set_option(63, 8, 1);
+  if (racing != -1) FAIL("the first hold did not read TCP_NODELAY");
+  if (first != -95 || later != -95 || nodelay(63) != 1) FAIL("raced: %d, then %d, TCP_NODELAY %d", first, later, nodelay(63));
   c = taken(l, port, 64);
   if (c == -1) { /* No number is free below 64: give the client one. */
     close(l + 1);
@@ -6027,7 +6052,7 @@ int main(void) {
           )
           const run = built.status === 0 ? spawnSync(mapExe, [], { encoding: "utf8" }) : null
           check(
-            "net: a descriptor past the maps of joinable sockets is refused and left alone, and the last one inside them is not",
+            "net: a descriptor past the maps of joinable sockets is refused and left alone, the last one inside them is not, and TCP_NODELAY set during a first hold stands",
             run !== null && run.status === 0 && run.stdout === "ok\n",
             built.stderr + (run ? `exit ${run.status} ${run.signal ?? ""}\n${run.stdout}${run.stderr}` : "")
           )
