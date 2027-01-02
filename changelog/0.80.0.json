@@ -1,0 +1,519 @@
+{
+  "version": "0.80.0",
+  "date": "2027-01-02",
+  "tag": "v0.80.0",
+  "range": {
+    "from": "v0.79.0",
+    "to": "999acf352"
+  },
+  "entries": [
+    {
+      "id": "read-exported-arrows-in-host-modules-and-arrowify",
+      "type": "feat",
+      "scope": "interop",
+      "breaking": true,
+      "breakingNote": "an exported arrow that no Nish module imports used to be ignored in a host module. Its signature is now read, so one the reader cannot take, such as an optional parameter or a missing result type, refuses the file, as it already did for `export function`. Give it full types, or stop exporting it.",
+      "title": "read exported arrows in host modules, and arrowify async functions",
+      "body": "An exported arrow in a `--host` module, `export const f = (x: i32): i32 => …`, is now read exactly as `export function f` is: its signature is kept and its body is never read. `scripts/arrowify.mjs` rewrites `async function` to an `async` arrow, the tests, benches and cookbook are rewritten with it, and the diagnostics that quoted `function` now name the arrow spelling. `function` still compiles everywhere.",
+      "metrics": [],
+      "refs": [
+        "docs/LANGUAGE.md"
+      ],
+      "tests": [
+        "host-import",
+        "arrow-corpus",
+        "arrowify",
+        "tests/nish-cmp/wp22-host-arrows.js"
+      ],
+      "commits": [
+        "5e6c3e1"
+      ],
+      "pr": 4620,
+      "author": "Amrit Kahlon",
+      "date": "2027-01-01"
+    },
+    {
+      "id": "wp114-s4-meshes-that-change-every-frame-4663",
+      "type": "feat",
+      "scope": "runtime",
+      "breaking": false,
+      "title": "WP114 S4 — meshes that change every frame",
+      "body": "`nish/gfx/mesh` has meshes whose vertices change in any frame, for cloth, ribbons, water and trails, with no storage buffer. `gfxMeshMoving(floats, indices)` makes room for the vertices, all 0 until written, and its triangles are fixed. `gfxMeshWrite(mesh, to, data, count)` writes floats of it. What a write leaves out keeps its value, and every write of a frame lands before every draw of it, so one ribbon drawn in two shapes needs two meshes. Only a mesh made this way can be written after `setup`.\n\nA whole array of up to 65,536 floats goes in one call with no copy, and part of an array of up to 1,024 in at most two with a copy on the stack. Anything longer is copied through temporary memory, 65,536 floats at a time, and freed in the call. On a page with two memories, the default, each call to the page also copies the module's storage, so a few large writes cost less than many small ones.\n\nFixes #4150\n\nMeasured: draw-data 12.50 µs against 12.48 for main and 12.57 for a second build of the same main (15 interleaved rounds); encoding 417.5 µs against 415 and 417.5; garbage equal; first-paint download 96.27 kB against 96.46\nTests: tests/gfx/checks/meshes.js, tests/gfx/meshes-moving.ts, tests/gfx/meshes-refuse.ts\nVerified: pr-adversary 3 rounds, CI green",
+      "metrics": [],
+      "refs": [],
+      "tests": [],
+      "commits": [
+        "aec03a5"
+      ],
+      "pr": 4663,
+      "author": "Redis Stasa",
+      "date": "2027-01-01"
+    },
+    {
+      "id": "reading-a-route-parameter-no-longer-keeps-memory",
+      "type": "fix",
+      "scope": "runtime",
+      "breaking": false,
+      "title": "reading a route parameter no longer keeps memory",
+      "body": "A Nish server kept a little memory for every request it answered when its handler used a call that returns a `Result`, or turned a number into a string: 16 to 64 bytes a request in the API server guide, `examples/http-app` and the HttpArena entry. Each `Result` a call returns is an allocation, and it stayed after the request.\n\nMost calls already had a plain form that keeps nothing. Two did not, so `HttpServerRequest` and `HttpRequest` gain `paramStart` and `paramEnd`, where a route parameter starts and ends, and `HttpRequest` also gains `valueStart` and `valueEnd`, where a header field's value starts and ends. The guide, the examples and the entry now use the plain forms.\n\nSpeed was not measured, and none is claimed.",
+      "metrics": [
+        "growth of resident memory over HTTP/1.1 keep-alive after 15,000 warm-up requests, before and after: the guide's `GET /users/42` 64.3 to 0.0 bytes a request, its `GET /` 16.0 to 0.0, and http-app's `POST /notes` refused with 400 31.9 to 16.1"
+      ],
+      "refs": [
+        "docs/guide/using-nish/api-server.md",
+        "docs/security/handler.md",
+        "docs/security/http-server.md"
+      ],
+      "tests": [
+        "tests/link/net_request_memory",
+        "tests/link/net_http_app",
+        "tests/link/net_static"
+      ],
+      "commits": [
+        "1ac302a"
+      ],
+      "pr": 4640,
+      "author": "Amrit Kahlon",
+      "date": "2027-01-01"
+    },
+    {
+      "id": "add-textinput-the-clipboard-and-input-methods-wp92",
+      "type": "feat",
+      "scope": "interop",
+      "breaking": false,
+      "title": "add textInput, the clipboard and input methods (WP92 S13)",
+      "body": "`nish/ui/text-input` adds `textInput(ui, value)`: a field that edits a `Text` in place, on one line or several. It has a cursor, a selection, moves by character and by word, undo and redo within a byte budget, and a password mask. It takes text from the keys, the clipboard and an input method, in a native window and in a page.\n\n`nish/gfx/text` carries the text and composition events, the area an input method puts its window at, and a clipboard of at most 65,536 bytes each way. A longer paste or copy is refused whole. Only a program that links it downloads the page's half.\n\nText typed on a page before the first frame after the focus is lost, and a move by character can stop inside a flag or a family emoji. No real input method was used in testing: compositions were driven by the tests.\n\nFixes #2435\n\nMeasured: page-gfx.mjs 27,293 to 27,496 bytes stripped and gzipped; std-ui-controls +0.058% instructions against its baseline, inside the 0.100% tolerance, and no baseline raised\nRefs: docs/guide/using-nish/ui-text.md, docs/security/gfx.md\nTests: tests/cases/ui_text_input_edit, tests/cases/ui_text_input_outside, tests/cases/ui_text_input_frames, tests/cases/ui_text_input_app, tests/gfx/checks/text.js\nVerified: pr-adversary 3 rounds, CI green",
+      "metrics": [],
+      "refs": [],
+      "tests": [],
+      "commits": [
+        "b41d5cc"
+      ],
+      "pr": 4582,
+      "author": "Amrit Kahlon",
+      "date": "2027-01-01"
+    },
+    {
+      "id": "list-the-ui-pixel-pack-among-the-loads",
+      "type": "docs",
+      "breaking": false,
+      "title": "list the UI pixel pack among the loads WP68 kept",
+      "body": "Section 14 of the WP68 design note names every four-byte load that kept its\nown form. `UiKit.image` in `std/ui/controls.ts` was missing: it packs the\nbytes red, green, blue, alpha into `0xAARRGGBB`, and `getU32BE` on the same\nbytes gives `0xRRGGBBAA`, so it is a pixel pack and not a stream load. No\ncode changes.\n\nFixes #4652",
+      "metrics": [],
+      "refs": [],
+      "tests": [],
+      "commits": [
+        "d176df7"
+      ],
+      "pr": 4670,
+      "author": "Redis Stasa",
+      "date": "2027-01-01"
+    },
+    {
+      "id": "prdesc-s2-claims-proven-for-every-input-in",
+      "type": "ci",
+      "scope": "spec",
+      "breaking": false,
+      "title": "PRDESC S2 — claims proven for every input, in CI",
+      "body": "Eight files in `claims/` now hold 31 claims about 21 `std/` functions: what each function answers for every input, proven by vector 0.9.0 and z3. A new CI job, `claims`, fails when a claim is not `PROVEN`, when a broken copy of a claimed function goes unnoticed, or when a pull request adds an export to a contracted module and not to its contract.\n\n`scripts/claims.mjs` has three commands. `prove` checks every claim. `mutate` makes one small change at a time in a claimed function and proves the claims again. `exports` compares a contracted module's new exports with its contract. `claims/survivors.json` lists the 27 mutants no claim notices, each with its reason. A pull request runs the mutants of what it changed; every other run takes all of them, because a change to a helper or constant that a claimed function uses does not select its mutants.\n\nz3 runs under a fixed resource limit and vector stops it after 25 seconds a claim, so a much slower machine could turn a proof undecided, which fails the job. No `std/`, `src/` or `runtime/` file changes.\n\nPart of #4604\nFixes #4564",
+      "metrics": [],
+      "refs": [
+        "claims/README.md",
+        "docs/wp10-ci.md"
+      ],
+      "tests": [
+        "tests/claims/claims.test.mjs",
+        "tests/suite/ci.js"
+      ],
+      "commits": [
+        "5bb8a57"
+      ],
+      "pr": 4614,
+      "author": "Redis Stasa",
+      "date": "2027-01-01"
+    },
+    {
+      "id": "httpserver-reads-the-clock-once-per-answer-on",
+      "type": "perf",
+      "scope": "runtime",
+      "breaking": false,
+      "title": "HttpServer reads the clock once per answer on HTTP/2",
+      "body": "Every response carries a `date` header. `HttpServer` read the wall clock each\ntime it looked an HTTP/2 connection up, which was 12 times for one small\nrequest and 16 for a gRPC call. It now looks the connection up without a clock\nread and refreshes the date where a response head is started: once for each\npass over a connection's events, and once for each answer. That leaves 3 reads.\n\nA server that answers many small requests on each HTTP/2 connection spends\nless CPU on each one, with no change to its source. With few connections, large\nfiles or large messages there is no measurable change. An answer given late\nstill carries the date of the moment it is given.",
+      "metrics": [
+        "CPU a request 0.894x on h2c, 0.919x on HTTP/2 over TLS, 0.895x on gRPC and 0.909x on gRPC over TLS (10 interleaved rounds, 256 connections of 100 streams; a copy of the base reads 0.995x to 0.998x); throughput ranges overlap"
+      ],
+      "refs": [
+        "docs/security/http2.md"
+      ],
+      "tests": [
+        "tests/link/net_http_server_carriers"
+      ],
+      "commits": [
+        "2597ace"
+      ],
+      "pr": 4635,
+      "author": "Amrit Kahlon",
+      "date": "2027-01-01"
+    },
+    {
+      "id": "wp117-s1-more-shapes-and-many-shapes-in",
+      "type": "feat",
+      "scope": "runtime",
+      "breaking": false,
+      "title": "WP117 S1 — more shapes, and many shapes in one mesh",
+      "body": "A game that builds its models in code gets eight more shapes in the new module `nish/gfx/solids`: an open cylinder, part of a torus, a capsule, a turned profile, a ball with lumps, an extruded outline, a flat outline and a ring. `GfxMerge` in the new module `nish/gfx/merge` folds many placed and coloured shapes into one mesh, so they are drawn in one call.\n\nA size that is not above 0, or a count outside its range, gives an empty shape. Some outlines that cross themselves give an empty shape, and others give one with parts missing or drawn twice. `mergeShape` gives `false` for a shape it cannot place and adds nothing: one placed flat, for example, or one with an index out of range.\n\n`nish/gfx/shapes` gives the same shapes as before.\n\nMeasured: bench/std-gfx-models.ts: 203,091,599 instructions (new row, counted at c76ec2a03, before the merges of main)\nRefs: docs/guide/using-nish/gfx-models.md\nTests: tests/link/gfx_solids, tests/link/gfx_merge, tests/gfx/checks/solids.js\nVerified: pr-adversary 2 rounds and a delta pass, CI green\n\nFixes #4318",
+      "metrics": [],
+      "refs": [],
+      "tests": [],
+      "commits": [
+        "357980a"
+      ],
+      "pr": 4630,
+      "author": "Amrit Kahlon",
+      "date": "2027-01-01"
+    },
+    {
+      "id": "try-a-reason-for-leaving-out-planned-work",
+      "type": "docs",
+      "breaking": false,
+      "title": "try a reason for leaving out planned work before recording it",
+      "body": "A pull request body or design note that says a planned change cannot be made now names the command that shows it, run on that change, and its output.\n\nFixes #4654",
+      "metrics": [],
+      "refs": [],
+      "tests": [],
+      "commits": [
+        "d01236c"
+      ],
+      "pr": 4671,
+      "author": "Redis Stasa",
+      "date": "2027-01-01"
+    },
+    {
+      "id": "build-examples-multi-strictly-in-the-emit-checked",
+      "type": "test",
+      "scope": "self",
+      "breaking": false,
+      "title": "build examples/multi strictly in the --emit-checked check",
+      "body": "The suite passed `--allow-panics` when it dumped `examples/multi/main.ts`\nwith `--emit-checked`. The program proves every panic site and compiles\nwithout the flag, so the check now compiles it as a user would. This was the\nlast compile of an `examples/` program in the suite that opted out.",
+      "metrics": [],
+      "refs": [],
+      "tests": [
+        "node tests/run.js selfhost"
+      ],
+      "commits": [
+        "aecf8ed"
+      ],
+      "pr": 4675,
+      "author": "Redis Stasa",
+      "date": "2027-01-01"
+    },
+    {
+      "id": "record-that-a-stored-dyn-missed-its-speed",
+      "type": "docs",
+      "scope": "codegen",
+      "breaking": false,
+      "title": "record that a stored Dyn missed its speed gate and was not built",
+      "body": "## Summary\n\nWP60 stage 3 was to let a program store a `Dyn<I>` in a field, an array, a `Map` value, a null union or a `Result` arm. The owner's rule was that every array row had to stay inside its A-vs-A band. It missed on 9 of 10 rows, so **stage 3 was measured, missed its gate and was not built** (owner's decision on #1984, 2027-01-01). NL2935 keeps refusing a stored `Dyn`, and programs keep using a discriminated union to store mixed classes.\n\nThis PR lands three things and adds no language form:\n\n- the measurements, in `docs/wp60-dyn-dispatch.md` and its `docs/README.md` line;\n- the benchmark that produced them, in `bench/wp60-dyn/`;\n- #4575: the scripts and tests that read a four-digit `NL` code now read five digits too, with a check that finds a reader that does not.\n\n## The gate\n\nNine interleaved rounds, 200,000 passes over 1,024 objects of K real classes, one pinned core of a four-core Intel Xeon (family 6, model 167, 2.30 GHz), checksums equal. Medians in ms with (min / max); bold is outside the band.\n\n**Tagged word, §2.3** (compiler at `c95cf95b`): geomean 1.204x, worst 2.283x, **9 of 10 miss**.\n\n| case | hand | hand's copy | `Dyn` | A-vs-A | ratio |\n| --- | --- | --- | --- | --- | --- |\n| array, same K=2 | 118 (-0.9% / +0.3%) | 117 (-2.0% / +0.2%) | 139 (-0.6% / +0.3%) | ±1.0% | **1.183x** |\n| array, same K=4 | 124 (-5.0% / +12.0%) | 125 (-2.3% / +1.6%) | 126 (-0.5% / +5.9%) | ±1.0% | **1.015x** |\n| array, same K=8 | 153 (-2.0% / +0.4%) | 152 (-2.0% / +0.6%) | 165 (-0.4% / +0.7%) | ±1.0% | **1.084x** |\n| array, same K=13 | 149 (-0.2% / +0.5%) | 149 (-0.2% / +0.3%) | 166 (-0.9% / +0.3%) | ±1.0% | **1.116x** |\n| array, same K=16 | 165 (-2.1% / +0.6%) | 166 (-0.6% / +0.3%) | 184 (-1.2% / +0.4%) | ±1.0% | **1.112x** |\n| array, periodic K=2 | 117 (-0.8% / +0.2%) | 117 (-1.2% / +0.3%) | 140 (-2.3% / +0.2%) | ±4.0% | **1.193x** |\n| array, periodic K=4 | 217 (-3.0% / +0.5%) | 217 (-2.6% / +1.8%) | 220 (-2.4% / +0.5%) | ±4.0% | 1.015x |\n| array, periodic K=8 | 326 (-4.7% / +16.7%) | 339 (-3.4% / +37.8%) | 745 (-1.5% / +0.6%) | ±4.0% | **2.283x** |\n| array, periodic K=13 | 287 (-1.7% / +0.5%) | 287 (-1.0% / +1.2%) | 310 (-2.9% / +5.4%) | ±4.0% | **1.080x** |\n| array, periodic K=16 | 454 (-13.3% / +6.8%) | 450 (-0.7% / +11.3%) | 605 (-5.1% / +4.7%) | ±4.0% | **1.332x** |\n\nA second nine-round run missed 8 of 10 (bands ±2.3% and ±5.6%): same K=4 was 0.997x and periodic K=4 1.008x; the worst was again periodic K=8, at 2.248x.\n\n**Thin pointer, §11** (classes that already start with a union's tag; no compiler change): geomean 1.242x, worst 3.056x, **5 of 10 miss**.\n\n| case | hand | hand's copy | thin | A-vs-A | ratio |\n| --- | --- | --- | --- | --- | --- |\n| array, same K=2 | 118 (-0.2% / +0.4%) | 118 (-0.1% / +0.3%) | 117 (-0.3% / +0.8%) | ±2.6% | 0.996x |\n| array, same K=4 | 126 (-9.4% / +17.4%) | 122 (-4.7% / +4.1%) | 140 (-0.3% / +0.6%) | ±2.6% | **1.111x** |\n| array, same K=8 | 153 (-1.7% / +0.1%) | 153 (-0.3% / +0.3%) | 149 (-0.3% / +0.6%) | ±2.6% | 0.970x |\n| array, same K=13 | 150 (-0.4% / +1.5%) | 150 (-0.5% / +0.7%) | 166 (-0.1% / +0.4%) | ±2.6% | **1.110x** |\n| array, same K=16 | 166 (-0.3% / +0.3%) | 166 (-0.1% / +0.3%) | 166 (-1.9% / +0.4%) | ±2.6% | 1.000x |\n| array, periodic K=2 | 117 (-0.3% / +0.9%) | 117 (-0.2% / +0.4%) | 117 (-0.3% / +0.9%) | ±10.0% | 1.000x |\n| array, periodic K=4 | 217 (-2.7% / +0.7%) | 217 (-0.7% / +0.4%) | 267 (-1.3% / +0.4%) | ±10.0% | **1.232x** |\n| array, periodic K=8 | 333 (-5.6% / +22.0%) | 350 (-14.1% / +19.9%) | 282 (-0.4% / +1.7%) | ±10.0% | 0.847x |\n| array, periodic K=13 | 287 (-1.2% / +0.5%) | 287 (-0.9% / +1.0%) | 878 (-2.0% / +1.1%) | ±10.0% | **3.056x** |\n| array, periodic K=16 | 411 (-7.9% / +14.6%) | 452 (-15.4% / +7.4%) | 942 (-1.6% / +4.0%) | ±10.0% | **2.294x** |\n\n- At K=2 the cost is the tag word: an extra `and` and `shr` per element, 1.18x to 1.19x against 1.00x for the thin pointer.\n- Above K=2 the cause was **not isolated**: no hardware counters were read. The thin program has no tag word and still misses at K=4, 13 and 16, so the gate also measures how LLVM compiles K classes' dispatch against one class with a `kind`. The hand side's own spread reached 38% in the first table's periodic rows.\n- The thin pointer is not general. Adding a tag to every class is the hidden field I5 forbids.\n\nMemory held for the tagged word. Peak RSS was within 0.2% of the hand program's and flat at 1x, 10x and 100x; valgrind, and `NISH_ASAN` with LeakSanitizer, found nothing in the 1x program. Limit: objects of compact classes are not separately malloc'd, and larger classes were not tried.\n\n## Changes\n\n- `docs/wp60-dyn-dispatch.md`, `docs/README.md`: the gate's result, and stage 3 described as measured and not built.\n- `bench/wp60-dyn/`: the gate's programs. `FORM=thin run.sh` runs on this tree. `FORM=word` needs a compiler built from `c95cf95b`, the reverted prototype, which a squash merge leaves unreachable from `main`: `git fetch origin pull/4623/head` gets it, then `FORM=word run.sh --compiler <that build> --rounds 9 --cpu 2`. With `FORM` unset it is still stage 2's gate.\n- #4575: `scripts/codes-registry.js`, `scripts/gen-reference.mjs`, `tests/diagnostic-coverage.js`, `tests/differential/emit-ts.js` and four files in `tests/suite/` read four or five digits. `tests/suite/code-reservations.js` scans every script and test file for a reader that takes exactly four. It does not catch the spelling `[0-9]{4}`. `tests/suite/cases.js` is exempt by name until #4639.\n- `tests/section-reads.json`: the `codeReservations` and `licences` rows, rewritten by `scripts/section-reads.mjs`.\n\nDecided: the prototype is committed and then reverted (`c95cf95b`, `1230f4fd`) — the first table can be rebuilt, and the PR changes nothing in `src/`, `std/` or `runtime/`.\n\n## Testing\n\nRun on this branch after merging `main`. Every section below had 0 failures.\n\n| command | result |\n| --- | --- |\n| `npm run check`, `npm run lint`, `npm run lint:dead`, `node docs/check-links.mjs` | exit 0 |\n| `gen-reference --check`, `gen-diagnostic-codes --check` | exit 0 |\n| `node tests/run.js code-reservations` / `section-reads` / `ci-scope` / `licences` | 28 / 42 / 137 / 21 passed |\n| `diagnostic` / `docs` / `release` / `dyn` | 59 / 1484 / 1057 / 224 passed |\n| `emit-ts` / `selfhost` | 536 / 421 passed |\n| `cli` | 1458 passed, 1 skipped (`net_tls_client_tcp`: this OpenSSL has no X25519MLKEM768) |\n| `node tests/diagnostic-coverage.js --compiler build/nish --require-coverage --strict-refusals` | 565/566 cases pin their code, uncoded=0 |\n\nPutting `gen-reference.mjs` back to four digits, or adding a new test file with a four-digit reader, makes `code-reservations` fail.\n\n- [x] `npm run check` passes\n- [ ] `ci-gate` green on the current head (a draft runs only the cheap jobs)\n- [x] `node tests/run.js <filter>` passes for each section the change touches\n- [x] `npm run lint` passes\n- [x] Markdown changed: `node docs/check-links.mjs` passes\n- New construct and runtime size: not applicable, no construct and no `runtime/*.c` change\n\n## Review\n\nOne fresh review of the full diff found no security or correctness problem and six low findings, all fixed: a reader that broke on CRLF lines, a reader list that was written by hand, and four places in the design note that did not say stage 3 was not built. It did not re-run the benchmark or the memory checks.\n\nFollow-ups are in #4639.\n\n## Related issues\n\nPart of #4608\n\nFixes #4575",
+      "metrics": [],
+      "refs": [],
+      "tests": [],
+      "commits": [
+        "105d0a9"
+      ],
+      "author": "Amrit Kahlon",
+      "date": "2027-01-01"
+    },
+    {
+      "id": "serve-files-write-json-and-read-quic-streams",
+      "type": "feat",
+      "scope": "runtime",
+      "breaking": false,
+      "title": "serve files, write JSON and read QUIC streams with less CPU, and add fileOpenNoLinks and fileMtime",
+      "body": "A server uses less CPU for three common jobs, with no setting to turn on.\n\n- JSON: `w.key(\"name\")` on a `JsonWriter` is quoted once, at compile time, when the key is a string literal. A key in a variable is escaped when it is written, as before. The plain part of every string is tested and copied eight bytes at a time. The bytes written are the same.\n- Static files: `std/net/static.ts` checks a path for links and opens it in one kernel call (`openat2`), so a link swapped in between is no longer followed on a Linux that has the call. Elsewhere the old steps run, and that gap stays. The builtins behind it are new: `fileOpenNoLinks(path)` (needs `fs.read`) and `fileMtime(fd)` (needs `clock`).\n- HTTP/3: a QUIC stream whose bytes arrive in order no longer marks every byte. A stream takes 8 bytes more.\n\nBefore you upgrade a hardened service: a system-call filter that kills the process for a call it does not know ends the server at the first file it serves, so allow `openat2` first. A filter that answers an error is fine, and Android builds never make the call.",
+      "metrics": [
+        "JSON page of 50 products 1.138x (146,544 to 125,449 instructions, noise 0.998x); 2,000 small files over HTTP/1.1 without TLS, server CPU a request 1.221x (noise 0.991x), a 304 answer 1.361x (1.006x); `bench/std-net-quic-streams` 187,117,121 to 169,269,119 instructions"
+      ],
+      "refs": [
+        "docs/security/json.md",
+        "docs/security/static.md",
+        "docs/security/quic.md",
+        "#4649",
+        "#4650"
+      ],
+      "tests": [
+        "tests/link/json_writer_literal_keys",
+        "tests/link/std_json_writer_plain",
+        "tests/static-tree.js"
+      ],
+      "commits": [
+        "0819314"
+      ],
+      "author": "Amrit Kahlon",
+      "date": "2027-01-01"
+    },
+    {
+      "id": "wp97-s12-an-exported-store-class-reaches-the",
+      "type": "feat",
+      "scope": "interop",
+      "breaking": false,
+      "title": "WP97 S12 — an exported store class reaches the page",
+      "body": "`nish --target wasm32 --emit-dts` accepts an entry that exports a store\nclass: a class whose constructor takes an `Rt` from `nish/signals` first. It\nwrites a loader and a `.d.ts` through which JavaScript creates instances,\ncalls their public methods and watches their public signals. Until now the\nexport was refused with NL2733, so a page needed a free function written by\nhand for every action and every value.\n\nNothing marks the class and there is no new syntax. The compiler writes one\nmore Nish module for the page, and that module is checked, proved and emitted\nlike any other. Signals of a number, a boolean or a string cross, and so do\nlists of strings or of a class, by its `readonly` fields. What cannot cross is\nrefused where it is written, with thirteen new codes, NL4024 to NL4036.\n\nMeasured: self-compile +1.116% instructions, from more source to compile\nRefs: docs/LANGUAGE.md, docs/guide/using-nish/interop.md\nTests: tests/link/store_class, tests/wordings/nl4024_store_argument to nl4036_store_ranged_parameter\nVerified: ci-gate green on the merged head, delta review with no findings\nFixes #4053",
+      "metrics": [],
+      "refs": [],
+      "tests": [],
+      "commits": [
+        "948b7a5"
+      ],
+      "pr": 4627,
+      "author": "Amrit Kahlon",
+      "date": "2027-01-01"
+    },
+    {
+      "id": "wp114-s6-a-full-size-scene-measured-4676",
+      "type": "test",
+      "scope": "runtime",
+      "breaking": false,
+      "title": "WP114 S6 — a full-size scene, measured",
+      "body": "The largest scene `bench/realtime` timed was 450 boxes in about 20 draws. `bench/realtime/big.ts` has the counts of a real game's: 480 meshes of 750,564 vertices and 1,000,494 indices, 200 draws over a shadow pass and a colour pass, 18 characters of 17 joints posed every frame, and a ribbon of 600 vertices written every frame. It is drawn natively and in the browser against one grid, and it counts every frame that held less than all of it, so a scene made smaller fails its check.\n\nFour `big` rows time a frame and its garbage and the start, and record the module's memory. `--quick --only big` is a CI check of its own.\n\nStarting is inside its budget. The time on the loop's thread and the garbage are over theirs. Most of the time is a page with two memories copying storage for sprites that this scene never draws, and the garbage starts in the generated loader. Both are in files outside this change, and the guide records each with its cause. Nothing in the library, the compiler or the runtime changed.\n\nFixes #4152\n\nMeasured: start to first frame 1,318 ms against 1,500; loop thread p50 2.46 ms against 1.5 and p99 8.69 ms against 4; garbage 579.8 B a frame against 64, where the small scene has 571.2 (five rounds of A and A', bands 33.5 ms, 0.18 ms, 0.175 ms and 0 B; software drawing, no GPU)\nTests: tests/gfx/checks/big.js, tests/suite/bench.js\nVerified: pr-adversary 2 rounds, CI green",
+      "metrics": [],
+      "refs": [],
+      "tests": [],
+      "commits": [
+        "59548e5"
+      ],
+      "pr": 4676,
+      "author": "Redis Stasa",
+      "date": "2027-01-02"
+    },
+    {
+      "id": "wp117-s4-signs-and-scoreboards-in-a-real",
+      "type": "feat",
+      "scope": "runtime",
+      "breaking": false,
+      "title": "WP117 S4 — signs and scoreboards in a real font",
+      "body": "A painted picture takes a line of text in any TrueType font. `GfxLettering`, in the new module `nish/gfx/lettering`, puts the outlines of the letters on the path of a `GfxDrawing`, so `fill`, `stroke`, `clip`, the eraser and a gradient all work on text. `width` measures a text and `sizeToFit` gives the largest size, up to the one asked for, at which it fits a room.\n\nA text that cannot be added answers `false` and leaves the path as it was: one with a size of 0 or one above 1,024, for example, or one whose outlines do not fit the path. A program can keep one `GfxLettering` for each font and repaint a scoreboard with it without the lettering taking more memory. The strings a program makes for the scores do take some.\n\nMeasured: bench/std-gfx-drawing.ts: 841,409,403 to 1,053,607,219 instructions, because it now also repaints a scoreboard 20 times (counted at ba1ce741, before the merges of main)\nRefs: docs/guide/using-nish/gfx-drawing.md\nTests: tests/link/gfx_lettering, tests/link/gfx_lettering_wasm, tests/gfx/checks/lettering.js\nVerified: pr-adversary 3 rounds and a delta pass, CI green\n\nFixes #4321",
+      "metrics": [],
+      "refs": [],
+      "tests": [],
+      "commits": [
+        "aae119e"
+      ],
+      "pr": 4644,
+      "author": "Amrit Kahlon",
+      "date": "2027-01-02"
+    },
+    {
+      "id": "http-3-field-lines-are-looked-up-by",
+      "type": "perf",
+      "scope": "runtime",
+      "breaking": false,
+      "title": "HTTP/3 field lines are looked up by name length and copied in bulk",
+      "body": "An HTTP/3 server running flat out spends about 9% less CPU on a request that\ncarries a desktop browser's headers. Browsers send long cookies and user-agent\nlines with every request, and Nish now copies each field in one go instead of a\nbyte at a time; fields under three bytes keep the byte loop, where a bulk copy\ncosts more than it saves. A response's field names are compared only with the\nentries of QPACK's static table that have their length, not with all 99. Every\nHTTP/3 and WebTransport server gets this with no setting to turn on, and every\nbyte sent and field read is the same.\n\nAt moderate load the gain is smaller and latency does not move. Static files do\nnot get faster: the body is nearly all of that request.",
+      "metrics": [
+        "browser headers, saturated, 11.79 to 10.74 µs of CPU a request, -9.7% [-17.7, -4.0], lower in 15 of 15 rounds; the build against its own copy agrees to 0.4%. A JSON API at about 8,000 requests/s over 60 rounds: CPU -5.8% [-8.3, -3.4], p99 -2.2% [-8.9, +3.2]; base against its own copy +1.3% and -1.0%"
+      ],
+      "refs": [
+        "docs/BENCHMARKS.md",
+        "docs/security/http3.md"
+      ],
+      "tests": [
+        "tests/link/net_qpack",
+        "tests/link/net_http3"
+      ],
+      "commits": [
+        "753d3bb"
+      ],
+      "pr": 4674,
+      "author": "Amrit Kahlon",
+      "date": "2027-01-02"
+    },
+    {
+      "id": "settings-for-the-six-gun-sounds-and-settings",
+      "type": "feat",
+      "scope": "runtime",
+      "breaking": false,
+      "title": "settings for the six gun sounds, and settings and a seed for drumHit",
+      "body": "The six gun sounds of `nish/sound` (`gunHandling`, `grenade`, `bomb`, `bulletCrack`, `bulletWhiz` and `ricochet`) take an optional `Tuning` as their last argument, and `drumHit` takes a seed and then a `Tuning`. A `Tuning` has `loudness`, from 0 to 4, and `pitch` and `length`, from 0.25 to 4. All three start at 1, a value out of range is moved to the nearest end, and NaN counts as 1. Another seed gives another take of the same drum, so a fast roll does not have to repeat one sound.\n\nA call written before this gives the same samples as it did. `noteSound`, `Instrument`, `drumKit`, `gunShot` and `WorldGun` are unchanged. The `*Seconds` functions answer for the sound without a tuning: multiply by your `length`.\n\nOne thing can stop compiling: a program that uses one of these seven functions as a value, because a function value must have exactly the parameters asked for. Wrap it in an arrow: `(rate: i32, seed: i32): f32[] => bulletCrack(rate, seed)` in place of `bulletCrack`.\n\nFixes #4553\n\nMeasured: no sound bench executes more instructions; sound-guns 640,105,974 to 639,606,017, sound-music 521,179,518 to 521,143,083\nRefs: docs/guide/using-nish/game-sound.md\nTests: tests/link/sound_guns, tests/link/sound_music, tests/link/sound_parts\nVerified: pr-adversary 1 round and a delta pass, CI green",
+      "metrics": [],
+      "refs": [],
+      "tests": [],
+      "commits": [
+        "8068a15"
+      ],
+      "pr": 4678,
+      "author": "Redis Stasa",
+      "date": "2027-01-02"
+    },
+    {
+      "id": "wp117-s2-curves-and-shapes-along-them-4684",
+      "type": "feat",
+      "scope": "runtime",
+      "breaking": false,
+      "title": "WP117 S2 — curves, and shapes along them",
+      "body": "A program can draw a smooth curve through a list of points and run a shape along it. `nish/gfx/curve` makes straight, through-the-points, quadratic and cubic curves from 2 to 256 points, open or closed, and answers where a curve is and which way it points at any distance. Asking along a curve allocates nothing, so a ball or a camera can follow one every frame.\n\n`nish/gfx/sweep` turns a curve into a tube, a flat ribbon or an open half-pipe, ready to add to a mesh: a rail, a road or a slide. A ribbon carries its side along the curve, so a track that goes past vertical does not flip over. A curve or a shape that cannot be made is empty, and nothing panics. A tight bend can still fold a wide shape over itself; the guide says when.\n\nMeasured: bench/std-gfx-models.curves.ts: 300,498,202 instructions, a new bench with no earlier figure (300,713,288 when counted again at cb63ea275, +0.072%, inside the 0.1% tolerance)\nRefs: docs/guide/using-nish/gfx-models.md\nTests: tests/link/gfx_curve, tests/link/gfx_sweep, tests/gfx/checks/sweep.js\nVerified: pr-adversary 3 rounds and a delta pass, CI green\n\nFixes #4319",
+      "metrics": [],
+      "refs": [],
+      "tests": [],
+      "commits": [
+        "af251da"
+      ],
+      "pr": 4684,
+      "author": "Amrit Kahlon",
+      "date": "2027-01-02"
+    },
+    {
+      "id": "the-windows-save-test-reads-its-save-back",
+      "type": "test",
+      "scope": "runtime",
+      "breaking": false,
+      "title": "the Windows save test reads its save back in a second run",
+      "body": "The Windows check of `nish/host/save` now runs twice. The first run keeps a save under `%APPDATA%` and leaves it there; the second, a new process, has to read that text back and then removes it. Before, the save was read back only by the process that wrote it, so a save a later run could not read still passed.\n\nBoth runs go under Wine in the `windows` section and natively in the `windows (windows-latest, native)` job. A harness there can now list its runs, and each is its own entry in the manifest.\n\nTests: tests/nish/windows-save.ts\n\nFixes #4688",
+      "metrics": [],
+      "refs": [],
+      "tests": [],
+      "commits": [
+        "f6a7de1"
+      ],
+      "pr": 4705,
+      "author": "Redis Stasa",
+      "date": "2027-01-02"
+    },
+    {
+      "id": "wp97-s2-nish-net-dispatch-one-request-answered",
+      "type": "feat",
+      "scope": "runtime",
+      "breaking": false,
+      "title": "WP97 S2 — nish/net/dispatch, one request answered with no socket",
+      "body": "`nish/net/dispatch` answers one HTTP/1.1 request given as bytes, with no socket and no loop, so a host that already owns the connection, such as a Node addon or a test, can use a Nish router and handler. It takes the router, `ServeLimits` and handler that `serve` takes, and gives the same answers, with two exceptions: only `serve` answers 503, and only `serve` refuses a 65th distinct content type.\n\nIt is `async` and waits for the handler. A program's own `async` export calls it, and a Node addon can run that export on the calling thread or on a pool thread. The deadline covers what the handler computes as well as what it waits for. Bytes after the request, and input that ends before it, answer 400 before the handler runs.\n\n`serve`'s answers are unchanged. The two share their routing and text-type checks.\n\nMeasured: bench program net-dispatch: 86,866,200 instructions at n = 1000, a new count with no earlier figure\nRefs: docs/guide/using-nish/async-server.md, docs/security/serve.md\nTests: tests/link/net_dispatch\nVerified: pr-adversary 2 rounds and delta passes, CI green\n\nFixes #2718\nPart of #4596",
+      "metrics": [],
+      "refs": [],
+      "tests": [],
+      "commits": [
+        "744305f"
+      ],
+      "pr": 4601,
+      "author": "Amrit Kahlon",
+      "date": "2027-01-02"
+    },
+    {
+      "id": "wp117-s5-the-ballpark-demo-4709",
+      "type": "feat",
+      "scope": "runtime",
+      "breaking": false,
+      "title": "WP117 S5 — the ballpark demo",
+      "body": "A small ballpark joins the demo gallery, made only of code: every shape, picture and letter in it is built by the program, and it reads no model, picture or font file while it runs. It uses each of the modules added for this, `nish/gfx/solids`, `merge`, `curve`, `sweep`, `drawing` and `lettering`, so it is also the worked example for them.\n\nClick, tap or press Space and the ball flies over the fence along a curve at a steady speed. When it lands, the scoreboard is painted again with one more home run, up to 99; no other frame paints it. The demo fits a phone-sized page, and its card links the licence of the font it carries. The games guide has a section that walks through it.\n\nRefs: docs/guide/using-nish/gfx-games.md\nTests: tests/gfx/checks/ballpark.js, tests/gfx-demos/check.mjs\nVerified: pr-adversary 2 rounds, CI green\n\nFixes #4322",
+      "metrics": [],
+      "refs": [],
+      "tests": [],
+      "commits": [
+        "dad430e"
+      ],
+      "pr": 4709,
+      "author": "Amrit Kahlon",
+      "date": "2027-01-02"
+    },
+    {
+      "id": "ed25519-signing-in-a-speed-build-no-longer",
+      "type": "fix",
+      "scope": "runtime",
+      "breaking": false,
+      "title": "Ed25519 signing in a speed build no longer branches on the secret key",
+      "body": "Ed25519 signing built with `--profile speed` branched on the secret key, in releases 0.20.0 to 0.79.0. Someone who can see which way the branches of one signature go, for example from code on the same machine, could work out the key. No attack over a network was tried. It affects `ed25519Sign` and EdDSA signing in `std/crypto/jwt.ts`. A key that signed in a speed build where such an observer could run should be replaced.\n\nThe other constant-time masks in `std/crypto` and `std/net/tls` had the same shape: one made from a sign bit or a negated bit is one the optimizer can see through. In a build with `--pgo-use`, TLS 1.3's padding scan and base64url's encoding were seen to branch on a secret. These masks now go through `ctSelect` or `ctEq`, which the optimizer cannot see through, and no function returns anything different.\n\nThe constant-time checks now read the modules with every choice weighted to one side and then the other, and `npm run lint` refuses a hand-made mask of this shape.\n\nML-KEM pays the most, above all with `--cpu x86-64-v3`. A whole TLS 1.3 handshake showed no change outside its noise, which was wide.",
+      "metrics": [
+        "unprofiled instructions a call, baseline x86-64 then x86-64-v3: Ed25519 signing +1.10%, +1.16%; ML-KEM-768 decapsulation +13.91%, +56.87%; base64url encoding of 83 bytes +16.78%, +16.89%; X25519 agreement +0.00%, +0.00%"
+      ],
+      "refs": [
+        "docs/security/ct-verification.md"
+      ],
+      "tests": [
+        "tests/cases/ct_asm_ed25519",
+        "ct_asm_tls_record",
+        "ct_asm_k1_base64url",
+        "ct_asm_mlkem",
+        "ct_asm_bcrypt"
+      ],
+      "commits": [
+        "1853dd3"
+      ],
+      "pr": 4694,
+      "author": "Amrit Kahlon",
+      "date": "2027-01-02"
+    },
+    {
+      "id": "a-graceful-stop-no-longer-cuts-the-last",
+      "type": "fix",
+      "scope": "runtime",
+      "breaking": false,
+      "title": "a graceful stop no longer cuts the last HTTP/1.1 answer short",
+      "body": "A graceful stop no longer cuts the last HTTP/1.1 answer short. `drain()` closed a connection as soon as its last byte was in the kernel, so a client that had sent part of its next request, or sent one a moment later, got a reset that destroyed what it had not read yet. Any keep-alive client can meet this at a deploy.\n\n`HttpServer`, in cleartext and over TLS, and `serve` now end such a connection the way a refused request already ended: they shut the write side, then read and drop until the client closes or a limit is reached. Nothing that arrives after the answer is parsed or run.\n\nA stop can now take up to `lingerTimeout` (2 seconds by default) plus one second when a client does not close. `lingerBytes: 0` turns the wait off, and a shorter deadline on the program's own drain loop still wins. A drain loop must read its signal descriptor, or it spins while it waits; the guide's loops now do.\n\n`lingerBytes` now also bounds a closing TLS connection, which had a fixed 64 KiB limit. `ServeStats.usedStop` is new: the arena in use as the server returns.\n\nNot fixed here: `HttpHandler` (HANDLER-26), HTTP/2 over cleartext (H2C-2), and a client that was quiet for longer than `lingerTimeout` behind an answer it has not read (HTTPSRV-47). All three are recorded as open.\n\nRefs #4673",
+      "metrics": [],
+      "refs": [
+        "docs/security/http-server.md"
+      ],
+      "tests": [
+        "tests/link/net_http_server_drain_linger",
+        "tests/link/net_serve_drain_linger"
+      ],
+      "commits": [
+        "1afe806"
+      ],
+      "pr": 4707,
+      "author": "Amrit Kahlon",
+      "date": "2027-01-02"
+    },
+    {
+      "id": "fail-ci-on-a-skipped-check-that-is",
+      "type": "test",
+      "breaking": false,
+      "title": "fail CI on a skipped check that is not on a named list",
+      "body": "A check that could not run in CI was a SKIP line in a green job, so a package\nthat left the runner image could stop a check without anybody seeing it. A run\nof tests/run.js in a CI job now fails for each skip that\ntests/suite/ci-skips.js does not list for that job. Each entry says why the job\ncannot run the check. The skips of the CLI contract's own program are passed on\nand held to the list too. A local run still only skips.\n\nThe list does not make a skipped check run.",
+      "metrics": [],
+      "refs": [
+        ".claude/testing.md"
+      ],
+      "tests": [
+        "node tests/run.js suite-budget"
+      ],
+      "commits": [
+        "f84d972"
+      ],
+      "pr": 4720,
+      "author": "Redis Stasa",
+      "date": "2027-01-02"
+    },
+    {
+      "id": "count-a-nish-that-crashes-as-a-tool",
+      "type": "ci",
+      "scope": "spec",
+      "breaking": false,
+      "title": "count a nish that crashes as a tool failure in the claims gate",
+      "body": "The `claims` gate told a source nish refused from a nish that crashed by whether\nanything was printed, so a crash that printed something passed as a refusal. It\nnow looks for a diagnostic with a position, and runs vector and nish with colour\noff so forced colour cannot hide one.\n\nThe vector plan names the pinned 0.9.0, `claims/README.md` gives the real reason\nsome programs cannot be read, and the `claims` lane of `scripts/ci-scope.mjs`\ncarries a measured time in place of an estimate.\n\nMeasured: 4.3 minutes, the median of 22 runs (2.0 to 6.2); 15.9 with every mutant\nTests: tests/claims/claims.test.mjs\n\nFixes #4648",
+      "metrics": [],
+      "refs": [],
+      "tests": [],
+      "commits": [
+        "e0ccd3e"
+      ],
+      "pr": 4721,
+      "author": "Redis Stasa",
+      "date": "2027-01-02"
+    },
+    {
+      "id": "nish-store-createstore-and-the-signal-hooks-4685",
+      "type": "feat",
+      "scope": "interop",
+      "breaking": false,
+      "title": "nish/store, createStore and the signal hooks",
+      "body": "A page imports a store class written in Nish and uses it as a store.\n`createStore(Todos)` from the new `nish/store` gives an object of signals and\nmethods, typed from the class, with no list of read-only exports to keep.\n`useNish(todos.items)` in React and Vue, `createNish(todos.items)` in Solid and\n`$items` in Svelte re-render a component only when that one signal changes. Each\ncall of `createStore` is a separate store, and the older `(store, read)` form of\nthe hooks behaves as before.\n\n`nish/vite` now serves, builds and server-renders an entry that exports a store\nclass as WebAssembly. `nish/signals` gets types for a page, generated from\n`std/signals.ts`, and `npm run lint` fails when they are stale.\n\nLists and their items are frozen, `createStore` refuses a class with a public\nmember named `dispose`, and `value` and `subscribe` throw after `dispose`.\n\nMeasured: one rename in a list of 10,000 and its read take about 0.3 ms, and one read in five takes a median of 3.7 ms while the store's memory is compacted; a counter is 8.81x slower as a store class than with the `store` option (band 2.3%)\nRefs: docs/guide/using-nish/store.md, docs/BENCHMARKS.md\nTests: tests/web-store, the web_signals_store section\nVerified: CI green on the merged head, 9 shards, every skip on the named list\n\nFixes #4054\nPart of #4596",
+      "metrics": [],
+      "refs": [],
+      "tests": [],
+      "commits": [
+        "999acf3"
+      ],
+      "pr": 4685,
+      "author": "Amrit Kahlon",
+      "date": "2027-01-02"
+    }
+  ]
+}
