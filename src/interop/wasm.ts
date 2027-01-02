@@ -54,6 +54,7 @@ import {
   typedView,
   withoutHandles,
 } from "./abi"
+import { storeLabels, storeLoaderHelpers, storeLoaderMembers } from "./store-loader"
 import { crossesMemories } from "../codegen/emit"
 import { seedsHashKey } from "../features/collections/emit"
 import { takesRange } from "../codegen/builtins"
@@ -713,13 +714,11 @@ const refused = (guard: boolean, error: string): string => (guard ? `refuse(${er
  * ToInt32 first, which wraps 4294967301 to 5, a value inside `[0, 255]`, and
  * truncates 2.5 to 2; neither is what the caller passed.
  */
-const wasmRangeIn = (table: TypeTable, sig: FunctionSig, param: string, i: i32): string => {
-  const t = sig.paramTypes[i]
+const wasmRangeIn = (table: TypeTable, t: i32, param: string, label: string): string => {
   if (!table.isRanged(t)) {
     return ""
   }
-  const what = `${jsExportName(sig)}: argument ${i + 1} (${sig.paramNames[i]})`
-  return `rangeIn(${param}, ${table.rangeLo(t)}, ${table.rangeHi(t)}, "${what}")`
+  return `rangeIn(${param}, ${table.rangeLo(t)}, ${table.rangeHi(t)}, "${label}")`
 }
 
 /**
@@ -731,8 +730,7 @@ const wasmRangeIn = (table: TypeTable, sig: FunctionSig, param: string, i: i32):
  * `boolean`, `number` or `bigint` converts without running caller code, so
  * once this passes the conversion cannot throw.
  */
-const wasmTypedIn = (table: TypeTable, sig: FunctionSig, param: string, i: i32): string => {
-  const t = sig.paramTypes[i]
+const wasmTypedIn = (table: TypeTable, t: i32, param: string, label: string): string => {
   const kind = table.kindOf(t)
   if (kind === K_ARRAY || kind === K_RESULT) {
     return ""
@@ -741,28 +739,31 @@ const wasmTypedIn = (table: TypeTable, sig: FunctionSig, param: string, i: i32):
   if (scalar !== "number" && scalar !== "bigint" && scalar !== "boolean") {
     return ""
   }
-  const what = `${jsExportName(sig)}: argument ${i + 1} (${sig.paramNames[i]})`
-  return `typedIn(${param}, "${scalar}", "${what}")`
+  return `typedIn(${param}, "${scalar}", "${label}")`
+}
+
+/** How an error names each argument of an ordinary export. */
+const wasmLabels = (sig: FunctionSig): string[] => {
+  const name = jsExportName(sig)
+  const labels: string[] = []
+  for (let i = 0; i < sig.paramNames.length; i++) {
+    const param = sig.paramNames[i]
+    labels.push(`${name}: argument ${i + 1} (${param})`)
+  }
+  return labels
 }
 
 /** One non-array argument: packed, masked to its unsigned width, checked against its range or its type, or as it came. */
-const wasmOperand = (
-  table: TypeTable,
-  sig: FunctionSig,
-  params: string[],
-  i: i32,
-  guard: boolean
-): string => {
-  const t = sig.paramTypes[i]
+const wasmOperand = (table: TypeTable, t: i32, given: string, label: string, guard: boolean): string => {
   if (table.resultByValue(t)) {
-    return wasmResultPack(table, params[i], t, guard)
+    return wasmResultPack(table, given, t, guard)
   }
-  const checked = wasmRangeIn(table, sig, params[i], i)
+  const checked = wasmRangeIn(table, t, given, label)
   if (checked.length > 0) {
     return checked
   }
-  const typed = guard ? wasmTypedIn(table, sig, params[i], i) : ""
-  const param = typed.length > 0 ? typed : params[i]
+  const typed = guard && label.length > 0 ? wasmTypedIn(table, t, given, label) : ""
+  const param = typed.length > 0 ? typed : given
   const mask = wasmNarrowIn(table, t)
   return mask.length > 0 ? `${param}${mask}` : param
 }
@@ -815,8 +816,17 @@ const wasmUnsignedResult = (table: TypeTable, t: i32): boolean => {
  * One export's entry in `exportsOf`. In a guarded loader every export runs in
  * `guarded`; in a plain one an export with no array runs bare, or is the raw
  * export itself when nothing converts, and one with an array in `scoped`.
+ *
+ * `labels` says how an error names each argument, one for each. An empty label is an argument
+ * the loader itself passes, whose type needs no check.
  */
-const wasmWrapper = (table: TypeTable, fn: ExternalFunction, guard: boolean, cross: boolean): string[] => {
+const wasmWrapper = (
+  table: TypeTable,
+  fn: ExternalFunction,
+  labels: string[],
+  guard: boolean,
+  cross: boolean
+): string[] => {
   const sig = fn.sig
   const name = jsExportName(sig)
   const raw = wasmRaw(sig)
@@ -857,8 +867,8 @@ const wasmWrapper = (table: TypeTable, fn: ExternalFunction, guard: boolean, cro
     }
     const operands: string[] = []
     i = 0
-    while (i < sig.paramTypes.length) {
-      operands.push(wasmOperand(table, sig, params, i, guard))
+    while (i < sig.paramTypes.length && i < params.length && i < labels.length) {
+      operands.push(wasmOperand(table, sig.paramTypes[i], params[i], labels[i], guard))
       i = i + 1
     }
     const call = `${raw}(${operands.join(", ")})`
@@ -870,19 +880,17 @@ const wasmWrapper = (table: TypeTable, fn: ExternalFunction, guard: boolean, cro
   const body: string[] = []
   const args: string[] = []
   i = 0
-  while (i < sig.paramTypes.length) {
+  while (i < sig.paramTypes.length && i < labels.length) {
     const view = views[i]
     const param = sig.paramNames[i]
     const given = params[i]
     if (sig.paramTypes[i] === T_STRING) {
-      body.push(`const ${param}$ = stringIn(${given}, "${name}: argument ${i + 1} (${param})");`)
+      body.push(`const ${param}$ = stringIn(${given}, "${labels[i]}");`)
       args.push(`${param}$`)
     } else if (view === null) {
-      args.push(wasmOperand(table, sig, params, i, guard))
+      args.push(wasmOperand(table, sig.paramTypes[i], params[i], labels[i], guard))
     } else {
-      body.push(
-        `const ${param}$ = arrayIn(${given}, ${view.ctor}, ${view.elemSize}, "${name}: argument ${i + 1} (${param})");`
-      )
+      body.push(`const ${param}$ = arrayIn(${given}, ${view.ctor}, ${view.elemSize}, "${labels[i]}");`)
       args.push(`${param}$`)
     }
     i = i + 1
@@ -1355,6 +1363,7 @@ export const generateWasmLoader = (
   const keepsRoots = compilation.rootSymbols().length > 0
   const bridge = wasmBridged(table, fns, keepsRoots)
   const layouts = storageLayouts(compilation)
+  const stores = compilation.stores
   const lines: string[] = []
   lines.push(banner(compilation, "--emit-dts", "// "))
   lines.push(`// Loader for the wasm build; ${basename(dtsFile)} declares it. Build the module with`)
@@ -1585,10 +1594,21 @@ export const generateWasmLoader = (
     if (layouts.length > 0) {
       pushAll(lines, layoutLoader(layouts, "memory"))
     }
+    if (stores !== null) {
+      const wrappers: string[] = []
+      for (const fn of bridge.bridged) {
+        if (compilation.isStoreBridge(fn.unit)) {
+          pushAll(wrappers, wasmWrapper(table, fn, storeLabels(stores.plan, fn.sig), guard, cross))
+        }
+      }
+      pushAll(lines, storeLoaderHelpers(stores.plan, wrappers))
+    }
     lines.push("  return {")
     lines.push("    memory,")
-    lines.push("    nish_reset_arena: raw.nish_reset_arena,")
-    lines.push("    nish_free_arena: raw.nish_free_arena,")
+    const before = stores === null ? "" : "forget("
+    const after = stores === null ? "" : ")"
+    lines.push(`    nish_reset_arena: ${before}raw.nish_reset_arena${after},`)
+    lines.push(`    nish_free_arena: ${before}raw.nish_free_arena${after},`)
   } else {
     pushAll(lines, wasmResultHelpers(table, bridge.bridged, guard))
     pushAll(lines, wasmRangeHelper(table, bridge.bridged, guard))
@@ -1610,10 +1630,16 @@ export const generateWasmLoader = (
     )
   }
   for (const fn of bridge.bridged) {
+    if (compilation.isStoreBridge(fn.unit)) {
+      continue
+    }
     lines.push(tsSignatureLine(table, fn.sig, `    /** ${fn.unit.name}: `, " */"))
-    for (const line of wasmWrapper(table, fn, guard, cross)) {
+    for (const line of wasmWrapper(table, fn, wasmLabels(fn.sig), guard, cross)) {
       lines.push(`    ${line}`)
     }
+  }
+  if (stores !== null) {
+    pushAll(lines, storeLoaderMembers(stores.plan))
   }
   lines.push("  };")
   lines.push("}")

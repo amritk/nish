@@ -1,0 +1,1 @@
+`tags` of `Row`, the item of `rows`, is `string[]`, which does not reach the page: a public field of an item is a number, a boolean or a string — make it `private`, or give the item a field of a type that crosses
