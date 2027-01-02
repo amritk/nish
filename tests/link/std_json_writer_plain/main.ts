@@ -1,6 +1,7 @@
 // The word paths of `JsonWriter`: `string`, `key` and `keyQuoted` at every
-// length from 0 to 20, which is each way a string divides into words of four,
-// and the integers around each digit count. Every length is written plain, and
+// length from 0 to 36, which is each way a string divides into the writer's
+// steps of eight and of four, with up to three of the eights, and the integers
+// around each digit count. Every length is written plain, and
 // with one quote, backslash, control byte, DEL or high byte at every position,
 // so a word that misses an escape, or finds one that is not there, moves the
 // hash of its line.
@@ -65,7 +66,7 @@ const write = (w: JsonWriter, shape: i32, s: string): void => {
   if (shape === AS_KEY) {
     w.key(s)
   } else {
-    w.keyQuoted(s, `"${s}":`)
+    w.keyQuoted(`"${s}":`)
   }
   w.boolean(false)
   w.endObject()
@@ -152,7 +153,7 @@ const checkInteger = (t: Tally, v: i32): void => {
 export const main = (): i32 => {
   const codes: i32[] = kinds()
   let wrong: i32 = 0
-  for (let n: i32 = 0; n <= 20; n += 1) {
+  for (let n: i32 = 0; n <= 36; n += 1) {
     const t = new Tally()
     for (let shape: i32 = AS_STRING; shape <= AS_KEY; shape += 1) {
       check(t, shape, text(n, -1, 0))

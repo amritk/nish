@@ -3664,9 +3664,9 @@ function controller(): i32 -> @controller
   callee +12:21 RateController.stats -> @nish.RateController.stats
   local +14:9 ns: f64 (const)
 function main(): i32 -> @nish_main [exported entry]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=true
   sharedWrite: via present
-  calls: controller nish_panic_index nish_str_concat nish_str_eq nish_write present
+  calls: controller nish_arena_mark nish_arena_release nish_panic_index nish_str_concat nish_str_eq nish_write present
   stackSites=0 stackLocals=0
   local +0:9 mode: string (const)
   callee +2:12 present -> @present

@@ -57,8 +57,8 @@ function areaOf(s: Dyn<Shape>): i32 -> @areaOf
   stackSites=0 stackLocals=0
   callee +0:40 $dyn.0.Shape.area.0 -> @$dyn.0.Shape.area.0
 function test(): i32 -> @test [exported]
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
-  calls: Rect.constructor Square.constructor Tri.constructor areaOf nish_alloc_struct nish_arena_release nish_panic_overflow
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=false
+  calls: Rect.constructor Square.constructor Tri.constructor areaOf nish_alloc_struct nish_arena_mark nish_arena_release nish_panic_overflow
   stackSites=0 stackLocals=0
   local +0:7 total: i32 (let)
   local +1:12 i: i32 (let)

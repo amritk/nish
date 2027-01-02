@@ -64,9 +64,9 @@ function inside(k: i32): i32 -> @inside
   callee +3:15 new File -> @File.constructor
   callee +4:12 File.read -> @File.read
 function main(): i32 -> @nish_main [exported entry]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=true
   sharedWrite: via beside
-  calls: beside inside nish_arena_used nish_print nish_str_concat nish_str_from_i32
+  calls: beside inside nish_arena_mark nish_arena_release nish_arena_used nish_print nish_str_concat nish_str_from_i32
   stackSites=0 stackLocals=0
   local +0:9 before: i64 (const)
   local +1:9 b: i32 (const)

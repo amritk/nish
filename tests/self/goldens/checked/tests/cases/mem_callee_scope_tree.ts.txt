@@ -44,9 +44,9 @@ function Storage.buildTreeDepth(this: Storage, depth: i32, random: Random): Arra
   callee +6:16 new ArrayTree -> @ArrayTree.constructor
   callee +6:30 Storage.buildTreeDepth -> @Storage.buildTreeDepth
 function main(): i32 -> @nish_main [exported entry]
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=true
   sharedWrite: via nish_print
-  calls: Storage.benchmark nish_arena_used nish_print nish_str_from_i32
+  calls: Storage.benchmark nish_arena_mark nish_arena_release nish_arena_used nish_print nish_str_from_i32
   stackSites=1 stackLocals=1
   local +0:9 storage: Storage (const)
   callee +1:15 Storage.benchmark -> @Storage.benchmark

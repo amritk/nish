@@ -635,8 +635,8 @@ function passedOn(): i32 -> @passedOn
   callee +3:5 keep -> @keep
   callee +3:15 sortWith<i32, (a, b) => ...> -> @nish.sortWith$i32$fn.15.passedOn$arrow0
 function carried(): i32 -> @carried
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
-  calls: nish.sortWith$i32$fn.14.carried$arrow0 nish.sortWith$i32$fn.14.carried$arrow1 nish_panic_index nish_panic_overflow
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=false
+  calls: nish.sortWith$i32$fn.14.carried$arrow0 nish.sortWith$i32$fn.14.carried$arrow1 nish_arena_mark nish_arena_release nish_panic_index nish_panic_overflow
   stackSites=0 stackLocals=0
   local +0:7 first: i32[] (let)
   local +1:7 second: i32[] (let)

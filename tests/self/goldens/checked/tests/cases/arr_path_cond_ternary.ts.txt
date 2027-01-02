@@ -25,9 +25,9 @@ function read(h: Holder, i: i32): i32 -> @read$
   stackSites=0 stackLocals=0
   callee +0:72 Holder.trim -> @Holder.trim
 function main(): i32 -> @nish_main [exported entry]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=true
   sharedWrite: via nish_print
-  calls: Holder.constructor nish_print nish_str_from_i32 read$
+  calls: Holder.constructor nish_arena_mark nish_arena_release nish_print nish_str_from_i32 read$
   stackSites=1 stackLocals=0
   callee +0:18 read -> @read$
   callee +0:23 new Holder -> @Holder.constructor

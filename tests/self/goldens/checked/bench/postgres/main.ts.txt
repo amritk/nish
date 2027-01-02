@@ -8000,17 +8000,17 @@ function procNumber(path: string, field: i32): i64 -> @procNumber
   local +24:7 v: i64 (let)
   local +25:7 digits: i32 (let)
 function serverTicks(pid: i64): i64 -> @serverTicks
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=true
   sharedWrite: via procNumber
-  calls: nish_panic_overflow nish_str_concat nish_str_from_i64 procNumber
+  calls: nish_arena_mark nish_arena_release nish_panic_overflow nish_str_concat nish_str_from_i64 procNumber
   stackSites=0 stackLocals=0
   local +0:9 path: string (const)
   callee +1:10 procNumber -> @procNumber
   callee +1:33 procNumber -> @procNumber
 function serverNanos(pid: i64): i64 -> @serverNanos
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=true
   sharedWrite: via procNumber
-  calls: nish_str_concat nish_str_from_i64 procNumber
+  calls: nish_arena_mark nish_arena_release nish_str_concat nish_str_from_i64 procNumber
   stackSites=0 stackLocals=0
   callee +0:40 procNumber -> @procNumber
 function Fold.constructor(this: Fold): void -> @Fold.constructor [constructor]

@@ -25,8 +25,8 @@ function link(n: Node, k: string): void -> @link$
   stackSites=0 stackLocals=0
   callee +0:22 new Node -> @Node.constructor
 function churn(): i32 -> @churn
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
-  calls: nish_array_grow nish_str_concat nish_str_from_i32
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=true freshThis=false sharedWrite=false
+  calls: nish_arena_mark nish_arena_release nish_array_grow nish_str_concat nish_str_from_i32
   stackSites=1 stackLocals=1
   local +0:9 junk: string[] (const)
   local +1:12 i: i32 (let)

@@ -14,9 +14,9 @@ function show(e: E | null): void -> @show
   pointer e: size=4 writesThrough=false captured=false
   stackSites=0 stackLocals=0
 function main(): void -> @nish_main [exported entry]
-  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=true freshThis=false sharedWrite=true
   sharedWrite: via show
-  calls: nish_alloc_struct show
+  calls: nish_alloc_struct nish_arena_mark nish_arena_release show
   stackSites=3 stackLocals=2
   callee +0:3 show -> @show
   local +1:9 l: Link (const)

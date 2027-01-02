@@ -32,9 +32,9 @@ function nextId(n: Node | null): i32 -> @nextId
   pointer n: size=16 writesThrough=false captured=false
   stackSites=0 stackLocals=0
 function main(): i32 -> @nish_main [exported entry]
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=true
   sharedWrite: via nish_print
-  calls: Node.constructor idOf nextId nish_alloc_struct nish_panic_overflow nish_print nish_str_from_i32 weightOf
+  calls: Node.constructor idOf nextId nish_alloc_struct nish_arena_mark nish_arena_release nish_panic_overflow nish_print nish_str_from_i32 weightOf
   stackSites=1 stackLocals=1
   local +0:9 c: Node (const)
   callee +0:13 new Node -> @Node.constructor

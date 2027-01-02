@@ -49,6 +49,29 @@ caller that allows every instruction the function does, so with this flag, and
 into the Nish that calls it (`tests/page-c/calls.js`). The module needs a
 browser with wasm SIMD.
 
+## The same level for a WASI build
+
+**A WASI build takes `--cpu simd128` too**, as the exception to the usage error
+above: with `--profile wasi`, with or without `--link`, and with
+`--target wasm32-wasi` when there is no `--link`. It writes the same attribute on
+every function, and `--link` passes the level to `scripts/build.sh`, so the
+runtime is compiled with it as well. Three uses stay a usage error (exit 2):
+
+- a native target, `nish run` included;
+- `--link` without `--profile wasi`, whatever the `--target`;
+- `x86-64-v3` with `--profile wasi` or a wasm target.
+
+**The module runs only on a host with wasm SIMD.** Any other host refuses to
+compile the whole module, and wasm has no way to ask at run time, so the choice
+is made here. `--emit-capabilities` records it as `"cpu": "simd128"`.
+
+**The level does not make every program faster.** It sped up most of the byte
+scans S15 timed under Node, by up to 8.5x, and made `mat-vec-checked` about 8%
+slower. `regex-property` kept its speed, and was 0.6% slower under Node's
+`--no-liftoff`, which skips the baseline compiler
+([the figures](https://github.com/amritk/nish/blob/main/docs/wp38-simd.md#7-stages-and-the-bar-each-must-clear)). Time your own program with
+and without it.
+
 ## What stays the same
 
 **`x86-64-v3` changes the link and nothing else.** The IR is byte for byte the IR

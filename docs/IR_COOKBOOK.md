@@ -10761,7 +10761,7 @@ export const prettyBody = (w: JsonWriter, out: u8[], message: string): i32 => {
 %struct.JsonWriter = type { %struct.nish_array*, i32, i32, i32, i32, i32, i32, i32, i32, i32, i1, i1, i1 }
 %struct.nish_array = type { i64, i64, i8* }
 
-@.str.0 = private unnamed_addr constant { i64, [8 x i8] } { i64 7, [8 x i8] c"message\00" }, align 8
+@.str.0 = private unnamed_addr constant { i64, [11 x i8] } { i64 10, [11 x i8] c"\22message\22:\00" }, align 8
 
 declare void @nish.JsonWriter.constructor(%struct.JsonWriter* noundef nonnull noalias align 8 dereferenceable(48) nocapture, %struct.nish_array* noundef nonnull align 8 dereferenceable(24), i32 noundef) #1
 declare void @nish.JsonWriter.reset(%struct.JsonWriter* noundef nonnull align 8 dereferenceable(48) nocapture, %struct.nish_array* noundef nonnull align 8 dereferenceable(24), i32 noundef) #1
@@ -10776,7 +10776,7 @@ declare void @nish.JsonWriter.endObject(%struct.JsonWriter* noundef nonnull alig
 declare void @nish.JsonWriter.beginArray(%struct.JsonWriter* noundef nonnull align 8 dereferenceable(48) nocapture) #0
 declare void @nish.JsonWriter.endArray(%struct.JsonWriter* noundef nonnull align 8 dereferenceable(48) nocapture) #0
 declare void @nish.JsonWriter.key(%struct.JsonWriter* noundef nonnull align 8 dereferenceable(48) nocapture, i8* noundef nonnull noalias readonly align 8) #0
-declare void @nish.JsonWriter.keyQuoted(%struct.JsonWriter* noundef nonnull align 8 dereferenceable(48) nocapture, i8* noundef nonnull noalias readonly align 8, i8* noundef nonnull noalias readonly align 8) #0
+declare void @nish.JsonWriter.keyQuoted(%struct.JsonWriter* noundef nonnull align 8 dereferenceable(48) nocapture, i8* noundef nonnull noalias readonly align 8) #0
 declare void @nish.JsonWriter.string(%struct.JsonWriter* noundef nonnull align 8 dereferenceable(48) nocapture, i8* noundef nonnull noalias readonly align 8) #0
 declare void @nish.JsonWriter.keyBytes(%struct.JsonWriter* noundef nonnull align 8 dereferenceable(48) nocapture, %struct.nish_array* noundef nonnull align 8 dereferenceable(24) readonly nocapture, i32 noundef, i32 noundef) #0
 declare void @nish.JsonWriter.stringBytes(%struct.JsonWriter* noundef nonnull align 8 dereferenceable(48) nocapture, %struct.nish_array* noundef nonnull align 8 dereferenceable(24) readonly nocapture, i32 noundef, i32 noundef) #0
@@ -10792,7 +10792,7 @@ define noundef i32 @helloBody(%struct.JsonWriter* noundef nonnull align 8 derefe
 entry:
   call void @nish.JsonWriter.reset(%struct.JsonWriter* %w, %struct.nish_array* %out, i32 0)
   call void @nish.JsonWriter.beginObject(%struct.JsonWriter* %w)
-  call void @nish.JsonWriter.key(%struct.JsonWriter* %w, i8* bitcast ({ i64, [8 x i8] }* @.str.0 to i8*))
+  call void @nish.JsonWriter.keyQuoted(%struct.JsonWriter* %w, i8* bitcast ({ i64, [11 x i8] }* @.str.0 to i8*))
   call void @nish.JsonWriter.string(%struct.JsonWriter* %w, i8* %message)
   call void @nish.JsonWriter.endObject(%struct.JsonWriter* %w)
   %0 = call i1 @nish.JsonWriter.complete(%struct.JsonWriter* %w)
@@ -11060,8 +11060,8 @@ strings matched as keys are (below); a `u64` is `u64` and is written by `jsonEnc
 gets a function of its own per direction, which calls the map's `clear`, `has`
 and `set`, or `walkNext`, `keyAt` and `valueAt`, copied into the module. A string's
 reader is bracketed by `nish_arena_mark` and `nish_arena_keep`, so the bytes
-it decoded through are given back. The encoding is `keyQuoted` (the key and
-one constant holding it quoted, escaped and with its colon) and the field's
+it decoded through are given back. The encoding is `keyQuoted` (one constant
+holding the key quoted, escaped and with its colon) and the field's
 writer per field, after one load of the writer's `failed` that stops a graph
 that holds itself (docs/LANGUAGE.md, "Typed JSON"). The class's `static
 readonly json` changes only constants: a renamed field's key is the string the
@@ -11070,6 +11070,11 @@ below), and an optional field's missing check branches to a store of its
 initializer instead of to `missingField`. A `JsonNumber` field is a call of a
 function of its own per direction, `.json.decode.JsonNumber` and
 `.json.encode.JsonNumber`, one call each of `d.number` and `jsonEncodeNumber`.
+
+A program's own `w.key("id")`, with a string literal for the key, is the same
+call of `keyQuoted` with the same constant
+(`tests/link/json_writer_literal_keys`); `w.key(name)` stays a call of `key`,
+which scans the string for bytes to escape.
 
 <!-- cookbook:begin json-typed -->
 ```ts
@@ -11156,7 +11161,7 @@ declare void @nish.JsonWriter.endObject(%struct.JsonWriter* noundef nonnull alig
 declare void @nish.JsonWriter.beginArray(%struct.JsonWriter* noundef nonnull align 8 dereferenceable(48) nocapture) #1
 declare void @nish.JsonWriter.endArray(%struct.JsonWriter* noundef nonnull align 8 dereferenceable(48) nocapture) #1
 declare void @nish.JsonWriter.key(%struct.JsonWriter* noundef nonnull align 8 dereferenceable(48) nocapture, i8* noundef nonnull noalias readonly align 8) #1
-declare void @nish.JsonWriter.keyQuoted(%struct.JsonWriter* noundef nonnull align 8 dereferenceable(48) nocapture, i8* noundef nonnull noalias readonly align 8, i8* noundef nonnull noalias readonly align 8) #1
+declare void @nish.JsonWriter.keyQuoted(%struct.JsonWriter* noundef nonnull align 8 dereferenceable(48) nocapture, i8* noundef nonnull noalias readonly align 8) #1
 declare void @nish.JsonWriter.string(%struct.JsonWriter* noundef nonnull align 8 dereferenceable(48) nocapture, i8* noundef nonnull noalias readonly align 8) #1
 declare void @nish.JsonWriter.keyBytes(%struct.JsonWriter* noundef nonnull align 8 dereferenceable(48) nocapture, %struct.nish_array* noundef nonnull align 8 dereferenceable(24) readonly nocapture, i32 noundef, i32 noundef) #1
 declare void @nish.JsonWriter.stringBytes(%struct.JsonWriter* noundef nonnull align 8 dereferenceable(48) nocapture, %struct.nish_array* noundef nonnull align 8 dereferenceable(24) readonly nocapture, i32 noundef, i32 noundef) #1
@@ -11560,27 +11565,27 @@ json.stop:
 
 json.write:
   call void @nish.JsonWriter.beginObject(%struct.JsonWriter* %r)
-  call void @nish.JsonWriter.keyQuoted(%struct.JsonWriter* %r, i8* bitcast ({ i64, [3 x i8] }* @.str.1 to i8*), i8* bitcast ({ i64, [6 x i8] }* @.str.7 to i8*))
+  call void @nish.JsonWriter.keyQuoted(%struct.JsonWriter* %r, i8* bitcast ({ i64, [6 x i8] }* @.str.7 to i8*))
   %3 = getelementptr inbounds %struct.Greeting, %struct.Greeting* %v, i32 0, i32 0
   %4 = load i64, i64* %3, align 8, !tbaa !6
   call void @nish.jsonEncodeU64(%struct.JsonWriter* %r, i64 %4)
-  call void @nish.JsonWriter.keyQuoted(%struct.JsonWriter* %r, i8* bitcast ({ i64, [5 x i8] }* @.str.2 to i8*), i8* bitcast ({ i64, [8 x i8] }* @.str.8 to i8*))
+  call void @nish.JsonWriter.keyQuoted(%struct.JsonWriter* %r, i8* bitcast ({ i64, [8 x i8] }* @.str.8 to i8*))
   %5 = getelementptr inbounds %struct.Greeting, %struct.Greeting* %v, i32 0, i32 1
   %6 = load i8*, i8** %5, align 8, !tbaa !7
   call void @nish.JsonWriter.string(%struct.JsonWriter* %r, i8* %6)
-  call void @nish.JsonWriter.keyQuoted(%struct.JsonWriter* %r, i8* bitcast ({ i64, [7 x i8] }* @.str.5 to i8*), i8* bitcast ({ i64, [10 x i8] }* @.str.9 to i8*))
+  call void @nish.JsonWriter.keyQuoted(%struct.JsonWriter* %r, i8* bitcast ({ i64, [10 x i8] }* @.str.9 to i8*))
   %7 = getelementptr inbounds %struct.Greeting, %struct.Greeting* %v, i32 0, i32 2
   %8 = load %struct.JsonNumber*, %struct.JsonNumber** %7, align 8, !tbaa !10
   call void @.json.encode.JsonNumber(%struct.JsonWriter* %r, %struct.JsonNumber* %8)
-  call void @nish.JsonWriter.keyQuoted(%struct.JsonWriter* %r, i8* bitcast ({ i64, [7 x i8] }* @.str.6 to i8*), i8* bitcast ({ i64, [10 x i8] }* @.str.10 to i8*))
+  call void @nish.JsonWriter.keyQuoted(%struct.JsonWriter* %r, i8* bitcast ({ i64, [10 x i8] }* @.str.10 to i8*))
   %9 = getelementptr inbounds %struct.Greeting, %struct.Greeting* %v, i32 0, i32 3
   %10 = load i32, i32* %9, align 4, !tbaa !8
   call void @nish.JsonWriter.i32(%struct.JsonWriter* %r, i32 %10)
-  call void @nish.JsonWriter.keyQuoted(%struct.JsonWriter* %r, i8* bitcast ({ i64, [5 x i8] }* @.str.3 to i8*), i8* bitcast ({ i64, [8 x i8] }* @.str.11 to i8*))
+  call void @nish.JsonWriter.keyQuoted(%struct.JsonWriter* %r, i8* bitcast ({ i64, [8 x i8] }* @.str.11 to i8*))
   %11 = getelementptr inbounds %struct.Greeting, %struct.Greeting* %v, i32 0, i32 4
   %12 = load i32, i32* %11, align 4, !tbaa !9
   call void @nish.JsonWriter.i32(%struct.JsonWriter* %r, i32 %12)
-  call void @nish.JsonWriter.keyQuoted(%struct.JsonWriter* %r, i8* bitcast ({ i64, [5 x i8] }* @.str.4 to i8*), i8* bitcast ({ i64, [8 x i8] }* @.str.12 to i8*))
+  call void @nish.JsonWriter.keyQuoted(%struct.JsonWriter* %r, i8* bitcast ({ i64, [8 x i8] }* @.str.12 to i8*))
   %13 = getelementptr inbounds %struct.Greeting, %struct.Greeting* %v, i32 0, i32 5
   %14 = load i32, i32* %13, align 4, !tbaa !11
   call void @nish.JsonWriter.i32(%struct.JsonWriter* %r, i32 %14)
@@ -11772,7 +11777,7 @@ declare void @nish.JsonWriter.endObject(%struct.JsonWriter* noundef nonnull alig
 declare void @nish.JsonWriter.beginArray(%struct.JsonWriter* noundef nonnull align 8 dereferenceable(48) nocapture) #0
 declare void @nish.JsonWriter.endArray(%struct.JsonWriter* noundef nonnull align 8 dereferenceable(48) nocapture) #0
 declare void @nish.JsonWriter.key(%struct.JsonWriter* noundef nonnull align 8 dereferenceable(48) nocapture, i8* noundef nonnull noalias readonly align 8) #0
-declare void @nish.JsonWriter.keyQuoted(%struct.JsonWriter* noundef nonnull align 8 dereferenceable(48) nocapture, i8* noundef nonnull noalias readonly align 8, i8* noundef nonnull noalias readonly align 8) #0
+declare void @nish.JsonWriter.keyQuoted(%struct.JsonWriter* noundef nonnull align 8 dereferenceable(48) nocapture, i8* noundef nonnull noalias readonly align 8) #0
 declare void @nish.JsonWriter.string(%struct.JsonWriter* noundef nonnull align 8 dereferenceable(48) nocapture, i8* noundef nonnull noalias readonly align 8) #0
 declare void @nish.JsonWriter.keyBytes(%struct.JsonWriter* noundef nonnull align 8 dereferenceable(48) nocapture, %struct.nish_array* noundef nonnull align 8 dereferenceable(24) readonly nocapture, i32 noundef, i32 noundef) #0
 declare void @nish.JsonWriter.stringBytes(%struct.JsonWriter* noundef nonnull align 8 dereferenceable(48) nocapture, %struct.nish_array* noundef nonnull align 8 dereferenceable(24) readonly nocapture, i32 noundef, i32 noundef) #0
@@ -12191,9 +12196,9 @@ json.stop:
 
 json.write:
   call void @nish.JsonWriter.beginObject(%struct.JsonWriter* %r)
-  call void @nish.JsonWriter.keyQuoted(%struct.JsonWriter* %r, i8* bitcast ({ i64, [5 x i8] }* @.str.0 to i8*), i8* bitcast ({ i64, [8 x i8] }* @.str.4 to i8*))
+  call void @nish.JsonWriter.keyQuoted(%struct.JsonWriter* %r, i8* bitcast ({ i64, [8 x i8] }* @.str.4 to i8*))
   call void @nish.JsonWriter.string(%struct.JsonWriter* %r, i8* bitcast ({ i64, [4 x i8] }* @.str.1 to i8*))
-  call void @nish.JsonWriter.keyQuoted(%struct.JsonWriter* %r, i8* bitcast ({ i64, [6 x i8] }* @.str.3 to i8*), i8* bitcast ({ i64, [9 x i8] }* @.str.5 to i8*))
+  call void @nish.JsonWriter.keyQuoted(%struct.JsonWriter* %r, i8* bitcast ({ i64, [9 x i8] }* @.str.5 to i8*))
   %3 = getelementptr inbounds %struct.Num, %struct.Num* %v, i32 0, i32 1
   %4 = load double, double* %3, align 8, !tbaa !6
   call void @nish.JsonWriter.f64(%struct.JsonWriter* %r, double %4)
@@ -12213,9 +12218,9 @@ json.stop:
 
 json.write:
   call void @nish.JsonWriter.beginObject(%struct.JsonWriter* %r)
-  call void @nish.JsonWriter.keyQuoted(%struct.JsonWriter* %r, i8* bitcast ({ i64, [5 x i8] }* @.str.0 to i8*), i8* bitcast ({ i64, [8 x i8] }* @.str.4 to i8*))
+  call void @nish.JsonWriter.keyQuoted(%struct.JsonWriter* %r, i8* bitcast ({ i64, [8 x i8] }* @.str.4 to i8*))
   call void @nish.JsonWriter.string(%struct.JsonWriter* %r, i8* bitcast ({ i64, [7 x i8] }* @.str.2 to i8*))
-  call void @nish.JsonWriter.keyQuoted(%struct.JsonWriter* %r, i8* bitcast ({ i64, [6 x i8] }* @.str.3 to i8*), i8* bitcast ({ i64, [9 x i8] }* @.str.5 to i8*))
+  call void @nish.JsonWriter.keyQuoted(%struct.JsonWriter* %r, i8* bitcast ({ i64, [9 x i8] }* @.str.5 to i8*))
   %3 = getelementptr inbounds %struct.Neg, %struct.Neg* %v, i32 0, i32 1
   %4 = load double, double* %3, align 8, !tbaa !9
   call void @nish.JsonWriter.f64(%struct.JsonWriter* %r, double %4)
@@ -12331,7 +12336,7 @@ declare void @nish.JsonWriter.endObject(%struct.JsonWriter* noundef nonnull alig
 declare void @nish.JsonWriter.beginArray(%struct.JsonWriter* noundef nonnull align 8 dereferenceable(48) nocapture) #0
 declare void @nish.JsonWriter.endArray(%struct.JsonWriter* noundef nonnull align 8 dereferenceable(48) nocapture) #0
 declare void @nish.JsonWriter.key(%struct.JsonWriter* noundef nonnull align 8 dereferenceable(48) nocapture, i8* noundef nonnull noalias readonly align 8) #0
-declare void @nish.JsonWriter.keyQuoted(%struct.JsonWriter* noundef nonnull align 8 dereferenceable(48) nocapture, i8* noundef nonnull noalias readonly align 8, i8* noundef nonnull noalias readonly align 8) #0
+declare void @nish.JsonWriter.keyQuoted(%struct.JsonWriter* noundef nonnull align 8 dereferenceable(48) nocapture, i8* noundef nonnull noalias readonly align 8) #0
 declare void @nish.JsonWriter.string(%struct.JsonWriter* noundef nonnull align 8 dereferenceable(48) nocapture, i8* noundef nonnull noalias readonly align 8) #0
 declare void @nish.JsonWriter.keyBytes(%struct.JsonWriter* noundef nonnull align 8 dereferenceable(48) nocapture, %struct.nish_array* noundef nonnull align 8 dereferenceable(24) readonly nocapture, i32 noundef, i32 noundef) #0
 declare void @nish.JsonWriter.stringBytes(%struct.JsonWriter* noundef nonnull align 8 dereferenceable(48) nocapture, %struct.nish_array* noundef nonnull align 8 dereferenceable(24) readonly nocapture, i32 noundef, i32 noundef) #0
@@ -13582,7 +13587,7 @@ declare void @nish.JsonWriter.endObject(%struct.JsonWriter* noundef nonnull alig
 declare void @nish.JsonWriter.beginArray(%struct.JsonWriter* noundef nonnull align 8 dereferenceable(48) nocapture) #0
 declare void @nish.JsonWriter.endArray(%struct.JsonWriter* noundef nonnull align 8 dereferenceable(48) nocapture) #0
 declare void @nish.JsonWriter.key(%struct.JsonWriter* noundef nonnull align 8 dereferenceable(48) nocapture, i8* noundef nonnull noalias readonly align 8) #0
-declare void @nish.JsonWriter.keyQuoted(%struct.JsonWriter* noundef nonnull align 8 dereferenceable(48) nocapture, i8* noundef nonnull noalias readonly align 8, i8* noundef nonnull noalias readonly align 8) #0
+declare void @nish.JsonWriter.keyQuoted(%struct.JsonWriter* noundef nonnull align 8 dereferenceable(48) nocapture, i8* noundef nonnull noalias readonly align 8) #0
 declare void @nish.JsonWriter.string(%struct.JsonWriter* noundef nonnull align 8 dereferenceable(48) nocapture, i8* noundef nonnull noalias readonly align 8) #0
 declare void @nish.JsonWriter.keyBytes(%struct.JsonWriter* noundef nonnull align 8 dereferenceable(48) nocapture, %struct.nish_array* noundef nonnull align 8 dereferenceable(24) readonly nocapture, i32 noundef, i32 noundef) #0
 declare void @nish.JsonWriter.stringBytes(%struct.JsonWriter* noundef nonnull align 8 dereferenceable(48) nocapture, %struct.nish_array* noundef nonnull align 8 dereferenceable(24) readonly nocapture, i32 noundef, i32 noundef) #0
@@ -17939,6 +17944,51 @@ the arena and stores into `head` through the header, with no barrier and no
 count. The cost is the keep's, after the call. Golden:
 `tests/cases/root_storage_page.ll`.
 
+### A store class: the module Nish writes for the page
+
+An exported class whose constructor takes an `Rt` first
+([LANGUAGE.md → Store classes](LANGUAGE.md#store-classes-a-class-of-signals-the-page-holds))
+adds one module to a `--target wasm32` build, `<entry>.store.ll`.
+It is Nish source the compiler writes and then checks, proves and emits as it
+does any other, so nothing in it is a new construct. One root slot, the
+storage above, holds an `NbApp`: the `Rt`, each `Store<X>`, the table of
+instances and the list of signals that moved.
+
+`Todos.add(text: string): void` of `tests/link/store_class/todos.ts` is its
+first method, so the page calls `Nb0m0`:
+
+```llvm
+define void @Nb0m0(i32 noundef %h, i8* noundef nonnull noalias readonly align 8 %a1) #1 {
+entry:
+  %s.addr = alloca %struct.Nb0Slot*, align 4
+  %0 = call %struct.Nb0Slot* @Nb0open(i32 %h)
+  store %struct.Nb0Slot* %0, %struct.Nb0Slot** %s.addr, align 4
+  %1 = load %struct.Nb0Slot*, %struct.Nb0Slot** %s.addr, align 4
+  %2 = icmp eq %struct.Nb0Slot* %1, null
+  br i1 %2, label %if.then, label %if.end
+
+if.then:
+  ret void
+
+if.end:
+  %3 = load %struct.Nb0Slot*, %struct.Nb0Slot** %s.addr, align 4
+  %4 = getelementptr inbounds %struct.Nb0Slot, %struct.Nb0Slot* %3, i32 0, i32 0
+  %5 = load %struct.Todos*, %struct.Todos** %4, align 4, !tbaa !11
+  call void @Todos.add(%struct.Todos* %5, i8* %a1)
+  %6 = load %struct.Nb0Slot*, %struct.Nb0Slot** %s.addr, align 4
+  call void @Nb0close(%struct.Nb0Slot* %6)
+  ret void
+}
+```
+
+`%h` is the slot number with the slot's generation above it. `Nb0open` answers
+null for a handle whose store was disposed, and otherwise enters the
+instance's `Scope` and opens a batch on the `Rt`; `Nb0close` ends both, which
+runs the effects that write the list. The class's own methods are not exported
+(`Todos.add` is `hidden` in `todos.ll`), so no pointer to an instance crosses.
+The whole module is the golden `tests/link/store_class/todos.store.ll`, and
+the `store_class` section of `tests/run.js` holds the function above to it.
+
 ### Top-level code
 
 An entry module with no `main` runs its top-level code as one. The compiler
@@ -18302,15 +18352,15 @@ the `host` object the page passes.
 // host.ts, the page's
 import type { f64, u32 } from "nish"
 export type Canvas = HostHandle<"canvas">
-export function fill(c: Canvas, rgb: u32): void { canvases[c].fill(rgb) }
-export function nowMs(): f64 { return performance.now() }
+export const fill = (c: Canvas, rgb: u32): void => { canvases[c].fill(rgb) }
+export const nowMs = (): f64 => { return performance.now() }
 ```
 
 ```ts
 // draw.ts, compiled with `--target wasm32 --host host.ts`
 import { Canvas, fill, nowMs } from "./host.ts"
 
-export function frame(c: Canvas): f64 {
+export const frame = (c: Canvas): f64 => {
   fill(c, 0x336699)
   return nowMs()
 }
@@ -18490,19 +18540,19 @@ length and bytes before it releases the call's arena.
 
 ```ts
 // host.ts, the page's
-export function say(s: string): void { console.log(s) }
-export function measure(s: string, tag: i32): i32 { return s.length }
+export const say = (s: string): void => { console.log(s) }
+export const measure = (s: string, tag: i32): i32 => { return s.length }
 ```
 
 ```ts
 // main.ts, compiled with `--target wasm32 --host host.ts`
 import { measure, say } from "./host.ts"
 
-export function greet(n: i32): i32 {
+export const greet = (n: i32): i32 => {
   say(`hello ${n}`)
   return measure("é", n)
 }
-export function label(n: i32): string {
+export const label = (n: i32): string => {
   return `#${n}`
 }
 ```
@@ -22909,6 +22959,7 @@ entry:
 define internal noundef i32 @viaBox() #0 {
 entry:
   %Box$un2.$Circle.$Square.obj = alloca %struct.Box$un2.$Circle.$Square, align 8
+  %arena.mark = call i64 @nish_arena_mark()
   %0 = call i8* @nish_alloc_struct(i64 8)
   %1 = bitcast i8* %0 to %struct.Circle*
   %2 = getelementptr inbounds %struct.Circle, %struct.Circle* %1, i32 0, i32 0
@@ -22921,12 +22972,14 @@ entry:
   %6 = load %union.tagged*, %union.tagged** %5, align 8, !tbaa !10
   %7 = getelementptr inbounds %union.tagged, %union.tagged* %6, i32 0, i32 0
   %8 = load i32, i32* %7, align 4
+  call void @nish_arena_release(i64 %arena.mark)
   ret i32 %8
 }
 
 define internal noundef i32 @viaShapeBox() #0 {
 entry:
   %ShapeBox.obj = alloca %struct.ShapeBox, align 8
+  %arena.mark = call i64 @nish_arena_mark()
   %0 = call i8* @nish_alloc_struct(i64 8)
   %1 = bitcast i8* %0 to %struct.Circle*
   %2 = getelementptr inbounds %struct.Circle, %struct.Circle* %1, i32 0, i32 0
@@ -22939,12 +22992,12 @@ entry:
   %6 = load %union.tagged*, %union.tagged** %5, align 8, !tbaa !4
   %7 = getelementptr inbounds %union.tagged, %union.tagged* %6, i32 0, i32 0
   %8 = load i32, i32* %7, align 4
+  call void @nish_arena_release(i64 %arena.mark)
   ret i32 %8
 }
 
 define noundef i32 @nish_main() #0 {
 entry:
-  %arena.mark = call i64 @nish_arena_mark()
   %0 = call i32 @viaBox()
   %1 = call i32 @viaShapeBox()
   %2 = icmp eq i32 %0, %1
@@ -22959,7 +23012,6 @@ cond.false:
 cond.end:
   %3 = phi i8* [ bitcast ({ i64, [5 x i8] }* @.str.0 to i8*), %cond.true ], [ bitcast ({ i64, [10 x i8] }* @.str.1 to i8*), %cond.false ]
   call void @nish_print(i8* %3)
-  call void @nish_arena_release(i64 %arena.mark)
   ret i32 0
 }
 
@@ -32907,6 +32959,7 @@ define internal noundef i32 @pairSum(i32 noundef %a, i32 noundef %b) #1 {
 entry:
   %cell.addr = alloca %struct.Cell*, align 8
   %next.addr = alloca %struct.Cell*, align 8
+  %arena.mark = call i64 @nish_arena_mark()
   %0 = call i8* @nish_alloc_ref(i64 8)
   %1 = bitcast i8* %0 to %struct.Cell*
   %2 = call i8* @nish_alloc_ref(i64 8)
@@ -32948,6 +33001,7 @@ ovf.ok:
 
 cond.end:
   %24 = phi i32 [ %14, %cond.true ], [ %22, %ovf.ok ]
+  call void @nish_arena_release(i64 %arena.mark)
   ret i32 %24
 
 ovf.fail:
@@ -33900,6 +33954,7 @@ entry:
   %join.at = alloca i64, align 8
   %join.p = alloca i8*, align 8
   %nish_result.void.i32.obj = alloca %struct.nish_result.void.i32, align 8
+  %arena.mark = call i64 @nish_arena_mark()
   %0 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %arr.hdr, i64 0, i32 0
   store i64 0, i64* %0, align 8, !alias.scope !3, !noalias !4, !tbaa !10
   %1 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %arr.hdr, i64 0, i32 1
@@ -34107,6 +34162,7 @@ cond.false:
 
 cond.end:
   %109 = phi i32 [ %108, %cond.true ], [ 0, %cond.false ]
+  call void @nish_arena_release(i64 %arena.mark)
   ret i32 %109
 }
 
@@ -39956,6 +40012,8 @@ declare i1 @llvm.expect.i1(i1, i1)
 declare void @llvm.memset.p0i8.i64(i8* nocapture writeonly, i8, i64, i1 immarg)
 declare noalias noundef nonnull align 8 i8* @nish_arena_grow(i64 noundef) #1
 declare void @nish_free_arena() #2
+declare noundef i64 @nish_arena_mark() #2
+declare void @nish_arena_release(i64 noundef) #2
 declare noundef i32 @nish_file_open(i8* noundef nonnull readonly align 8 nocapture) #0
 declare noundef i32 @nish_file_read_at(i32 noundef, %struct.nish_array* noundef nonnull align 8 nocapture, i64 noundef, i64 noundef, i64 noundef) #0
 declare noundef i64 @nish_file_size(i32 noundef) #0
@@ -39996,6 +40054,7 @@ entry:
   %pos.addr = alloca i64, align 8
   %n.addr = alloca i32, align 4
   %nish_result.void.i32.obj = alloca %struct.nish_result.void.i32, align 8
+  %arena.mark = call i64 @nish_arena_mark()
   %0 = call i32 @nish_file_open(i8* bitcast ({ i64, [8 x i8] }* @.str.0 to i8*))
   %1 = call i8* @nish_alloc_struct(i64 12)
   %2 = bitcast i8* %1 to %struct.nish_result.i32.i32*
@@ -40016,6 +40075,7 @@ entry:
   br i1 %12, label %if.then, label %if.end
 
 if.then:
+  call void @nish_arena_release(i64 %arena.mark)
   ret i32 1
 
 if.end:
@@ -40182,6 +40242,7 @@ cond.false:
 
 cond.end:
   %105 = phi i32 [ 0, %cond.true ], [ 2, %cond.false ]
+  call void @nish_arena_release(i64 %arena.mark)
   ret i32 %105
 
 ovf.fail:
@@ -40225,6 +40286,166 @@ attributes #5 = { alwaysinline nounwind willreturn allocsize(0) "probe-stack"="i
 ```
 <!-- cookbook:end builtin-file-window -->
 
+### A file with no symbolic link in its path
+
+`fileOpenNoLinks` is one C call that answers the descriptor or a negative
+errno, like `fileOpen`, and the check and the open are the same system call, so
+there is no moment between them. `fileMtime` writes the time through a pointer
+to a stack slot, `%stat.out`, and answers the errno, since a double has no
+value to spare for an error.
+
+<!-- cookbook:begin builtin-file-no-links -->
+```ts
+export const main = (): i32 => {
+  const opened = fileOpenNoLinks("big.log")
+  if (opened.isErr()) {
+    return 1
+  }
+  const fd = opened.value
+  const changed = fileMtime(fd)
+  fileClose(fd).isOk()
+  return changed.isOk() ? 0 : 2
+}
+```
+
+```llvm
+%struct.nish_result.i32.i32 = type { i1, i32, i32 }
+%struct.nish_result.f64.i32 = type { i1, double, i32 }
+%struct.nish_result.void.i32 = type { i1, i32 }
+%struct.nish_arena = type { i8*, i64, i64, i8* }
+
+@.str.0 = private unnamed_addr constant { i64, [8 x i8] } { i64 7, [8 x i8] c"big.log\00" }, align 8
+@nish_arena = external global %struct.nish_arena, align 8
+
+declare i1 @llvm.expect.i1(i1, i1)
+declare noalias noundef nonnull align 8 i8* @nish_arena_grow(i64 noundef) #1
+declare void @nish_free_arena() #2
+declare noundef i32 @nish_file_open_no_links(i8* noundef nonnull readonly align 8 nocapture) #0
+declare noundef i32 @nish_file_mtime(i32 noundef, double* noundef nonnull nocapture writeonly) #0
+declare noundef i32 @nish_file_close(i32 noundef) #0
+
+define internal noalias noundef nonnull align 8 i8* @nish_alloc_struct(i64 noundef %size) #3 {
+entry:
+  %size.p7 = add i64 %size, 7
+  %size.aligned = and i64 %size.p7, -8
+  %off.ptr = getelementptr inbounds %struct.nish_arena, %struct.nish_arena* @nish_arena, i64 0, i32 1
+  %off = load i64, i64* %off.ptr, align 8
+  %new.off = add i64 %off, %size.aligned
+  %cap.ptr = getelementptr inbounds %struct.nish_arena, %struct.nish_arena* @nish_arena, i64 0, i32 2
+  %cap = load i64, i64* %cap.ptr, align 8
+  %fits = icmp ule i64 %new.off, %cap
+  br i1 %fits, label %fast, label %slow
+
+fast:
+  store i64 %new.off, i64* %off.ptr, align 8
+  %buf.ptr = getelementptr inbounds %struct.nish_arena, %struct.nish_arena* @nish_arena, i64 0, i32 0
+  %buf = load i8*, i8** %buf.ptr, align 8
+  %obj = getelementptr inbounds i8, i8* %buf, i64 %off
+  ret i8* %obj
+
+slow:
+  %grown = call i8* @nish_arena_grow(i64 %size.aligned)
+  ret i8* %grown
+}
+
+define noundef i32 @nish_main() #0 {
+entry:
+  %opened.addr = alloca %struct.nish_result.i32.i32*, align 8
+  %fd.addr = alloca i32, align 4
+  %changed.addr = alloca %struct.nish_result.f64.i32*, align 8
+  %stat.out = alloca double, align 8
+  %nish_result.void.i32.obj = alloca %struct.nish_result.void.i32, align 8
+  %0 = call i32 @nish_file_open_no_links(i8* bitcast ({ i64, [8 x i8] }* @.str.0 to i8*))
+  %1 = call i8* @nish_alloc_struct(i64 12)
+  %2 = bitcast i8* %1 to %struct.nish_result.i32.i32*
+  %3 = icmp sge i32 %0, 0
+  %4 = getelementptr inbounds %struct.nish_result.i32.i32, %struct.nish_result.i32.i32* %2, i32 0, i32 0
+  store i1 %3, i1* %4, align 1
+  %5 = getelementptr inbounds %struct.nish_result.i32.i32, %struct.nish_result.i32.i32* %2, i32 0, i32 1
+  store i32 %0, i32* %5, align 4
+  %6 = sub i32 0, %0
+  %7 = getelementptr inbounds %struct.nish_result.i32.i32, %struct.nish_result.i32.i32* %2, i32 0, i32 2
+  store i32 %6, i32* %7, align 4
+  store %struct.nish_result.i32.i32* %2, %struct.nish_result.i32.i32** %opened.addr, align 8
+  %8 = load %struct.nish_result.i32.i32*, %struct.nish_result.i32.i32** %opened.addr, align 8
+  %9 = getelementptr inbounds %struct.nish_result.i32.i32, %struct.nish_result.i32.i32* %8, i32 0, i32 0
+  %10 = load i1, i1* %9, align 1
+  %11 = xor i1 %10, true
+  %12 = call i1 @llvm.expect.i1(i1 %11, i1 false)
+  br i1 %12, label %if.then, label %if.end
+
+if.then:
+  ret i32 1
+
+if.end:
+  %13 = load %struct.nish_result.i32.i32*, %struct.nish_result.i32.i32** %opened.addr, align 8
+  %14 = getelementptr inbounds %struct.nish_result.i32.i32, %struct.nish_result.i32.i32* %13, i32 0, i32 1
+  %15 = load i32, i32* %14, align 4
+  store i32 %15, i32* %fd.addr, align 4
+  %16 = load i32, i32* %fd.addr, align 4
+  %17 = call i32 @nish_file_mtime(i32 %16, double* %stat.out)
+  %18 = load double, double* %stat.out, align 8
+  %19 = call i8* @nish_alloc_struct(i64 24)
+  %20 = bitcast i8* %19 to %struct.nish_result.f64.i32*
+  %21 = icmp eq i32 %17, 0
+  %22 = getelementptr inbounds %struct.nish_result.f64.i32, %struct.nish_result.f64.i32* %20, i32 0, i32 0
+  store i1 %21, i1* %22, align 1
+  %23 = getelementptr inbounds %struct.nish_result.f64.i32, %struct.nish_result.f64.i32* %20, i32 0, i32 1
+  store double %18, double* %23, align 8
+  %24 = getelementptr inbounds %struct.nish_result.f64.i32, %struct.nish_result.f64.i32* %20, i32 0, i32 2
+  store i32 %17, i32* %24, align 4
+  store %struct.nish_result.f64.i32* %20, %struct.nish_result.f64.i32** %changed.addr, align 8
+  %25 = load i32, i32* %fd.addr, align 4
+  %26 = call i32 @nish_file_close(i32 %25)
+  %27 = icmp slt i32 %26, 0
+  %28 = sub i32 0, %26
+  %29 = select i1 %27, i32 %28, i32 0
+  %30 = icmp eq i32 %29, 0
+  %31 = getelementptr inbounds %struct.nish_result.void.i32, %struct.nish_result.void.i32* %nish_result.void.i32.obj, i32 0, i32 0
+  store i1 %30, i1* %31, align 1
+  %32 = getelementptr inbounds %struct.nish_result.void.i32, %struct.nish_result.void.i32* %nish_result.void.i32.obj, i32 0, i32 1
+  store i32 %29, i32* %32, align 4
+  %33 = getelementptr inbounds %struct.nish_result.void.i32, %struct.nish_result.void.i32* %nish_result.void.i32.obj, i32 0, i32 0
+  %34 = load i1, i1* %33, align 1
+  %35 = call i1 @llvm.expect.i1(i1 %34, i1 true)
+  %36 = load %struct.nish_result.f64.i32*, %struct.nish_result.f64.i32** %changed.addr, align 8
+  %37 = getelementptr inbounds %struct.nish_result.f64.i32, %struct.nish_result.f64.i32* %36, i32 0, i32 0
+  %38 = load i1, i1* %37, align 1
+  %39 = call i1 @llvm.expect.i1(i1 %38, i1 true)
+  br i1 %39, label %cond.true, label %cond.false
+
+cond.true:
+  br label %cond.end
+
+cond.false:
+  br label %cond.end
+
+cond.end:
+  %40 = phi i32 [ 0, %cond.true ], [ 2, %cond.false ]
+  ret i32 %40
+}
+
+define noundef i32 @main(i32 noundef %argc, i8** noundef %argv) #0 {
+entry:
+  %0 = call i32 @nish_main()
+  call void @nish_free_arena()
+  ret i32 %0
+}
+
+attributes #0 = { nounwind "probe-stack"="inline-asm" }
+attributes #1 = { nounwind willreturn cold noinline allocsize(0) "probe-stack"="inline-asm" }
+attributes #2 = { nounwind willreturn "probe-stack"="inline-asm" }
+attributes #3 = { alwaysinline nounwind willreturn allocsize(0) "probe-stack"="inline-asm" }
+
+!llvm.module.flags = !{!0, !1, !2, !3, !4}
+!0 = !{i32 8, !"cf-protection-branch", i32 1}
+!1 = !{i32 8, !"cf-protection-return", i32 1}
+!2 = !{i32 8, !"branch-target-enforcement", i32 1}
+!3 = !{i32 8, !"sign-return-address", i32 1}
+!4 = !{i32 4, !"probe-stack", !"inline-asm"}
+```
+<!-- cookbook:end builtin-file-no-links -->
+
 ### Directories and subprocesses
 
 `mkdirSync` answers a `boolean` and `spawnSync` an exit status, so the failure
@@ -40259,6 +40480,8 @@ export const main = (): i32 => {
 declare i1 @llvm.expect.i1(i1, i1)
 declare noalias noundef nonnull align 8 i8* @nish_arena_grow(i64 noundef) #1
 declare void @nish_free_arena() #2
+declare noundef i64 @nish_arena_mark() #2
+declare void @nish_arena_release(i64 noundef) #2
 declare noundef i32 @nish_mkdir_status(i8* noundef nonnull readonly align 8 nocapture) #2
 declare noundef i32 @nish_spawn(%struct.nish_array* noundef nonnull align 8) #0
 declare void @nish_panic(i8* noundef nonnull readonly align 8 nocapture) #3
@@ -40291,6 +40514,7 @@ define noundef i32 @nish_main() #0 {
 entry:
   %nish_result.void.i32.obj = alloca %struct.nish_result.void.i32, align 8
   %argv.addr = alloca %struct.nish_array*, align 8
+  %arena.mark = call i64 @nish_arena_mark()
   %0 = call i32 @nish_mkdir_status(i8* bitcast ({ i64, [10 x i8] }* @.str.0 to i8*))
   %1 = icmp eq i32 %0, 0
   %2 = getelementptr inbounds %struct.nish_result.void.i32, %struct.nish_result.void.i32* %nish_result.void.i32.obj, i32 0, i32 0
@@ -40327,6 +40551,7 @@ if.end:
   store %struct.nish_array* %9, %struct.nish_array** %argv.addr, align 8
   %18 = load %struct.nish_array*, %struct.nish_array** %argv.addr, align 8
   %19 = call i32 @nish_spawn(%struct.nish_array* %18)
+  call void @nish_arena_release(i64 %arena.mark)
   ret i32 %19
 }
 
@@ -40667,6 +40892,8 @@ export const main = (): i32 => {
 declare i1 @llvm.expect.i1(i1, i1)
 declare noalias noundef nonnull align 8 i8* @nish_arena_grow(i64 noundef) #1
 declare void @nish_free_arena() #2
+declare noundef i64 @nish_arena_mark() #2
+declare void @nish_arena_release(i64 noundef) #2
 declare noalias noundef nonnull align 8 i8* @nish_str_concat(i8* noundef nonnull readonly align 8 nocapture, i8* noundef nonnull readonly align 8 nocapture) #0
 declare void @nish_print(i8* noundef nonnull readonly align 8 nocapture) #2
 declare noalias noundef nonnull align 8 i8* @nish_str_from_i32(i32 noundef) #2
@@ -40708,6 +40935,7 @@ entry:
   %read.out = alloca %struct.nish_array*, align 8
   %started.addr = alloca i64, align 8
   %status.addr = alloca i32, align 4
+  %arena.mark = call i64 @nish_arena_mark()
   %0 = call i32 @nish_readdir_list(i8* bitcast ({ i64, [12 x i8] }* @.str.0 to i8*), %struct.nish_array** %read.out)
   %1 = load %struct.nish_array*, %struct.nish_array** %read.out, align 8
   %2 = call i8* @nish_alloc_struct(i64 24)
@@ -40776,6 +41004,7 @@ ovf.ok:
   %43 = call i8* @nish_str_concat(i8* %36, i8* %42)
   %44 = call i8* @nish_str_concat(i8* %43, i8* bitcast ({ i64, [4 x i8] }* @.str.9 to i8*))
   call void @nish_print(i8* %44)
+  call void @nish_arena_release(i64 %arena.mark)
   ret i32 0
 
 ovf.fail:
@@ -40903,6 +41132,8 @@ export const main = (): i32 => {
 
 declare noalias noundef nonnull align 8 i8* @nish_arena_grow(i64 noundef) #1
 declare void @nish_free_arena() #2
+declare noundef i64 @nish_arena_mark() #2
+declare void @nish_arena_release(i64 noundef) #2
 declare noalias noundef nonnull align 8 i8* @nish_str_concat(i8* noundef nonnull readonly align 8 nocapture, i8* noundef nonnull readonly align 8 nocapture) #0
 declare void @nish_print(i8* noundef nonnull readonly align 8 nocapture) #2
 declare noalias noundef nonnull align 8 i8* @nish_str_from_i32(i32 noundef) #2
@@ -40941,6 +41172,7 @@ entry:
   %out.addr = alloca %struct.nish_array*, align 8
   %err.addr = alloca %struct.nish_array*, align 8
   %status.addr = alloca i32, align 4
+  %arena.mark = call i64 @nish_arena_mark()
   %0 = call i8* @nish_alloc_struct(i64 24)
   %1 = bitcast i8* %0 to %struct.nish_array*
   %2 = getelementptr inbounds %struct.nish_array, %struct.nish_array* %1, i64 0, i32 0
@@ -41056,6 +41288,7 @@ for.end:
   %71 = call i8* @nish_str_concat(i8* %65, i8* %70)
   %72 = call i8* @nish_str_concat(i8* %71, i8* bitcast ({ i64, [11 x i8] }* @.str.5 to i8*))
   call void @nish_print(i8* %72)
+  call void @nish_arena_release(i64 %arena.mark)
   ret i32 0
 }
 
@@ -43924,6 +44157,8 @@ declare noundef i32 @nish_read_bytes(i8* noundef nonnull readonly align 8 nocapt
 declare noundef i32 @nish_file_open(i8* noundef nonnull readonly align 8 nocapture) #3
 declare noundef i32 @nish_file_read_at(i32 noundef, %struct.nish_array* noundef nonnull align 8 nocapture, i64 noundef, i64 noundef, i64 noundef) #3
 declare noundef i64 @nish_file_size(i32 noundef) #3
+declare noundef i32 @nish_file_open_no_links(i8* noundef nonnull readonly align 8 nocapture) #3
+declare noundef i32 @nish_file_mtime(i32 noundef, double* noundef nonnull nocapture writeonly) #3
 declare noundef i32 @nish_file_close(i32 noundef) #3
 declare double @nish_date_now() #2
 declare i32 @nish_random_fill(%struct.nish_array* noundef nonnull align 8 nocapture) #3

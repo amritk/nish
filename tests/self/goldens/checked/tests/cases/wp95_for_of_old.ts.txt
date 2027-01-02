@@ -40,9 +40,9 @@ function totalLength(words: string[]): i32 -> @totalLength
   local +0:7 s: i32 (let)
   local +1:12 i: i32 (let)
 function main(): i32 -> @nish_main [exported entry]
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=true
   sharedWrite: via nish_print
-  calls: Item.constructor costOfOdd nish_alloc_struct nish_panic_overflow nish_print nish_str_concat nish_str_from_i32 sumBytesTo sumNumbers totalLength
+  calls: Item.constructor costOfOdd nish_alloc_struct nish_arena_mark nish_arena_release nish_panic_overflow nish_print nish_str_concat nish_str_from_i32 sumBytesTo sumNumbers totalLength
   stackSites=4 stackLocals=4
   local +0:9 nums: i32[] (const)
   local +1:9 bytes: u8[] (const)

@@ -22,9 +22,9 @@ function below(): i32 -> @below [exported]
   calls: nish_set_nice
   stackSites=0 stackLocals=0
 function childNice(): i32 -> @childNice [exported]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=true freshThis=false sharedWrite=true
   sharedWrite: via nish_spawn
-  calls: nish_spawn
+  calls: nish_arena_mark nish_arena_release nish_spawn
   stackSites=0 stackLocals=0
 function idle(): i32 -> @idle [exported]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
@@ -32,7 +32,7 @@ function idle(): i32 -> @idle [exported]
   calls: nish_set_idle_priority
   stackSites=0 stackLocals=0
 function childClass(): i32 -> @childClass [exported]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=true freshThis=false sharedWrite=true
   sharedWrite: via nish_spawn
-  calls: nish_spawn
+  calls: nish_arena_mark nish_arena_release nish_spawn
   stackSites=0 stackLocals=0

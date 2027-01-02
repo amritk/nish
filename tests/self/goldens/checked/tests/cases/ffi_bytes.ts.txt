@@ -57,9 +57,9 @@ function store(bytes: readonly u8[]): void -> @store
   stackSites=0 stackLocals=0
   callee +0:15 slabPtr -> @slabPtr
 function show(label: string, xs: readonly u8[]): void -> @show
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=true freshThis=false sharedWrite=true
   sharedWrite: via nish_print
-  calls: nish_print nish_str_concat nish_str_from_i32 nish_str_from_u64
+  calls: nish_arena_mark nish_arena_release nish_print nish_str_concat nish_str_from_i32 nish_str_from_u64
   pointer xs: size=0 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:7 line: string (let)

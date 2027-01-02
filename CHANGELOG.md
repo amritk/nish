@@ -16,6 +16,62 @@ file per release, and each release's notes and downloads are on the
 
 ## [Unreleased]
 
+## [0.79.0] - 2027-01-01
+
+### Breaking changes
+
+- interop: WP99 S7 — variadic C calls, and a fixed-arity declaration of one refused ([#4573](https://github.com/amritk/nish/pull/4573))
+- runtime: Nish/page/frame and nish/page/game draw with WebGPU only ([#4592](https://github.com/amritk/nish/pull/4592))
+
+### Added
+
+- runtime: WP114 S7 — a page call copies only what it touches of the frame std/gfx records ([#4538](https://github.com/amritk/nish/pull/4538))
+- runtime: Http1Server.acceptFrom answers a connection with its client's address ([#4285](https://github.com/amritk/nish/pull/4285))
+- runtime: Record up to 512 draws and 2,048 commands a frame ([#4361](https://github.com/amritk/nish/pull/4361))
+- checker: Follow wide types and paths in the loop pre-pass, and print NL2559 and NL2523 once ([#4588](https://github.com/amritk/nish/pull/4588))
+- runtime: WP117 S3 — pictures painted in code ([#4616](https://github.com/amritk/nish/pull/4616))
+- interop: An exported async function runs to its end in a Node addon ([#4632](https://github.com/amritk/nish/pull/4632))
+- runtime: WP114 S3 — characters that move on a skeleton ([#4641](https://github.com/amritk/nish/pull/4641))
+- cli: WP38 S19 — a WASI build takes --cpu simd128 ([#4628](https://github.com/amritk/nish/pull/4628))
+
+### Fixed
+
+- checker: Resolve a call to a local function before any builtin of its name ([#4398](https://github.com/amritk/nish/pull/4398))
+- runtime: Static file answers no longer keep memory after each request ([#4624](https://github.com/amritk/nish/pull/4624))
+
+### Performance
+
+- runtime: Scan YAML text sixteen bytes at a time ([#4586](https://github.com/amritk/nish/pull/4586))
+- runtime: Unmask WebSocket payloads sixteen bytes at a time ([#4622](https://github.com/amritk/nish/pull/4622))
+
+### Changed
+
+- runtime: WP68 S8 — the byte-buffer grow ([#4587](https://github.com/amritk/nish/pull/4587))
+- runtime: The JSON writer escapes through std/molecules/json-escape.ts (WP68 S5) ([#4589](https://github.com/amritk/nish/pull/4589))
+
+### Documentation
+
+- security: Name the fuzz runs of websocket-client and tls-server-flight ([#4580](https://github.com/amritk/nish/pull/4580))
+- plan: Drop the WebGL 2 follow-up from the code editor plan ([#4591](https://github.com/amritk/nish/pull/4591))
+- plans: Plan machine-checked pull request descriptions ([#4567](https://github.com/amritk/nish/pull/4567))
+- interop: Teach Dyn<I> as the way to choose a class at run time ([#4625](https://github.com/amritk/nish/pull/4625))
+- cli: Warn that a narrow profile can slow untrained code ([#4660](https://github.com/amritk/nish/pull/4660))
+- cli: Say when to merge a profile with --sparse ([#4664](https://github.com/amritk/nish/pull/4664))
+
+### Tests
+
+- spec: PRDESC S1 — pin vector 0.9.0 ([#4605](https://github.com/amritk/nish/pull/4605))
+- self: VSPEC S8d — RFC 7541 HPACK integer and Huffman decoding ([#4606](https://github.com/amritk/nish/pull/4606))
+- bench: WP38 S20 — measure 256-bit vectors against pairs of 128-bit ones ([#4617](https://github.com/amritk/nish/pull/4617))
+- cli: Examples-strict S10 — refuse a new opt-out under examples/ ([#4585](https://github.com/amritk/nish/pull/4585))
+- bench: WP38 S18 — measure fast-math as the default ([#4634](https://github.com/amritk/nish/pull/4634))
+- self: Declare the byte-buffer grow in the two WebSocket unmask programs ([#4651](https://github.com/amritk/nish/pull/4651))
+
+### CI
+
+- Add an LLVM 21 trial lane and a probe of what it changes ([#4583](https://github.com/amritk/nish/pull/4583))
+
+
 ## [0.78.0] - 2026-12-31
 
 ### Breaking changes
@@ -3977,3 +4033,4 @@ file per release, and each release's notes and downloads are on the
 [0.76.0]: https://github.com/amritk/nish/releases/tag/v0.76.0
 [0.77.0]: https://github.com/amritk/nish/releases/tag/v0.77.0
 [0.78.0]: https://github.com/amritk/nish/releases/tag/v0.78.0
+[0.79.0]: https://github.com/amritk/nish/releases/tag/v0.79.0

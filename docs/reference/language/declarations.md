@@ -745,6 +745,105 @@ would call `nish_arena_release(mark)`, or what a root reaches is freed.
 storage does not prove a parameter-only allocation stays in its caller's
 scope from the signature alone; the compiler's other proofs are unchanged.
 
+## Store classes: a class of signals the page holds
+
+A class exported from the entry of a `--target wasm32` build whose
+constructor's first parameter is `Rt` from `nish/signals` is a **store class**.
+Through the loader `--emit-dts` writes, the page creates instances of it, calls
+their public methods and watches their public signals:
+
+```ts
+import { Ref, Rt, Signal, Store, signal } from "nish/signals"
+import { wrappingAdd, wrappingMul } from "nish:unsafe"
+
+const twice = (n: Signal<i32>): i32 => wrappingMul(n.get(), 2)
+export class Counter {
+  readonly count: Signal<i32>
+  readonly double: Ref<i32>
+  constructor(rt: Rt, counts: Store<Signal<i32>>) {
+    this.count = signal(rt, toI32(0))
+    this.double = counts.computedI32(this.count, twice)
+  }
+  add(n: i32): void {
+    this.count.set(wrappingAdd(this.count.peek(), n))
+  }
+}
+```
+
+Nothing marks the class: its constructor does. The compiler writes one more
+Nish module, the **bridge**, which makes the `Rt` and the stores, holds the
+instances in [root storage](#root-storage-an-object-graph-kept-between-calls)
+and exports the functions the loader calls. It is checked and emitted as the
+program's own modules are, in a file of its own beside the entry's
+(`app.store.ll` for `app.ts`), so `-o app.ll` refuses such an entry as it
+refuses any program of two modules.
+
+| Member of the class | What the page gets |
+| --- | --- |
+| `Signal<T>` or `Ref<T>` of a number, a `boolean` or a `string` | a signal of that value; `bigint` for `i64` and `u64` |
+| `ListSignal<string>` | a signal of an array of strings |
+| `ListSignal<Item>`, `Item` a class whose public fields are `readonly` numbers, booleans and strings | a signal of an array of objects with those fields |
+| a method over numbers, booleans and strings | a function; its writes are one batch |
+| a `private` or `protected` member | nothing: the loader and the `.d.ts` do not name it |
+
+- **An enum does not cross.** It is refused wherever a number is taken, as it is
+  [anywhere at the JavaScript boundary](#enums) (`tests/wordings/nl4027_store_enum`,
+  `nl4029_store_item_enum`, `nl4032_store_enum`).
+- **A ranged integer only goes out.** An `integer<lo, hi>` is a number the page
+  reads, as a signal's value, an item's field or a method's result. A signal of
+  one needs `--allow-panics`, because making it and its `set` check the range
+  (`tests/link/store_class/panics.ts`, whose `pick` needs the flag for its index
+  too). As a method's parameter it is NL4036
+  (`tests/wordings/nl4036_store_ranged_parameter`), because the page could pass
+  a number outside the range: take an `i32` and check it in the method.
+- **The constructor takes stores and nothing else.** After the `Rt` come
+  `Store<X>` parameters, where `X` is a type the bridge can write. Any other
+  is `` Parameter `start` of the store class `Counter` is `i32`: the page creates a store without arguments, … ``
+  (NL4024, `tests/wordings/nl4024_store_argument`), and a `Store<X>` the
+  bridge cannot spell is NL4025 (`tests/wordings/nl4025_store_context`). A
+  `Store<Signal<Mode>>` of an enum is one: put the signal in a field of a class,
+  and take a `Store` of that class. A
+  `private` or `protected` constructor is NL4035
+  (`tests/wordings/nl4035_store_private_constructor`), because the page could
+  create no store.
+- **No regions and no threads.** The bridge uses root storage, which a program
+  that loads `nish:region` or `nish/threads` cannot have, so a store class in
+  one is NL4034 (`tests/wordings/nl4034_store_region`,
+  `nl4034_store_threads`).
+- **A root keeps every field, private ones too.** The runtime moves what a
+  store reaches between calls, so a field that reaches a `Map`, a `Set`, an
+  interface a class implements, a `Secret`, a `CPtr` or a handle
+  is `` `seen` of the store class `Counter` cannot be kept between two calls from the page: … ``
+  (NL4026, `tests/wordings/nl4026_store_map`).
+- **A public member crosses or is refused.** A public field of any other type
+  is NL4027 (`tests/wordings/nl4027_store_member`), and so is a `ListSignal` of
+  a record (`tests/wordings/nl4027_store_record_item`). A public generic method
+  is NL4031 (`tests/wordings/nl4031_store_generic`), and a public method with
+  a parameter or a result that does not cross is NL4032
+  (`tests/wordings/nl4032_store_method`).
+- **A public signal is `readonly`**, or the page would watch one the class no
+  longer holds (NL4028, `tests/wordings/nl4028_store_signal_writable`).
+- **An item is replaced, never written.** The page tells a changed item by its
+  stamp, so each public field of an item is `readonly` (NL4030,
+  `tests/wordings/nl4030_store_item_writable`) and of a type that crosses
+  (NL4029, `tests/wordings/nl4029_store_item_field`); a change is
+  `set(i, new Item(…))`.
+- **Its name is its own in the loader.** A store class named like a member the
+  loader has (`memory`, `layout`, `views`, and `threads` with `--threads`), or
+  like a function another module exports, is NL4033
+  (`tests/wordings/nl4033_store_loader_name`).
+- **An arena reset disposes every store.** `nish_reset_arena` and
+  `nish_free_arena` empty the root the instances are in, so each call on a store
+  made before one throws, as it does after `dispose`. What does not throw is a
+  second `dispose()` and the function `watch` answered: both do nothing.
+- **A module holds at most 65,536 stores at once**, of all its classes
+  together. The next `create` throws.
+- **Only that class, in that build.** On another target, with
+  `--no-strict-exports`, `--emit-header`, `--emit-napi` or `--emit-ts`, or in a
+  module that is not the entry, nothing is generated, and the export is refused
+  as one of any other class or function that reaches an `Rt` is, because a host
+  could then hold its function references (NL2733).
+
 ## Type aliases
 
 ```ts
@@ -8648,8 +8747,8 @@ compiled for one. What the page sees in each case is stated below.
 // host.ts, the page's
 import type { f64, u32 } from "nish";
 export type Canvas = HostHandle<"canvas">;
-export function fill(c: Canvas, rgb: u32): void { canvases[c].fill(rgb); }
-export function nowMs(): f64 { return performance.now(); }
+export const fill = (c: Canvas, rgb: u32): void => { canvases[c].fill(rgb); };
+export const nowMs = (): f64 => { return performance.now(); };
 ```
 
 ```llvm
@@ -8657,13 +8756,20 @@ declare void @fill(i32, i32) #1
 attributes #1 = { "wasm-import-module"="host" "wasm-import-name"="fill" }
 ```
 
-**Only the exported signatures are read.** Each `export function`'s
+**Only the exported signatures are read.** Each exported function's
 parameter and result types, each exported `enum`, and each
-`export type X = HostHandle<"kind">`. A function body is skipped as a
+`export type X = HostHandle<"kind">`. The function is an arrow with a
+written result type, `export const f = (x: i32): i32 => ...`, or an
+`export function`; both read the same. A function body is skipped as a
 balanced run of tokens, so it may use anything TypeScript has. Text the
 lexer cannot skip, a regex literal or JSX, refuses the file with
 `` move that code into a module the host file imports `` (NL3049); other
 statements are skipped unread.
+
+**An unimported export is read too.** The signature of an exported function
+is read whether or not the program imports it, and may refuse the file: one
+with an optional parameter or no written result type does. A page-only helper
+whose signature is refused goes unexported, or into another module.
 
 **What crosses.** The integer and float widths, `boolean`, a ranged integer,
 an enum, a `HostHandle`, a `string` parameter, and `void` as a result. `i64`
@@ -8688,7 +8794,7 @@ returns (`tests/cases/host_import_string`; `tests/run.js`, section
 
 ```ts
 // web/host.ts
-export function say(s: string): void { console.log(s); }
+export const say = (s: string): void => { console.log(s); };
 // app.ts
 say(`hello ${n}`);
 ```
@@ -8782,9 +8888,9 @@ writes there is copied back when the host function returns; with
 // host.ts, the page's
 import type { u32 } from "nish";
 
-export function doubleF32(xs: Float32Array, at: u32, n: u32): void {
+export const doubleF32 = (xs: Float32Array, at: u32, n: u32): void => {
   for (let i = at; i < at + n; i++) xs[i] *= 2;
-}
+};
 ```
 
 ```ts

@@ -186,9 +186,9 @@ function drawAtlas(): i32 -> @drawAtlas
   local +16:15 p: i32 (const)
   callee +26:10 gfxAddTexture -> @nish.gfxAddTexture
 function arenaDrawSetup(font: i32): void -> @arenaDrawSetup [exported]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=true freshThis=false sharedWrite=true
   sharedWrite: +0:3
-  calls: drawAtlas nish.gfxShader nish.gfxShaderBlend nish_str_concat
+  calls: drawAtlas nish.gfxShader nish.gfxShaderBlend nish_arena_mark nish_arena_release nish_str_concat
   stackSites=0 stackLocals=0
   callee +0:25 drawAtlas -> @drawAtlas
   callee +2:25 gfxShader -> @nish.gfxShader

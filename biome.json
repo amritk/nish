@@ -10,6 +10,7 @@
       "bin/**/*.js",
       "src/**/*.ts",
       "std/**/*.ts",
+      "claims/**/*.ts",
       "tests/self/**/*.ts",
       "tests/**/*.js",
       "examples/**",

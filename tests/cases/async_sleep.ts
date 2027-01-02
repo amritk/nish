@@ -4,12 +4,12 @@
 // last. A negative `ms` makes no wait and answers `false` at once.
 import { sleep, spawn } from "nish:async"
 
-async function nap(label: i32, ms: i32): Promise<void> {
+const nap = async (label: i32, ms: i32): Promise<void> => {
   const ok = await sleep(ms)
   console.log(ok ? label : -label)
-}
+};
 
-export async function main(): Promise<i32> {
+export const main = async (): Promise<i32> => {
   spawn(nap(3, 30))
   spawn(nap(1, 10))
   spawn(nap(2, 20))
@@ -18,4 +18,4 @@ export async function main(): Promise<i32> {
   const ok = await sleep(60)
   console.log(ok ? 9 : -9)
   return 0
-}
+};

@@ -111,9 +111,9 @@ function objectOf(n: i32): i32 -> @objectOf
   callee +0:35 builtObject -> @builtObject
   callee +0:47 named -> @named
 function main(): void -> @nish_main [exported entry]
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=true freshThis=false sharedWrite=true
   sharedWrite: via nish_mkdir_status
-  calls: again beside built errorOf gathered nish_arena_release nish_mkdir_status nish_print nish_read_file nish_str_from_i32 nish_write_file objectOf
+  calls: again beside built errorOf gathered nish_arena_mark nish_arena_release nish_mkdir_status nish_print nish_read_file nish_str_from_i32 nish_write_file objectOf
   stackSites=3 stackLocals=1
   local +0:9 path: string (const)
   local +1:9 xs: i32[] (const)

@@ -14,9 +14,9 @@ function multiply(a: i32[][], b: i32[][]): i32[][] -> @multiply
   local +4:11 s: i32 (let)
   local +5:16 k: i32 (let)
 function show(m: i32[][]): void -> @show
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=true freshThis=false sharedWrite=true
   sharedWrite: via nish_print
-  calls: nish_arena_release nish_print nish_str_concat nish_str_from_i32
+  calls: nish_arena_mark nish_arena_release nish_print nish_str_concat nish_str_from_i32
   pointer m: size=0 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:14 row: i32[] (const)

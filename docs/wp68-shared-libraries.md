@@ -378,26 +378,26 @@ an HTTP server writes: three digits, 100 to 599.
 share of bytes escaped (quotes, backslashes, the five letter escapes and
 control bytes that take `\u00xx`; 0x7f and bytes from 0x80 up pass through).
 The empty case quotes a million empty strings. The first side, `byteA`, is
-the byte loop of `jsonWriterPutBytes` over a `u8[]` window. `runs` is
-`jsonWriterPutRuns`, an existing copy. `builder` is `src/support/strings.ts`
-`addJsonQuoted` with `StringBuilder`'s `add` and `addChar` written out
+the byte loop `jsonWriterPutBytes` had over a `u8[]` window. `runs` is
+`jsonWriterPutRuns`, a copy that existed then (S5 moved both to the molecule,
+§17). `builder` is `src/support/strings.ts` `addJsonQuoted` with `StringBuilder`'s `add` and `addChar` written out
 (`addChar` as `String.fromCharCode`), without the method call; it builds a
 `string`.
 
-Who runs which side today: `jsonWriterPutBytes` (`std/json.ts:1769`) runs
-the byte loop below `JSON_PLAIN_RUN_MIN = 16` (`:1759`) and `runs` from 16
-bytes up, so its callers, `stringBytes` among them, already have the gain
-below. `jsonWriterPutString` (`:1696`) runs a byte loop over a `string`'s
-`charCodeAt` at every length; no side here times a `string`, so no figure
-below is its. No shipped caller runs the byte loop over a window of 16 bytes
-or more.
+Who ran which side when S1 measured: `jsonWriterPutBytes` in `std/json.ts` ran
+the byte loop below `JSON_PLAIN_RUN_MIN = 16` and `runs` from 16
+bytes up, so its callers, `stringBytes` among them, already had the gain
+below. `jsonWriterPutString` ran a byte loop over a `string`'s
+`charCodeAt` at every length; no side timed a `string` then, so no figure
+below is its (§17 has one for a `string`). No shipped caller ran the byte loop over a window of
+16 bytes or more, and none does since S5.
 
 The paragraph above describes `jsonWriterPutString` as this bench found it.
-Since WP109 S7 it tests and copies four bytes of a `string` at a time. It goes
-a byte at a time only through a group of four that holds an escape, the last
-one to three bytes of a string that has one, and the end of a buffer with less
-than four bytes of room. The sides here are copies this bench keeps, so its
-figures did not move.
+Since WP109 S7 it tests and copies four bytes of a `string` at a time, and now
+eight past the first four of a string with no escape. It goes a byte at a time
+only through a group of four that holds an escape, the last one to three bytes
+of a string that has one, and the end of a buffer with less than four bytes of
+room. The sides here are copies this bench keeps, so its figures did not move.
 
 | Strings, escaped | twin (band) | `runs` | `builder` |
 | --- | ---: | ---: | ---: |
@@ -462,7 +462,7 @@ where its shape looks like a timed side's.
 | `hex` | `http1HexValue` (`chainA`), `hexDigit` in `std/math.ts` (`lower`), `manifestHexDigit` in `src/driver/manifest.ts` (`mask`) | `jwtHexValue`, `pkiHexDigit`, `jsonHexDigit`, `dnsHexValue`, `routerHex`, `tlsHexNibble`, `urlHexValue`, `regexHexValue`, `pixelsHex`, `yamlJsonHexValue`, `yamlHexValue`, `escapeDigit` in `src/emit-ts/strings.ts`, and the inline decoder at `src/checker/constants.ts:168` | A `u8` widened to `i32` or -1: `jwtHexValue`, `dnsHexValue`, `http1HexValue`, `routerHex`, `urlHexValue` (the byte inputs). A `charCodeAt` value, a byte natively (`charCodeAt(i)` answers the byte at `i`, `docs/LANGUAGE.md`) and a UTF-16 code unit, which can be 256 or more, only under Node: `pkiHexDigit`, `jsonHexDigit`, `hexDigit`, `tlsHexNibble`, `regexHexValue`, `yamlJsonHexValue` and `yamlHexValue` (both also -1), `escapeDigit`, `manifestHexDigit`, `src/checker/constants.ts:168` (the code-unit input). A `string`: `pixelsHex` |
 | `be-load` | `getU32BE` (`bytesA`), `sha1LoadWord` (`shifts`), `http2FrameU32` (`wide`) | `p256LoadWord`, `bcryptSaltWords`, and the inline loads in zlib, http1-server, tls/codec and `websocket.ts:432`; `aesLoad32`, which is `sha1LoadWord` with its shift counts written as `toU32(24)`; the inline `i32` loads that sign-extend the top byte (at `0eefa5e9`: `postgres.ts:1749` and `:1983`, `postgres-async.ts:2210`, `websocket.ts:566`; and the two frame-length loads WP81 S1 added to `postgres-async.ts`); `tls.ts:2411`, an `i64` load narrowed by `toU32`. `poly1305Le64` is little-endian and not a copy | `getU32BE`, at `0eefa5e9`: directly, `dns-message.ts:539`, once per resource record; through `getI32BE`, the postgres decoders, per array word, `int4` value and (in `postgres-async.ts`) message. On `main` only `postgres.ts` is left, through `getI32BE`, which `bench/pg-decode` runs. The others: bytes of a frame, block or key, in their own module |
 | `decimal` | every site: `http1PutDecimal` and `http1DecimalDigits` (`http1A`), `pgPutDecimal` and `pgDecimalLength` (`pg`, `pgA`), `jsonWriterPutDigits` (`json`), `jsonWriterPutDigits64` (`json64`), `http1ClientPutDecimal` and its count (`client`), `httpDecimalDigits` (`compress`) | `jsonWriterPutDigits` on negative values and with its suffix | Non-negative `i32`: the `http1` writers and `httpDecimalDigits`. Non-negative `i64`: `http1ClientPutDecimal`. Signed `i32` and a suffix: `jsonWriterPutDigits`. Signed `i64`: `jsonWriterPutDigits64`, `pgPutDecimal` |
-| `json-escape` | the `jsonWriterPutString` byte loop (`byteA`), `jsonWriterPutRuns` (`runs`), `addJsonQuoted` (`builder`) | `jsonTokShortEscape` and `jsonShortEscape`, the escape tables inside the byte loops; `jsonQuote`, a wrapper over `addJsonQuoted`; the inline quoter in `src/support/ice.ts` `internalErrorFor` | Bytes in `std/`; a `string` in `src/` |
+| `json-escape` | at S1, the `jsonWriterPutBytes` byte loop (`byteA`), `jsonWriterPutRuns` (`runs`), both now in `std/molecules/json-escape.ts`, and `addJsonQuoted` (`builder`) | `jsonTokShortEscape` and `jsonShortEscape`, the escape tables inside the byte loops; `jsonQuote`, a wrapper over `addJsonQuoted`; the inline quoter in `src/support/ice.ts` `internalErrorFor` | Bytes in `std/`; a `string` in `src/` |
 | `utf8` | `urlIsUtf8` (`urlA`), `jsonTokUtf8Length` (`jsonTokLoop`, and after `skipJsonText` in `kernel`). `bytesWalk` is a driver the bench wrote around a copy of `bytesUtf8Length`, not the shipped walk | The validators `websocketUtf8Run` and `websocketIsUtf8` (resumable), `x509IsUtf8Name` (also refuses NUL), `termUtf8At` (replaces bad input with U+FFFD), `src/features/json/typed.ts` `jsonIsUtf8` (over a `string`), and `JwtJson.utf8Tail` (`std/crypto/jwt.ts:999`, a private method, which §3's survey does not count). The encoders `jwtUtf8Width`, `jwtUtf8Byte`, `jsonTokUtf8Width`, `jsonTokUtf8Byte`, `jsonUtf8`, `jsonUtf8Width`, `jsonUtf8Byte`, `regexPushUtf8`, `termPushUtf8` and `src/syntax/lexer.ts` `utf8Encode`. `websocketUtf8Reset` is a name match, not a copy | Bytes, as a range or a stream, in `std/`; a `string` or a code point in `src/` |
 | `digit` | none | all nine | A byte or code unit as `i32` |
 | `grow` | none | all eight; `quicFrameGrow` calls `quicPacketGrow` rather than copying it | A buffer and the size wanted |
@@ -792,7 +792,7 @@ cluster, and every stage has the same parts:
 | S2 | hex, and the tier directories, the biome rule and its fixture | `lower` (`std/math.ts` `hexDigit`); `manifestHexDigit` on random hex | `table` on `u8` input: 4.8–4.9x `lower` on mixed bytes, 5.6–5.7x `manifestHexDigit` on random hex, none established on digits. `guarded` on `i32` code units: 1.5x `lower` | `bench/json-tokenizer` (runs `jsonTokHexDigit` on its `\u` escapes). No existing bench runs `http1HexValue` or `urlHexValue`: `bench/http1-parse` links both, but its input has no chunked body and no `%` escape, so S2 adds such a case before it gates them | D1, D2, D5 |
 | S3 | decimal | `http1PutDecimal` on non-negative values, `jsonWriterPutDigits64` on signed ones | `pairs`: 4% on values of 1 to 10 digits, 5% on three-digit status codes; none on signed ones. S3 adds no new writer: the copies move onto `putDecimalI32` and `putDecimalI64` (§9, #1895). The `integer<1, 20>` count is not measured | `bench/http1-request` (`http1PutDecimal`, `http1DecimalDigits`, and `jsonWriterPutDigits` through `w.i32`), `bench/pg-decode` `params` (`pgPutDecimal`) | S2 |
 | S4 | be-load | `shifts` (`sha1LoadWord`), the form every surveyed site has | none established: `wide` is the same speed. In the micro-bench the shift form is 1.5x `getU32BE`, if the Node answer holds; what that is worth to `getI32BE`'s postgres callers is not timed | `bench/pg-decode` `rows`, which runs `getI32BE` | S2, D6 |
-| S5 | json-escape | `jsonWriterPutRuns` on strings of 16 bytes or more, the byte loop below, as `jsonWriterPutBytes` already does | none claimed: byte callers already switch at 16. Open: a density switch, and runs for `jsonWriterPutString` over a `string`, neither measured | `bench/json-writer` (`jsonWriterPutString`), `bench/http1-request`'s JSON cases (`jsonWriterPutBytes` through `stringBytes`, and `jsonWriterPutString`) | S2, D4 |
+| S5 | json-escape | `jsonWriterPutRuns` on strings of 16 bytes or more, the byte loop below, as `jsonWriterPutBytes` already does | none claimed: byte callers already switch at 16. Open when this was planned: a density switch, and runs for `jsonWriterPutString` over a `string`. S5 measured both and made neither (§17) | `bench/json-writer` (`jsonWriterPutString`), `bench/http1-request`'s JSON cases (`jsonWriterPutBytes` through `stringBytes`, and `jsonWriterPutString`) | S2, D4 |
 | S6 | utf8 | the tokenizer's kernel path, `skipJsonText` and then `jsonTokUtf8Length` | none measured. `wordSkip` is slower on both inputs; the table walk is not measured | `bench/json-tokenizer` runs `skipJsonText`, but its body is ASCII: its `\u` escapes are escape text, not non-ASCII bytes, so it never reaches `jsonTokUtf8Length`, and S6 adds a non-ASCII body before it gates on it. `bench/jwt-verify` links only the encoders and `JwtJson.utf8Tail`, which its ASCII tokens do not run, so S6 adds non-ASCII claims before it gates on it | S2, S5 |
 | S7 | digit | the one shape every copy has | none: one shape. Not yet measured | `bench/json-tokenizer` (`jsonTokIsDigit` on its numbers), `bench/lexer.ts` (`src/syntax/lexer.ts` `isDigit`) | S2 |
 | S8 | grow | not yet measured; the copies differ in policy | none proposed. D4 (§9, #1972) settles how the policy is picked: by measured time and peak memory across the callers' benches, with a peak-memory check that S8 adds | `bench/http1-request`, `bench/http1-conn`, whose hot loops mostly take `http1Reserve`'s early return when the buffer has room, not its grow body. No existing bench grows a buffer in `handler.ts`, `serve.ts`, `websocket.ts`, `quic-packet.ts` or `http1-client-codec.ts`, so S8 adds inputs that grow before it gates those | S2 |
@@ -1125,6 +1125,7 @@ No load of secret input moved, so no `tests/ct-asm.js` spec changes.
 | `std/temporal-tzif.ts` `tzifBe32` | Public input, a time zone file. It reads a byte past the end of the file as 0, where `getU32BE` panics, and the module is outside S4's files |
 | `std/net/tls.ts` (`ageAdd`) | The ticket's `ticket_age_add`, which a server sends only encrypted; treated as secret |
 | `std/net/grpc.ts` (the message prefix), `std/net/dns-message.ts` (the TTL), `std/net/websocket.ts` (the 64-bit length) | They read at `at + 1`, `fixed + 4` and `at + 6`. The guard above each does not prove `getU32BE`'s window at a derived offset, so a move needs a second test whose failing return no input reaches |
+| `std/ui/controls.ts` `UiKit.image` | Not a stream load. It packs a pixel's red, green, blue and alpha bytes into `0xAARRGGBB`, which is another byte order: `getU32BE` on the same four bytes gives `0xRRGGBBAA` |
 | `std/net/http1-server.ts` | Its buffer is a `readonly u8[]`, and `getU32BE` takes a `u8[]` |
 | `std/net/postgres.ts` (4), `std/net/postgres-async.ts` (5) | Inline on purpose, already in the shift form. The rule was to move them only if `bench/pg-decode` accepted it, and it shows nothing to gain |
 
@@ -1517,3 +1518,246 @@ raised.
 **Sizes.** `build/nish` goes from 9,452,976 to 9,452,992 bytes, and
 `bench/web-frameworks/nish/http-server` at `--profile speed` goes from 824,072
 to 821,816.
+
+## 17. Result: S5, the JSON escape molecule
+
+`std/molecules/json-escape.ts` is the molecule. `putJsonBytes` writes a
+window of bytes as a quoted JSON string: through `skipJsonPlain` and
+`tryCopyBytes` from 16 bytes, and through a byte loop below that.
+`putJsonEscape` writes one escape. The survey's json-escape pattern goes from 8
+sites and 228 lines to 7 and 157. It does not match the molecule's escape table,
+`shortEscape` (21 lines), so 8 and 178 is the honest count. No gain is claimed, and
+neither of the two changes §11 left open for measurement is made.
+
+**On the molecule:** `jsonWriterPutBytes`, now a call to `putJsonBytes`, and
+`jsonPutStringWalk`, which calls `putJsonEscape`, both in `std/json.ts`.
+`tests/link/wp68_json_escape` compares the molecule with the old loop, written
+out in the test, for every byte value and on both sides of the 16-byte switch,
+with a buffer that is too small by each number of bytes that matters.
+
+**Not on the molecule, with the reason:**
+
+| Copy | Why it stays |
+| --- | --- |
+| `std/json.ts` `putPlain` and `putEscaped`, the loop over a `string` | Every form tried of moving it makes some row of `bench/json-writer` slower ("The loop over a `string`, moved", below). It keeps its own `jsonShortEscape`, `jsonHexByte` and `jsonIsPlainByte` (`shortEscape`, `lowerHexDigit` and `isPlainByte` in the molecule): imported, they are inlined only at link time. With one escape in 16 bytes, a string was then written 5 to 9% slower without the first and the last, and 1.6 to 1.9% slower at 1024 bytes without `jsonHexByte`. |
+| `std/json.ts` `jsonPutStringWalk`, the loop around the escape | Its source is a `readonly u8[]`, which `putJsonBytes` cannot take while `skipJsonPlain` in `std/bytes.ts` asks for a `u8[]`. The compiler replaces its one call natively, so only Node and `--emit-ts` run it. |
+| `std/json.ts` `jsonSpanEnd` (`spanEnd` in the molecule) | Range arithmetic, not an escape: `std/text.ts` has it too, as `textSpanEnd`, and its one home would be `std/bytes.ts`, which this stage does not change. |
+| `std/failure.ts` `jsonQuote` | It may import no molecule: the modules that report a failure would all reach one. |
+| `std/json-tokenizer.ts` `jsonTokShortEscape` | The other direction: from an escape's letter to its byte. |
+| `src/support/ice.ts` | It writes while the compiler is failing, and passing its message to a function would make the message escape to the heap. |
+| `src/support/strings.ts` `jsonQuote` | `src/` cannot import the molecule until a release ships it, and a relative import gives the file two package identities (§15). |
+
+One copy is left inside the molecule. The byte loop of `putJsonBytes` has
+`putJsonEscape`'s body written out, because a call there makes a window of 15
+bytes 5 to 12% slower.
+
+The molecule is the first module that `nish/json` reaches through a `../`
+import, and Node does not add the `.ts`. `runtime/nish.mjs` now does, for a
+`../` import made by a file in `std/` and for no other.
+
+### The escape alone
+
+`bench/wp68-json-escape.ts`, 12 interleaved runs, under `taskset -c 2` on an
+Intel(R) Xeon(R) Processor @ 2.10GHz (4 cores). All its sides are the bench's own
+transcriptions. Each cell is the median of a side's ratio to the byte loop, with
+the min-max spread; below 1 is faster. "Runs" is
+`putJsonRuns` rewritten in the byte loop's shape, with `copyBytes` and the escape
+written out, so it is not the shipped path itself. "Density" is runs that turn to
+single bytes after a short run, and the byte loop itself below 16 bytes, "words"
+tests four bytes at a time, and the twin is the byte loop again. The candidates
+are timed here and not in `bench/json-writer`, because that bench times the
+shipped writer as two compilers build it, and here every side quotes the same
+text in one program.
+
+```
+node bench/wp68-run.mjs --compiler build/seed/bin/nish --runs 12 json-escape
+```
+
+| Input | Twin | Runs | Density | Words |
+| --- | --- | --- | --- | --- |
+| 8 bytes, 1 in 256 | 1.01 (0.93-1.07) | 1.12 (1.07-1.14) | 0.95 (0.92-0.98) | 0.68 (0.64-0.70) |
+| 13 bytes, 1 in 256 | 0.99 (0.97-1.03) | 0.95 (0.92-0.99) | 0.93 (0.90-0.98) | 0.69 (0.66-0.72) |
+| 16 bytes, 1 in 256 | 1.00 (0.95-1.05) | 0.56 (0.54-0.59) | 0.59 (0.57-0.65) | 0.61 (0.58-0.64) |
+| 16 bytes, 1 in 16 | 1.02 (0.99-1.05) | 1.29 (1.25-1.31) | 1.35 (1.28-1.37) | 1.29 (1.23-1.32) |
+| 32 bytes, 1 in 256 | 0.99 (0.93-1.07) | 0.40 (0.38-0.44) | 0.44 (0.40-0.46) | 0.48 (0.46-0.51) |
+| 64 bytes, 1 in 256 | 0.99 (0.93-1.01) | 0.35 (0.32-0.39) | 0.36 (0.33-0.39) | 0.55 (0.49-0.57) |
+| 64 bytes, 1 in 16 | 0.99 (0.94-1.04) | 1.08 (1.02-1.12) | 1.32 (1.24-1.36) | 1.29 (1.23-1.35) |
+| 100 bytes, 1 in 256 | 1.00 (0.94-1.06) | 0.32 (0.30-0.33) | 0.33 (0.32-0.35) | 0.62 (0.58-0.63) |
+| 1024 bytes, 1 in 256 | 0.97 (0.92-0.99) | 0.26 (0.23-0.27) | 0.26 (0.23-0.26) | 0.59 (0.54-0.61) |
+| 1024 bytes, 1 in 16 | 1.00 (0.98-1.08) | 1.02 (0.99-1.08) | 1.34 (1.31-1.43) | 1.40 (1.34-1.51) |
+| empty | 0.95 (0.93-0.97) | 1.11 (1.04-1.14) | 0.98 (0.97-1.01) | 0.91 (0.85-0.92) |
+
+**The density switch is not made.** On text with one escape in 16, where it
+should help, it is slower than plain runs at 16, 64 and 1024 bytes, by the
+medians. On text with one in 256 it is level with them or slower from 16 bytes.
+The length alone decides, as before. It decides at 16 because "runs" are slower
+than the byte loop at 8 bytes, within 5% of it at 13, and 1.8x faster at 16 where
+escapes are rare. Where one byte in 16 is escaped they are slower at 16 and 64
+bytes. Words are faster than the byte loop at 8 and 13 bytes; no stage has
+measured that in the writer.
+
+**Runs over a `string` are not made either.** The same table for a `string`,
+against `putEscaped`'s loop. These sides leave out `putPlain`, which the shipped
+writer tries first, and the writer itself, and no density switch was tried over a
+`string`:
+
+| Input | Twin | Runs |
+| --- | --- | --- |
+| 8 bytes, 1 in 256 | 0.99 (0.90-1.03) | 1.02 (0.93-1.10) |
+| 13 bytes, 1 in 256 | 1.03 (0.89-1.13) | 1.16 (0.99-1.20) |
+| 16 bytes, 1 in 256 | 1.10 (0.93-1.20) | 1.08 (1.03-1.18) |
+| 16 bytes, 1 in 16 | 0.98 (0.91-1.05) | 1.11 (0.97-1.15) |
+| 32 bytes, 1 in 256 | 1.02 (0.96-1.17) | 1.03 (0.90-1.08) |
+| 64 bytes, 1 in 256 | 1.24 (1.06-1.31) | 1.55 (1.22-1.67) |
+| 64 bytes, 1 in 16 | 0.99 (0.94-1.03) | 1.10 (1.08-1.12) |
+| 100 bytes, 1 in 256 | 0.99 (0.65-1.23) | 1.45 (0.84-1.69) |
+| 1024 bytes, 1 in 256 | 0.97 (0.96-0.99) | 1.29 (1.24-1.32) |
+| 1024 bytes, 1 in 16 | 0.96 (0.85-0.99) | 1.16 (1.01-1.18) |
+| empty | 1.07 (1.02-1.12) | 0.98 (0.93-1.01) |
+
+They are faster than the byte loop on no row past its twin's band, and slower at
+64 and 1024 bytes at both densities. An earlier 12 runs of the same sides read
+0.76 at 32 bytes and 0.74 on the empty string, which these do not repeat.
+
+### The callers
+
+`bench/json-writer`, 21 rounds (`--rounds 20`, rounded up to a multiple of its
+three binaries), on the same processor, against `118895ce6`. Each cell is the
+minimum and the median in ns, so a `+` is slower than the base; the band is the
+base against its own copy. The spread is not in the table: the command also prints
+each row's maximum.
+
+```
+taskset -c 2 node bench/json-writer/run.mjs --compiler build/nish --base <nish built at 118895ce6> --rounds 20
+```
+
+| Input | Base | New | New vs base | Band |
+| --- | --- | --- | --- | --- |
+| minified | 26.5 / 33.9 | 26.5 / 33.8 | 0.0% / -0.3% | 0.0% / 0.0% |
+| pretty | 39.0 / 49.8 | 39.0 / 49.8 | 0.0% / 0.0% | 0.2% / 0.2% |
+| f64 | 271.4 / 345.6 | 271.4 / 345.8 | 0.0% / +0.1% | 0.0% / 1.2% |
+| string 8, 1 in 256 | 7.3 / 9.4 | 7.4 / 9.4 | +1.4% / 0.0% | 0.1% / 0.4% |
+| string 8, 1 in 16 | 10.2 / 13.0 | 10.1 / 13.0 | -1.0% / 0.0% | 0.1% / 0.5% |
+| string 15, 1 in 256 | 9.6 / 12.3 | 9.6 / 12.3 | 0.0% / 0.0% | 0.0% / 0.1% |
+| string 15, 1 in 16 | 16.1 / 20.5 | 16.1 / 20.5 | 0.0% / 0.0% | 0.7% / 0.3% |
+| string 16, 1 in 256 | 9.6 / 12.3 | 9.7 / 12.3 | +1.0% / 0.0% | 0.2% / 0.1% |
+| string 16, 1 in 16 | 15.3 / 19.4 | 15.2 / 19.3 | -0.7% / -0.5% | 0.1% / 0.6% |
+| string 64, 1 in 256 | 25.2 / 32.2 | 25.0 / 32.1 | -0.8% / -0.3% | 0.1% / 0.7% |
+| string 64, 1 in 16 | 97.3 / 123.4 | 97.0 / 122.5 | -0.3% / -0.7% | 0.6% / 0.2% |
+| string 1024, 1 in 256 | 398.7 / 509.3 | 398.2 / 509.0 | -0.1% / -0.1% | 0.1% / 0.0% |
+| string 1024, 1 in 16 | 1396.3 / 1428.3 | 1398.7 / 1411.4 | +0.2% / -1.2% | 0.1% / 0.4% |
+| bytes 8, 1 in 256 | 11.1 / 14.0 | 10.9 / 13.8 | -1.8% / -1.4% | 0.8% / 2.5% |
+| bytes 8, 1 in 16 | 11.5 / 14.8 | 11.0 / 14.3 | -4.3% / -3.4% | 0.9% / 0.3% |
+| bytes 15, 1 in 256 | 16.7 / 21.8 | 16.1 / 20.6 | -3.6% / -5.5% | 0.4% / 0.4% |
+| bytes 15, 1 in 16 | 17.1 / 21.9 | 16.4 / 21.0 | -4.1% / -4.1% | 1.7% / 0.5% |
+| bytes 16, 1 in 256 | 10.3 / 13.1 | 10.0 / 12.8 | -2.9% / -2.3% | 0.3% / 0.2% |
+| bytes 16, 1 in 16 | 17.4 / 22.2 | 16.9 / 21.8 | -2.9% / -1.8% | 2.2% / 0.3% |
+| bytes 64, 1 in 256 | 13.7 / 17.5 | 13.4 / 17.3 | -2.2% / -1.1% | 0.4% / 0.8% |
+| bytes 64, 1 in 16 | 93.1 / 119.9 | 92.7 / 119.1 | -0.4% / -0.7% | 1.6% / 0.5% |
+| bytes 1024, 1 in 256 | 104.9 / 134.6 | 102.6 / 132.1 | -2.2% / -1.9% | 0.0% / 0.1% |
+| bytes 1024, 1 in 16 | 1155.3 / 1472.7 | 1107.9 / 1413.0 | -4.1% / -4.1% | 0.6% / 0.1% |
+
+No row's median is slower outside its band. Three `string` minima are past
+theirs, with medians level or faster: 8 bytes and 16 bytes at 1 in 256, up by
+0.1 ns, the last digit printed, and 1024 bytes at 1 in 16, up from 1396.3 to
+1398.7 ns (+0.2% against a band of 0.1%). The byte windows read 0.4 to 5.5%
+faster; this stage does not claim that, because it came with the code's
+layout and not with a change to the work.
+
+### The loop over a `string`, moved
+
+`jsonWriterPutString` keeps its own escape loop in `std/json.ts`. §6 rule 2 stops
+a stage at a slower caller unless the owner records an exception, and the owner
+[recorded this one on 2027-01-01](https://github.com/amritk/nish/issues/1965#issuecomment-8271801596).
+Five forms of moving the loop were built, and each makes a row slower past its
+band:
+
+- **A**: the whole writer in the molecule, behind one call.
+- **B**: `putPlain` and `putEscaped` in the molecule, and `jsonWriterPutString`
+  makes the two calls.
+- **B2**: B, returning as soon as `putPlain` has written the string.
+- **B3**: B2, with the writer's buffer and cursor each read once.
+- **C**: `putEscaped` alone in the molecule, and `putPlain` still in `std/json.ts`.
+
+`bench/json-writer` against `118895ce6`, under `taskset -c 2` on the same
+processor: 21 rounds for A and each run of B, and 12 rounds of the `string` modes
+alone for B2, B3 and C, whose `bytes` rows were not timed. Each cell is the change
+of the minimum and of the median in percent, so `+` is slower, then the base
+against its own copy in brackets. Bold marks a median slower past its band.
+
+| Input | A | B, first run | B, second run | B2 | B3 | C |
+| --- | --- | --- | --- | --- | --- | --- |
+| minified | -3.6 / -0.8 (1.0 / 0.5) | -5.0 / -3.0 (0.9 / 0.4) | -3.8 / -2.6 (0.0 / 0.1) | n/a | n/a | n/a |
+| pretty | -5.7 / -0.8 (0.3 / 0.4) | -1.3 / -1.6 (1.4 / 0.4) | +0.3 / -1.7 (0.7 / 0.0) | n/a | n/a | n/a |
+| f64 | +1.9 / -0.4 (2.5 / 0.3) | -0.7 / -0.1 (3.5 / 0.2) | -1.4 / +0.1 (2.1 / 0.4) | n/a | n/a | n/a |
+| string 8, 1 in 256 | **+7.0 / +10.4 (0.1 / 0.1)** | -1.2 / -4.3 (2.5 / 0.0) | -2.7 / -3.7 (2.2 / 0.4) | -4.3 / -4.1 (1.9 / 0.8) | **+1.5 / +0.5 (2.8 / 0.3)** | -4.6 / -3.7 (0.1 / 0.4) |
+| string 8, 1 in 16 | **+4.6 / +6.5 (4.6 / 1.9)** | -4.8 / -0.5 (3.5 / 1.1) | -3.8 / -1.8 (1.6 / 0.1) | +0.7 / -1.1 (2.8 / 1.2) | **+0.5 / +4.4 (1.3 / 0.1)** | -10.0 / -4.7 (4.1 / 0.0) |
+| string 15, 1 in 256 | **+9.1 / +9.0 (0.4 / 0.0)** | -3.7 / -2.8 (0.2 / 0.0) | -3.3 / -3.1 (0.2 / 0.3) | -2.6 / -2.9 (1.0 / 0.2) | -5.4 / +0.2 (4.9 / 0.2) | **+1.8 / +2.8 (0.4 / 0.1)** |
+| string 15, 1 in 16 | **+14.4 / +15.0 (1.2 / 0.6)** | -2.9 / -1.5 (0.1 / 0.1) | +4.0 / -2.5 (2.9 / 0.3) | -3.2 / -1.6 (1.2 / 0.9) | -4.7 / +0.5 (7.4 / 1.2) | -6.4 / -6.7 (1.5 / 0.8) |
+| string 16, 1 in 256 | **+6.1 / +7.3 (1.8 / 0.3)** | -2.0 / -3.8 (3.2 / 0.1) | -3.9 / -3.7 (0.5 / 0.1) | -4.0 / -3.9 (0.3 / 0.2) | -2.8 / 0.0 (2.1 / 0.0) | **+3.5 / +2.0 (0.1 / 0.1)** |
+| string 16, 1 in 16 | **+14.7 / +14.1 (0.1 / 0.8)** | -0.6 / -2.0 (2.7 / 0.3) | -4.6 / -2.1 (0.4 / 0.1) | -1.2 / -0.9 (0.6 / 0.7) | **+3.5 / +1.5 (0.0 / 0.9)** | -3.8 / -5.9 (3.3 / 0.2) |
+| string 64, 1 in 256 | **+12.8 / +10.2 (0.1 / 0.1)** | **+4.3 / +4.0 (0.2 / 0.2)** | **+2.1 / +3.7 (0.6 / 0.2)** | **+2.7 / +4.4 (1.9 / 0.1)** | **+6.8 / +5.9 (0.2 / 0.3)** | **+4.2 / +5.0 (3.6 / 0.4)** |
+| string 64, 1 in 16 | **+8.3 / +6.5 (2.5 / 0.3)** | -2.9 / -2.8 (1.2 / 0.2) | -1.8 / -2.4 (2.1 / 0.3) | -2.9 / -2.2 (3.1 / 0.1) | +7.2 / -2.3 (5.3 / 0.4) | +0.7 / -4.6 (0.2 / 0.3) |
+| string 1024, 1 in 256 | -0.3 / -0.4 (0.8 / 0.0) | +0.3 / -0.2 (0.3 / 0.5) | +0.1 / -0.5 (0.0 / 0.4) | +0.1 / -0.4 (0.4 / 0.4) | -0.5 / 0.0 (4.9 / 0.0) | **+2.6 / +2.9 (0.4 / 0.2)** |
+| string 1024, 1 in 16 | -0.5 / -0.6 (1.3 / 0.8) | -3.5 / -3.4 (8.1 / 0.2) | -6.5 / -3.7 (2.8 / 0.3) | -6.2 / -3.0 (2.6 / 0.2) | -5.3 / -3.1 (2.4 / 0.1) | -4.3 / -4.3 (0.2 / 0.4) |
+| bytes 8, 1 in 256 | **+4.0 / +4.3 (0.4 / 0.3)** | **+4.8 / +8.2 (2.0 / 0.5)** | **+6.1 / +7.3 (0.4 / 0.1)** | n/a | n/a | n/a |
+| bytes 8, 1 in 16 | **+9.0 / +6.2 (1.7 / 0.8)** | **+4.8 / +6.4 (2.6 / 0.3)** | **+5.6 / +6.3 (0.6 / 0.5)** | n/a | n/a | n/a |
+| bytes 15, 1 in 256 | **+3.2 / +2.9 (5.0 / 0.0)** | **+0.9 / +4.8 (1.1 / 0.2)** | **+3.6 / +5.3 (0.3 / 0.1)** | n/a | n/a | n/a |
+| bytes 15, 1 in 16 | **+8.9 / +8.8 (2.4 / 0.1)** | **+8.2 / +6.8 (0.8 / 0.4)** | **+4.9 / +6.7 (2.2 / 0.6)** | n/a | n/a | n/a |
+| bytes 16, 1 in 256 | +0.2 / -1.7 (1.9 / 0.2) | -3.0 / -2.2 (3.3 / 0.1) | -1.9 / -2.6 (8.1 / 0.3) | n/a | n/a | n/a |
+| bytes 16, 1 in 16 | -5.0 / -2.4 (2.5 / 0.8) | **-0.3 / +0.7 (0.2 / 0.0)** | **+2.0 / +1.3 (0.7 / 0.4)** | n/a | n/a | n/a |
+| bytes 64, 1 in 256 | -1.3 / -0.5 (0.6 / 0.6) | -0.2 / -0.6 (0.4 / 0.5) | -0.5 / -0.8 (3.8 / 0.9) | n/a | n/a | n/a |
+| bytes 64, 1 in 16 | +0.5 / -3.5 (1.4 / 1.7) | **+3.2 / +1.9 (2.6 / 0.6)** | **-0.6 / +0.8 (7.2 / 0.1)** | n/a | n/a | n/a |
+| bytes 1024, 1 in 256 | +1.5 / +0.1 (1.2 / 0.5) | -0.3 / -0.4 (0.7 / 0.3) | -1.6 / -0.5 (0.0 / 0.6) | n/a | n/a | n/a |
+| bytes 1024, 1 in 16 | -4.0 / -4.3 (1.8 / 0.9) | **+4.3 / +1.5 (4.0 / 0.9)** | **-1.7 / +1.1 (3.9 / 0.1)** | n/a | n/a | n/a |
+
+A is slower on every string up to 64 bytes. B is the best form: it
+writes most strings faster, and in both runs it makes these medians slower: a
+64-byte string with one escape in 256 bytes by 4%, byte windows of 8 and 15 bytes
+by 5 to 8%, and byte windows of 16, 64 and 1024 bytes with one escape in 16 by 1
+to 2%.
+No form leaves that 64-byte row level.
+
+Instructions for one write, from the same builds (n/a: not counted):
+
+| Input | Base | A | B | B2 | B3 | C |
+| --- | --- | --- | --- | --- | --- | --- |
+| string 8, 1 in 256 | 187.0 | 204.4 | 181.1 | n/a | n/a | 181.1 |
+| string 15, 1 in 256 | 253.6 | 268.8 | 245.9 | n/a | n/a | 266.1 |
+| string 16, 1 in 16 | 399.0 | 396.9 | 393.9 | n/a | n/a | 404.7 |
+| string 64, 1 in 256 | 696.1 | 690.1 | 678.6 | 678.6 | 684.4 | 770.1 |
+| string 1024, 1 in 16 | 14877.7 | 13972.6 | 14920.1 | n/a | n/a | 14939.0 |
+| bytes 8, 1 in 256 | 267.1 | 270.1 | 270.1 | 270.1 | 270.1 | n/a |
+
+B's 64-byte row runs 2.5% fewer instructions and still takes longer, so the cost
+there is not more work. Nothing here measures what it is instead.
+
+### The HTTP server and the sizes
+
+The JSON cases of `bench/http1-request`, median ns:
+
+```
+taskset -c 2 node bench/http1-request/run.mjs --compiler build/nish --base 118895ce6 --rounds 11 --case json1k --case json4k --case json16k --case json40k
+```
+
+| Case | New | Base | Base vs new | Band, new / base |
+| --- | --- | --- | --- | --- |
+| json1k | 762.1 | 752.1 | -1.3% | ±1.4% / ±1.5% |
+| json4k | 2853.1 | 2877.1 | +0.8% | ±0.5% / ±0.2% |
+| json16k | 8701.7 | 8629.2 | -0.8% | ±1.2% / ±0.4% |
+| json40k | 25373.7 | 27821.6 | +9.6% | ±5.2% / ±0.4% |
+
+No case is slower outside its band, and the `json40k` difference is not a gain:
+an earlier run of the same command had it at -0.4%.
+
+**Instructions.** `node bench/run.mjs --instructions` at both commits in one
+container: 114 rows moved, and three of them by more than 0.005%. No row of
+`bench/instructions.json` changes.
+
+| Row | Base | New | Change |
+| --- | --- | --- | --- |
+| `std-net-static` | 14,335,484 | 14,338,493 | +0.021% |
+| `std-json-schema` | 196,902,814 | 196,923,228 | +0.010% |
+| `std-ui-import-tokens` | 1,522,718 | 1,522,607 | -0.007% |
+
+**Sizes.** `build/nish` is 9,452,960 bytes, and 9,452,976 at the base.

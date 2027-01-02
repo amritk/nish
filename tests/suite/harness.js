@@ -1290,6 +1290,58 @@ export const noGetrandomHelper = (dir, label, allowed) => {
   return helper
 }
 
+/**
+ * A program that runs another one with `openat2` refused, as a kernel before
+ * 5.6 refuses it (`ENOSYS`) and as a container's older seccomp profile does
+ * (`EPERM`): `<helper> <exe> <args...>`. It is how `fileOpenNoLinks`' fallback
+ * is tested in the binary that ships, which has no switch for it. Seccomp is
+ * Linux's, and the helper proves its filter the way `noGetrandomHelper` does,
+ * with the same skips and the same null.
+ */
+export const noOpenat2Helper = (dir, label, errno) => {
+  if (process.platform !== "linux") {
+    skip(`${label}: seccomp is Linux-only, so a refused openat2 is not checked on ${process.platform}`)
+    return null
+  }
+  const helper = path.join(dir, `no-openat2-${errno.toLowerCase()}`)
+  fs.writeFileSync(
+    `${helper}.c`,
+    "#include <errno.h>\n#include <stddef.h>\n#include <string.h>\n#include <sys/prctl.h>\n#include <sys/syscall.h>\n#include <unistd.h>\n" +
+      "#include <linux/filter.h>\n#include <linux/seccomp.h>\n" +
+      // openat2's number, the same on every architecture, and a `struct
+      // open_how` of zeroes: both spelled out for a libc older than the call.
+      "#define OPENAT2 437\n" +
+      "int main(int argc, char **argv) {\n  if (argc < 2) return 2;\n" +
+      "  struct sock_filter f[] = {\n" +
+      "    BPF_STMT(BPF_LD | BPF_W | BPF_ABS, offsetof(struct seccomp_data, nr)),\n" +
+      "    BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, OPENAT2, 0, 1),\n" +
+      `    BPF_STMT(BPF_RET | BPF_K, SECCOMP_RET_ERRNO | ${errno}),\n` +
+      "    BPF_STMT(BPF_RET | BPF_K, SECCOMP_RET_ALLOW),\n  };\n" +
+      "  struct sock_fprog prog = {4, f};\n" +
+      "  if (prctl(PR_SET_NO_NEW_PRIVS, 1, 0, 0, 0) != 0) return 3;\n" +
+      "  if (syscall(SYS_seccomp, SECCOMP_SET_MODE_FILTER, 0, &prog) != 0) return 3;\n" +
+      '  if (strcmp(argv[1], "--probe") == 0) {\n' +
+      "    unsigned long long how[3] = {0, 0, 0};\n" +
+      `    return syscall(OPENAT2, -100, "/", how, sizeof how) == -1 && errno == ${errno} ? 0 : 4;\n  }\n` +
+      "  execv(argv[1], argv + 1);\n  return 111;\n}\n"
+  )
+  const cc = spawnSync("clang", ["-O2", `${helper}.c`, "-o", helper], { encoding: "utf8" })
+  if (!check(`${label}: the openat2-refusing helper builds (${errno})`, cc.status === 0, String(cc.stderr))) {
+    return null
+  }
+  const probe = spawnSync(helper, ["--probe"], { encoding: "utf8" })
+  if (probe.status === 3) {
+    skip(`${label}: this kernel takes no seccomp filter, so a refused openat2 is not checked`)
+    return null
+  }
+  const refused = check(
+    `${label}: the helper answers every openat2 with ${errno}`,
+    probe.status === 0,
+    shown(probe)
+  )
+  return refused ? helper : null
+}
+
 // ---- The deal: which shard runs what ------------------------------------------
 // The link programs and the dealt sections, and the shard each runs in. It sits
 // before the first dealt section, the `term-io` one below, because a section
@@ -1483,7 +1535,7 @@ export const DEALT_SECTIONS = {
   sandboxGrants: { name: "the sandbox dependency grants section", selected: true, tail: true },
   wasiLinks: { name: "the link programs' --profile wasi builds", selected: true, tail: true },
   wasmHost: {
-    name: "the wasm-host, vite, web_store, wasm-math, wasm-multi3, host-import, module-storage, panic and page sections",
+    name: "the wasm-host, vite, web_store, wasm-math, wasm-multi3, host-import, store_class, module-storage, panic and page sections",
     selected: true,
     tail: true,
   },

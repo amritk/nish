@@ -13,9 +13,9 @@ function Cell.constructor(this: Cell, value: i32, next: Cell | null): void -> @C
   pointer next: size=8 writesThrough=true captured=true
   stackSites=0 stackLocals=0
 function pairSum(a: i32, b: i32): i32 -> @pairSum
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=false
   escaping: a b
-  calls: Cell.constructor nish_alloc_struct nish_panic_overflow
+  calls: Cell.constructor nish_alloc_struct nish_arena_mark nish_arena_release nish_panic_overflow
   stackSites=0 stackLocals=0
   local +0:9 cell: Cell (const)
   callee +0:16 new Cell -> @Cell.constructor

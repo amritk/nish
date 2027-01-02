@@ -628,9 +628,9 @@ import tanF64 from "nish/math" -> function @nish.tanF64
 const VALUES: i32 = 256
 const TEXTS: i32 = 64
 function main(): i32 -> @nish_main [exported entry]
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=true
   sharedWrite: via nish_print
-  calls: nish.atan2F64 nish.cosF64 nish.expF64 nish.fmodF64 nish.hypotF64 nish.logF64 nish.numberExact nish.parseFloatExact nish.powF64 nish.sinF64 nish.tanF64 nish_array_grow nish_panic_index nish_panic_overflow nish_print nish_str_concat nish_str_from_f64 nish_str_from_i32
+  calls: nish.atan2F64 nish.cosF64 nish.expF64 nish.fmodF64 nish.hypotF64 nish.logF64 nish.numberExact nish.parseFloatExact nish.powF64 nish.sinF64 nish.tanF64 nish_arena_mark nish_arena_release nish_array_grow nish_panic_index nish_panic_overflow nish_print nish_str_concat nish_str_from_f64 nish_str_from_i32
   stackSites=2 stackLocals=2
   local +0:9 n: i32 (const)
   local +1:9 xs: f64[] (const)

@@ -113,7 +113,8 @@
  */
 
 import { hexCodeValue } from "nish/atoms/hex"
-import { putDecimalI32, putDecimalI64, skipJsonPlain, tryCopyBytes, trySetU32LE } from "nish/bytes"
+import { putDecimalI32, putDecimalI64, tryCopyBytes, trySetU32LE, trySetU64LE } from "nish/bytes"
+import { putJsonBytes, putJsonEscape } from "nish/molecules/json-escape"
 
 const JSON_BACKSPACE: i32 = 8
 const JSON_TAB: i32 = 9
@@ -938,6 +939,11 @@ const JSON_LOWER_A: i32 = 97
 /**
  * The letter of the short escape for `code` — `"`, `\`, backspace, form feed,
  * newline, carriage return or tab — or `0` when it has none.
+ *
+ * This, `jsonHexByte` and `jsonIsPlainByte` are the molecule's `shortEscape`,
+ * `lowerHexDigit` and `isPlainByte`, kept here for `putEscaped`: imported, they are
+ * inlined only at link time, and a string with one escape in sixteen bytes is
+ * written slower (docs/wp68-shared-libraries.md, section 17).
  */
 const jsonShortEscape = (code: i32): i32 => {
   if (code === JSON_QUOTE || code === JSON_BACKSLASH) {
@@ -1260,16 +1266,18 @@ export class JsonWriter {
   }
 
   /**
-   * `key(name)` from a key already quoted: when the writer is minified, in an
-   * object, owes a key and has room for all of it, the comma and `quoted` go
-   * in as one copy; any other way, `key(name)` runs, so the bytes and
-   * `failed` are always the ones `key(name)` leaves.
+   * `key` for a name that is quoted and escaped already, its colon with it:
+   * when the writer is minified, in an object, owes a key and has room for all
+   * of it, `quoted` goes in as one copy after the comma's one byte. Every
+   * other state is `writeQuotedKeySlow`'s, which fails as `key` fails.
    *
-   * @internal Called by the code `jsonEncode` writes for a class (src/features/json/emit.ts).
-   * @param name - the key, unquoted.
-   * @param quoted - `name` quoted and escaped as `key` escapes it, then a colon.
+   * @internal For the compiler: a class's fields in `jsonEncode` (emit.ts in
+   * src/features/json), and a `key` that is a string literal (literal-key.ts).
+   * @param quoted - the key, quoted and escaped as `key` escapes it, then a
+   * colon. Its bytes go in raw in every state and nothing checks them, so a
+   * caller must never pass text that is not escaped already.
    */
-  keyQuoted(name: string, quoted: string): void {
+  keyQuoted(quoted: string): void {
     const buf: u8[] = this.buf
     const cap: i32 = toI32(buf.length)
     const sep: i32 = this.sep
@@ -1277,16 +1285,16 @@ export class JsonWriter {
     const at: i32 = this.end
     if (
       this.failed !== JSON_WRITE_OK ||
-      sep < JSON_WRITER_SEP_NONE ||
-      sep > JSON_WRITER_SEP_COMMA ||
       this.afterKey ||
       !jsonWriterInObject(this) ||
+      sep < JSON_WRITER_SEP_NONE ||
+      sep > JSON_WRITER_SEP_COMMA ||
       at < 0 ||
       // In u32, which cannot wrap: `at` and `n` are at most `2^31 - 1` and
       // `sep`, by the tests before it, at most 1.
       toU32(at) + toU32(sep) + toU32(n) > toU32(cap)
     ) {
-      this.key(name)
+      writeQuotedKeySlow(this, quoted)
       return
     }
     // The test above leaves `at` at most `cap - sep - n`, so all of it fits.
@@ -1730,7 +1738,8 @@ const jsonWriterWindowOk = (w: JsonWriter, bytes: u8[], off: i32, len: i32): boo
 /**
  * The comma when one is due, a line break and the indent before a key of an
  * indented object: `jsonWriterIndented`'s first half, for `keyBytes`, whose
- * name is bytes rather than the string that function writes. It is a
+ * name is bytes rather than the string that function writes, and for
+ * `keyQuoted`, whose name needs no scan. It is a
  * function of its own rather than a parameter of that one so that the
  * string path, which every `key` takes, is left exactly as it was. Answers
  * whether the key may follow; all of it or, with `JSON_WRITE_FULL`, none of
@@ -1754,6 +1763,87 @@ const jsonWriterBreakBeforeKey = (w: JsonWriter): boolean => {
   buf.fill(toU8(w.indentByte), at + 1, stop)
   w.end = stop
   return true
+}
+
+/**
+ * `JsonWriter.keyQuoted` in every state its one copy is not for: an error, a
+ * misplaced key, an indented text and a buffer about to fill. It answers each
+ * of them as `key` does, in the same order. `key` writes its name and then its
+ * colon, so a buffer one byte short keeps the name and fails on the colon,
+ * and so does this.
+ */
+const writeQuotedKeySlow = (w: JsonWriter, quoted: string): void => {
+  if (w.failed !== JSON_WRITE_OK) {
+    return
+  }
+  if (w.depth === 0 && w.done) {
+    w.failed = JSON_WRITE_DONE
+    return
+  }
+  if (!jsonWriterInObject(w) || w.afterKey) {
+    w.failed = JSON_WRITE_VALUE_EXPECTED
+    return
+  }
+  const sep: i32 = w.sep
+  const indented: boolean = sep !== JSON_WRITER_SEP_NONE && sep !== JSON_WRITER_SEP_COMMA
+  if (indented) {
+    if (!jsonWriterBreakBeforeKey(w)) {
+      return
+    }
+  } else if (sep === JSON_WRITER_SEP_COMMA && !jsonWriterPutByte(w, JSON_COMMA)) {
+    return
+  }
+  const buf: u8[] = w.buf
+  const cap: i32 = toI32(buf.length)
+  const n: i32 = toI32(quoted.length)
+  const at: i32 = w.end
+  if (at < 0 || at > cap) {
+    w.failed = JSON_WRITE_FULL
+    return
+  }
+  const room: i32 = cap - at
+  if (room < n - 1) {
+    fillQuotedKey(buf, at, quoted)
+    w.failed = JSON_WRITE_FULL
+    return
+  }
+  // `copyText` stops at the end of `buf`, which leaves out the colon when the
+  // name alone fits.
+  w.end = copyText(buf, at, quoted)
+  if (room < n) {
+    w.failed = JSON_WRITE_FULL
+    return
+  }
+  if (!indented || jsonWriterPutByte(w, JSON_SPACE)) {
+    w.afterKey = true
+  }
+}
+
+/**
+ * As much of a quoted key as `buf` has room for from `at`, with no part of an
+ * escape that does not fit whole. The cursor stays before these bytes; they
+ * are what `putEscaped` leaves there when it runs out of room.
+ */
+const fillQuotedKey = (buf: u8[], at: i32, quoted: string): void => {
+  const n: i32 = toI32(quoted.length)
+  const cap: i32 = toI32(buf.length)
+  let j: i32 = at
+  // How many bytes of the escape `i` is in are left, this one included.
+  let rest: i32 = 0
+  for (let i: i32 = 0; i < n && j >= 0 && j < cap; i += 1) {
+    const code: i32 = toI32(quoted.charCodeAt(i))
+    if (rest > 0) {
+      rest -= 1
+    } else if (code === JSON_BACKSLASH) {
+      const width: i32 = i < n - 1 && toI32(quoted.charCodeAt(i + 1)) === JSON_LETTER_U ? 6 : 2
+      if (width > cap - j) {
+        return
+      }
+      rest = width - 1
+    }
+    buf[j] = toU8(code)
+    j += 1
+  }
 }
 
 /**
@@ -1811,6 +1901,31 @@ const wordAt = (s: string, k: i32): u32 => {
   return b0 | (b1 << 8) | (b2 << 16) | (b3 << 24)
 }
 
+/** `wordAt` of eight bytes: 0, which `longEscapes` finds, when they are not all inside `s`. */
+const longAt = (s: string, k: i32): u64 => {
+  if (k < 0 || k >= toI32(s.length) - 7) {
+    return toU64(0)
+  }
+  const b0: u64 = toU64(toU8(s.charCodeAt(k)))
+  const b1: u64 = toU64(toU8(s.charCodeAt(k + 1)))
+  const b2: u64 = toU64(toU8(s.charCodeAt(k + 2)))
+  const b3: u64 = toU64(toU8(s.charCodeAt(k + 3)))
+  const b4: u64 = toU64(toU8(s.charCodeAt(k + 4)))
+  const b5: u64 = toU64(toU8(s.charCodeAt(k + 5)))
+  const b6: u64 = toU64(toU8(s.charCodeAt(k + 6)))
+  const b7: u64 = toU64(toU8(s.charCodeAt(k + 7)))
+  return (
+    b0 |
+    (b1 << toU64(8)) |
+    (b2 << toU64(16)) |
+    (b3 << toU64(24)) |
+    (b4 << toU64(32)) |
+    (b5 << toU64(40)) |
+    (b6 << toU64(48)) |
+    (b7 << toU64(56))
+  )
+}
+
 /** The byte of `s` at `k`, or 0, which `wordEscapes` finds, past either end. */
 const byteAt = (s: string, k: i32): u32 => (k >= 0 && k < toI32(s.length) ? toU32(toU8(s.charCodeAt(k))) : 0)
 
@@ -1824,6 +1939,17 @@ const wordEscapes = (x: u32): u32 => {
   const quote: u32 = x ^ 0x22222222
   const backslash: u32 = x ^ 0x5c5c5c5c
   return ((x - 0x20202020) | (quote - 0x01010101) | (backslash - 0x01010101)) & ~x & 0x80808080
+}
+
+/** `x` in both halves of a `u64`. Under Node a literal of more than 53 bits would be rounded. */
+const twice = (x: u32): u64 => toU64(x) | (toU64(x) << toU64(32))
+
+/** `wordEscapes` of eight bytes, with each of its constants twice as wide. */
+const longEscapes = (x: u64): u64 => {
+  const ones: u64 = twice(0x01010101)
+  const quote: u64 = x ^ twice(0x22222222)
+  const backslash: u64 = x ^ twice(0x5c5c5c5c)
+  return ((x - twice(0x20202020)) | (quote - ones) | (backslash - ones)) & ~x & twice(0x80808080)
 }
 
 /**
@@ -1875,10 +2001,19 @@ const putPlain = (w: JsonWriter, s: string, lead: i32, tail: i32): boolean => {
     if ((wordEscapes(first) | wordEscapes(last)) !== 0 || !trySetU32LE(buf, at, first)) {
       return false
     }
-    for (let k: i32 = 4; k < n - 4 && at < cap - 4; k += 4) {
-      at += 4
+    let k: i32 = 4
+    // Eight at a time, which leaves one word at most.
+    while (k < n - 7) {
+      const x: u64 = longAt(s, k)
+      if (at >= cap - 8 || longEscapes(x) !== toU64(0) || !trySetU64LE(buf, at + 4, x)) {
+        return false
+      }
+      at += 8
+      k += 8
+    }
+    if (k < n - 4) {
       const x: u32 = wordAt(s, k)
-      if (wordEscapes(x) !== 0 || !trySetU32LE(buf, at, x)) {
+      if (at >= cap - 4 || wordEscapes(x) !== 0 || !trySetU32LE(buf, at + 4, x)) {
         return false
       }
     }
@@ -2006,155 +2141,17 @@ const putEscaped = (w: JsonWriter, s: string): boolean => {
 }
 
 /**
- * The shortest window `jsonWriterPutBytes` hands to `skipJsonPlain` and
- * `copyBytes`; a shorter one keeps the byte loop, where the two calls cost
- * more than the bytes they would save (docs/wp38-simd.md, "JsonWriter's byte
- * writers").
- */
-const JSON_PLAIN_RUN_MIN: i32 = 16
-
-/**
  * `jsonWriterPutString` over `bytes[off .. off + len)`, a window the caller
- * has checked: the same quotes and escapes, from the same three helpers, so
- * the two write the same bytes for the same text. The loop is its own because
- * one reads a `u8[]` and the other a `string`. A window of `JSON_PLAIN_RUN_MIN` bytes or more goes to
- * `jsonWriterPutRuns` instead.
+ * has checked: the same quotes and escapes, so the two write the same bytes
+ * for the same text, and the same all-or-nothing on a full buffer.
  */
 const jsonWriterPutBytes = (w: JsonWriter, bytes: u8[], off: i32, len: i32): boolean => {
-  if (len >= JSON_PLAIN_RUN_MIN) {
-    return jsonWriterPutRuns(w, bytes, off, len)
-  }
-  const buf: u8[] = w.buf
-  const cap: i32 = toI32(buf.length)
-  let at: i32 = w.end
-  if (at < 0 || at >= cap) {
+  const end: i32 = putJsonBytes(w.buf, w.end, bytes, off, len)
+  if (end < 0) {
     w.failed = JSON_WRITE_FULL
     return false
   }
-  buf[at] = toU8(JSON_QUOTE)
-  at += 1
-  // The caller checked the window lies inside `bytes`; were it not, `stop` is
-  // -1 and nothing is read.
-  const stop: i32 = jsonSpanEnd(toI32(bytes.length), off, len)
-  for (let i: i32 = off; i >= 0 && i < stop && i < toI32(bytes.length); i += 1) {
-    const code: i32 = toI32(bytes[i])
-    if (jsonIsPlainByte(code)) {
-      if (at >= cap) {
-        w.failed = JSON_WRITE_FULL
-        return false
-      }
-      buf[at] = toU8(code)
-      at += 1
-      continue
-    }
-    const letter: i32 = jsonShortEscape(code)
-    if (letter !== 0) {
-      if (at < 0 || at >= cap - 1) {
-        w.failed = JSON_WRITE_FULL
-        return false
-      }
-      buf[at] = toU8(JSON_BACKSLASH)
-      buf[at + 1] = toU8(letter)
-      at += 2
-      continue
-    }
-    if (at < 0 || at >= cap - 5) {
-      w.failed = JSON_WRITE_FULL
-      return false
-    }
-    buf[at] = toU8(JSON_BACKSLASH)
-    buf[at + 1] = toU8(JSON_LETTER_U)
-    buf[at + 2] = toU8(JSON_DIGIT_ZERO)
-    buf[at + 3] = toU8(JSON_DIGIT_ZERO)
-    buf[at + 4] = toU8(jsonHexByte(code >> 4))
-    buf[at + 5] = toU8(jsonHexByte(code & 15))
-    at += 6
-  }
-  if (at >= cap) {
-    w.failed = JSON_WRITE_FULL
-    return false
-  }
-  buf[at] = toU8(JSON_QUOTE)
-  w.end = at + 1
-  return true
-}
-
-/**
- * `jsonWriterPutBytes` a run at a time: `skipJsonPlain` finds where the bytes
- * that need no escape end, `copyBytes` moves them in one copy, and only the
- * byte the walk stopped at is escaped. The same bytes as the byte loop, the
- * same all-or-nothing on a full buffer. Variable-time, as the loop is: this
- * writes text, never key material.
- */
-const jsonWriterPutRuns = (w: JsonWriter, bytes: u8[], off: i32, len: i32): boolean => {
-  const buf: u8[] = w.buf
-  const cap: i32 = toI32(buf.length)
-  let at: i32 = w.end
-  if (at < 0 || at >= cap) {
-    w.failed = JSON_WRITE_FULL
-    return false
-  }
-  buf[at] = toU8(JSON_QUOTE)
-  at += 1
-  // The caller checked the window lies inside `bytes`; were it not, `stop` is
-  // -1 and nothing is read.
-  const stop: i32 = jsonSpanEnd(toI32(bytes.length), off, len)
-  let i: i32 = off
-  while (i >= 0 && i < stop && i < toI32(bytes.length)) {
-    const run: i32 = skipJsonPlain(bytes, i, stop)
-    // `skipJsonPlain` answers an index in `[i, stop]`, so the count is the
-    // run's length; the test is the bound the difference is proved by.
-    const count: i32 = run > i ? run - i : 0
-    if (count > 0) {
-      const end: i32 = jsonSpanEnd(cap, at, count)
-      if (end < 0) {
-        w.failed = JSON_WRITE_FULL
-        return false
-      }
-      if (!tryCopyBytes(buf, at, bytes, i, count)) {
-        w.failed = JSON_WRITE_FULL
-        return false
-      }
-      at = end
-      i = run
-    }
-    if (i < 0 || i >= stop || i >= toI32(bytes.length)) {
-      break
-    }
-    const code: i32 = toI32(bytes[i])
-    i += 1
-    const letter: i32 = jsonShortEscape(code)
-    if (letter !== 0) {
-      if (at < 0 || at >= cap - 1) {
-        w.failed = JSON_WRITE_FULL
-        return false
-      }
-      buf[at] = toU8(JSON_BACKSLASH)
-      buf[at + 1] = toU8(letter)
-      at += 2
-      continue
-    }
-    if (at < 0 || at >= cap - 5) {
-      w.failed = JSON_WRITE_FULL
-      return false
-    }
-    buf[at] = toU8(JSON_BACKSLASH)
-    buf[at + 1] = toU8(JSON_LETTER_U)
-    buf[at + 2] = toU8(JSON_DIGIT_ZERO)
-    buf[at + 3] = toU8(JSON_DIGIT_ZERO)
-    buf[at + 4] = toU8(jsonHexByte(code >> 4))
-    buf[at + 5] = toU8(jsonHexByte(code & 15))
-    at += 6
-  }
-  // `at < 0` never holds — the cursor only moves forward from `w.end` — and
-  // is tested because a cursor moved by a run's length is one the bounds
-  // proof stops following.
-  if (at < 0 || at >= cap) {
-    w.failed = JSON_WRITE_FULL
-    return false
-  }
-  buf[at] = toU8(JSON_QUOTE)
-  w.end = at + 1
+  w.end = end
   return true
 }
 
@@ -2246,7 +2243,7 @@ const jsonPutF64Walk = (buf: u8[], at: i32, v: f64): i32 => {
  * has checked `0 <= from <= to <= src.length`. Natively the compiler
  * replaces the one call to it with the runtime's `nish_json_put_string`
  * (`src/features/simd/kernels.ts`), which copies sixteen bytes a block; as written, which
- * is what Node and `--emit-ts` run, it is `jsonWriterPutBytes`'s loop.
+ * is what Node and `--emit-ts` run, it is `putJsonBytes`'s byte loop.
  */
 const jsonPutStringWalk = (dst: u8[], at: i32, src: readonly u8[], from: i32, to: i32): i32 => {
   const cap: i32 = toI32(dst.length)
@@ -2266,26 +2263,10 @@ const jsonPutStringWalk = (dst: u8[], at: i32, src: readonly u8[], from: i32, to
       o += 1
       continue
     }
-    const letter: i32 = jsonShortEscape(code)
-    if (letter !== 0) {
-      if (o < 0 || o >= cap - 1) {
-        return -1
-      }
-      dst[o] = toU8(JSON_BACKSLASH)
-      dst[o + 1] = toU8(letter)
-      o += 2
-      continue
-    }
-    if (o < 0 || o >= cap - 5) {
+    o = putJsonEscape(dst, o, code)
+    if (o < 0) {
       return -1
     }
-    dst[o] = toU8(JSON_BACKSLASH)
-    dst[o + 1] = toU8(JSON_LETTER_U)
-    dst[o + 2] = toU8(JSON_DIGIT_ZERO)
-    dst[o + 3] = toU8(JSON_DIGIT_ZERO)
-    dst[o + 4] = toU8(jsonHexByte(code >> 4))
-    dst[o + 5] = toU8(jsonHexByte(code & 15))
-    o += 6
   }
   if (o < 0 || o >= cap) {
     return -1

@@ -1,6 +1,4 @@
 // The host module package.json's `nish.host` names.
 import type { f64 } from "nish"
 
-export function twice(x: f64): f64 {
-  return x * 2
-}
+export const twice = (x: f64): f64 => x * 2;

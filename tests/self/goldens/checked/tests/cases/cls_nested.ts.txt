@@ -33,9 +33,9 @@ function endpoint(s: Segment): Point -> @endpoint
   pointer s: size=24 writesThrough=false captured=false
   stackSites=0 stackLocals=0
 function main(): i32 -> @nish_main [exported entry]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=true
   sharedWrite: via nish_print
-  calls: Point.constructor Segment.constructor Segment.dx endpoint nish_alloc_struct nish_print nish_str_from_i32
+  calls: Point.constructor Segment.constructor Segment.dx endpoint nish_alloc_struct nish_arena_mark nish_arena_release nish_print nish_str_from_i32
   stackSites=1 stackLocals=1
   local +0:9 s: Segment (const)
   callee +0:13 new Segment -> @Segment.constructor

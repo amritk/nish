@@ -62,4 +62,30 @@ PASS  trailers after a reset: an h2c connection
 PASS  a GET of /trailers-hold: the head, and the stream left open
 PASS  once the client resets the stream, the held request reads hungUp
 PASS  and trailers answers HANDLER_DROPPED
-http server carriers: 64 passed, 0 failed, 0 skipped
+PASS  the date: the TLS handshake
+PASS  HTTP/2: a PING is acknowledged
+PASS  HTTP/2: and its turn reads the clock once
+PASS  HTTP/2: 4 requests in one write are answered
+PASS  HTTP/2: with one clock read for the turn and one per answer
+PASS  HTTP/2: the date pinned
+PASS  HTTP/2: an answer names the pinned second
+PASS  HTTP/2: seven seconds on, the held request is answered
+PASS  HTTP/2: and names the second it was answered in
+PASS  HTTP/2: so does one answered before the next turn
+PASS  HTTP/2: and one asked for after the clock moved
+PASS  HTTP/2: an answer the server gives by itself names its second
+PASS  HTTP/2: and so does the 431 for a header list past the limit
+PASS  the date: an h2c connection
+PASS  h2c: a PING is acknowledged
+PASS  h2c: and its turn reads the clock once
+PASS  h2c: 4 requests in one write are answered
+PASS  h2c: with one clock read for the turn and one per answer
+PASS  h2c: the date pinned
+PASS  h2c: an answer names the pinned second
+PASS  h2c: seven seconds on, the held request is answered
+PASS  h2c: and names the second it was answered in
+PASS  h2c: so does one answered before the next turn
+PASS  h2c: and one asked for after the clock moved
+PASS  h2c: an answer the server gives by itself names its second
+PASS  h2c: and so does the 431 for a header list past the limit
+http server carriers: 90 passed, 0 failed, 0 skipped

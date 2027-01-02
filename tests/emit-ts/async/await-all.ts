@@ -3,19 +3,19 @@
 // where one call answers a `Result` and another does not, which cancels nothing.
 import { awaitAll } from "nish:async"
 
-async function square(x: i32): Promise<i32> {
+const square = async (x: i32): Promise<i32> => {
   return x * x
-}
+};
 
-async function label(x: i32): Promise<string> {
+const label = async (x: i32): Promise<string> => {
   return `n${x}`
-}
+};
 
-async function parse(x: i32): Promise<Result<i32, string>> {
+const parse = async (x: i32): Promise<Result<i32, string>> => {
   return x > 0 ? Ok(x) : Err("not positive")
-}
+};
 
-export async function main(): Promise<i32> {
+export const main = async (): Promise<i32> => {
   const [a, b, c] = await awaitAll(square(3), label(4), square(5))
   console.log(a)
   console.log(b)
@@ -24,4 +24,4 @@ export async function main(): Promise<i32> {
   console.log(bad.isErr() ? bad.error : "ok")
   console.log(good)
   return 0
-}
+};

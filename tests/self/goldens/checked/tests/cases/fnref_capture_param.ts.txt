@@ -54,9 +54,9 @@ function keepIf(p: (i32) => boolean, xs: i32[]): i32[] -> @keepIf
   callee +0:44 filter<i32, (x) => ...> -> @nish.filter$i32$fn.13.keepIf$arrow0
   callee +0:61 $ref.0.fr1.i32.bool.1 -> @$ref.0.fr1.i32.bool.1
 function show(xs: i32[]): void -> @show
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=true freshThis=false sharedWrite=true
   sharedWrite: via nish_print
-  calls: nish_print nish_str_concat nish_str_from_i32
+  calls: nish_arena_mark nish_arena_release nish_print nish_str_concat nish_str_from_i32
   pointer xs: size=0 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:7 line: string (let)

@@ -22,9 +22,9 @@ function next(b: Box): i32 -> @next
   pointer b: size=4 writesThrough=true captured=false
   stackSites=0 stackLocals=0
 function main(): void -> @nish_main [exported entry]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=true
   sharedWrite: via nish_print
-  calls: next nish_panic_index nish_print nish_str_concat nish_str_from_i32 twice$fn.ref.0
+  calls: next nish_arena_mark nish_arena_release nish_panic_index nish_print nish_str_concat nish_str_from_i32 twice$fn.ref.0
   stackSites=3 stackLocals=3
   local +0:9 ops: ((i32) => i32)[] (const)
   local +1:9 b: Box (const)

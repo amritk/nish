@@ -19,8 +19,8 @@ function Circle.constructor(this: Circle, radius: i32): void -> @Circle.construc
   pointer this: size=8 writesThrough=true captured=false
   stackSites=0 stackLocals=0
 function test(): i32 -> @test [exported]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
-  calls: Circle.constructor Holder$$Circle.area Holder$$Circle.constructor nish_alloc_struct
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=false
+  calls: Circle.constructor Holder$$Circle.area Holder$$Circle.constructor nish_alloc_struct nish_arena_mark nish_arena_release
   stackSites=1 stackLocals=1
   local +0:9 held: Holder<Circle> (const)
   callee +0:16 new Holder<Circle> -> @Holder$$Circle.constructor

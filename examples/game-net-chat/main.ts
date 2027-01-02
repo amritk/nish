@@ -137,13 +137,12 @@ const answer = (
     }
     return
   }
-  if (r.route === ROUTE_FILES) {
-    // The route `/*` has its one parameter, so neither is an `Err`.
-    const start: Result<i32, string> = r.tryParamStart(0)
-    const end: Result<i32, string> = r.tryParamEnd(0)
-    if (start.isOk() && end.isOk() && files.serve(server, r, start.value, end.value) !== STATIC_NOT_FOUND) {
-      return
-    }
+  // The route `/*` has its one parameter, the path of the file.
+  if (
+    r.route === ROUTE_FILES &&
+    files.serve(server, r, r.paramStart(0), r.paramEnd(0)) !== STATIC_NOT_FOUND
+  ) {
+    return
   }
   server.refuse(r)
 }

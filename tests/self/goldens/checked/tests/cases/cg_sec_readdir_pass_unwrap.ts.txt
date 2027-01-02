@@ -8,9 +8,9 @@ function report(how: string, keep: string): void -> @report
   calls: nish_arena_mark nish_arena_release nish_print nish_str_concat nish_str_eq nish_str_from_i32
   stackSites=0 stackLocals=0
 function viaUnwrapOr(dir: string): void -> @viaUnwrapOr
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=true
   sharedWrite: via nish_readdir_list
-  calls: nish_panic_index nish_print nish_readdir_list nish_str_concat nish_str_from_i32 report
+  calls: nish_arena_mark nish_arena_release nish_panic_index nish_print nish_readdir_list nish_str_concat nish_str_from_i32 report
   stackSites=0 stackLocals=0
   local +0:9 none: string[] (const)
   local +1:7 keep: string (let)
@@ -18,9 +18,9 @@ function viaUnwrapOr(dir: string): void -> @viaUnwrapOr
   local +3:11 junk: string (const)
   callee +11:3 report -> @report
 function viaExpect(dir: string): void -> @viaExpect
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=true
   sharedWrite: via nish_readdir_list
-  calls: nish_panic nish_panic_chain nish_panic_index nish_print nish_readdir_list nish_str_concat nish_str_from_i32 report
+  calls: nish_arena_mark nish_arena_release nish_panic nish_panic_chain nish_panic_index nish_print nish_readdir_list nish_str_concat nish_str_from_i32 report
   stackSites=0 stackLocals=0
   local +0:7 keep: string (let)
   local +1:12 i: i32 (let)

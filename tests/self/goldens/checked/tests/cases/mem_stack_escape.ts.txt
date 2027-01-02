@@ -58,8 +58,8 @@ function captured(): i32 -> @captured
   local +1:9 q: Point (const)
   callee +1:13 keep -> @keep
 function reassigned(flag: boolean): i32 -> @reassigned
-  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
-  calls: Point.constructor nish_alloc_struct
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=true freshThis=false sharedWrite=false
+  calls: Point.constructor nish_alloc_struct nish_arena_mark nish_arena_release
   stackSites=0 stackLocals=0
   local +0:7 p: Point (let)
   callee +0:11 new Point -> @Point.constructor

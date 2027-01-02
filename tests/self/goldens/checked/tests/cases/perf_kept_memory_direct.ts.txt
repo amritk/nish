@@ -20,51 +20,51 @@ struct Holder (class) size=16 align=8
 struct Once (class) size=1 align=1
   field done: boolean index=0 offset=0 initialized
 function guarded(s: State): i32 -> @guarded
-  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=true freshThis=false sharedWrite=true
   sharedWrite: +0:3
-  calls: nish_array_grow nish_str_from_i32
+  calls: nish_arena_mark nish_arena_release nish_array_grow nish_str_from_i32
   pointer s: size=16 writesThrough=true captured=false
   stackSites=1 stackLocals=1
   local +1:9 xs: string[] (const)
 function whenReady(s: State): i32 -> @whenReady
-  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=true freshThis=false sharedWrite=true
   sharedWrite: +0:3
-  calls: nish_array_grow nish_str_from_i32
+  calls: nish_arena_mark nish_arena_release nish_array_grow nish_str_from_i32
   pointer s: size=16 writesThrough=true captured=false
   stackSites=1 stackLocals=1
   local +1:9 xs: string[] (const)
 function untilDone(s: State): i32 -> @untilDone
-  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=true freshThis=false sharedWrite=true
   sharedWrite: +0:3
-  calls: nish_array_grow nish_str_from_i32
+  calls: nish_arena_mark nish_arena_release nish_array_grow nish_str_from_i32
   pointer s: size=16 writesThrough=true captured=false
   stackSites=1 stackLocals=1
   local +1:9 xs: string[] (const)
 function capped(s: State): i32 -> @capped
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=true
   sharedWrite: +0:3
-  calls: nish_array_grow nish_panic_overflow nish_str_from_i32
+  calls: nish_arena_mark nish_arena_release nish_array_grow nish_panic_overflow nish_str_from_i32
   pointer s: size=16 writesThrough=true captured=false
   stackSites=1 stackLocals=1
   local -2:9 xs: string[] (const)
 function mark(item: State): i32 -> @mark
-  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=true freshThis=false sharedWrite=true
   sharedWrite: +0:3
-  calls: nish_array_grow nish_str_from_i32
+  calls: nish_arena_mark nish_arena_release nish_array_grow nish_str_from_i32
   pointer item: size=16 writesThrough=true captured=false
   stackSites=1 stackLocals=1
   local +1:9 xs: string[] (const)
 function stamp(item: State): i32 -> @stamp
-  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=true freshThis=false sharedWrite=true
   sharedWrite: +0:3
-  calls: nish_array_grow nish_str_from_i32
+  calls: nish_arena_mark nish_arena_release nish_array_grow nish_str_from_i32
   pointer item: size=16 writesThrough=true captured=false
   stackSites=1 stackLocals=1
   local +1:9 xs: string[] (const)
 function armedWork(s: State): i32 -> @armedWork
-  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=true freshThis=false sharedWrite=true
   sharedWrite: +0:3
-  calls: nish_array_grow nish_str_from_i32
+  calls: nish_arena_mark nish_arena_release nish_array_grow nish_str_from_i32
   pointer s: size=16 writesThrough=true captured=false
   stackSites=1 stackLocals=1
   local +1:9 xs: string[] (const)
@@ -74,9 +74,9 @@ function invalidate(s: State): void -> @invalidate
   pointer s: size=16 writesThrough=true captured=false
   stackSites=0 stackLocals=0
 function loadedWork(s: State): i32 -> @loadedWork
-  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=true freshThis=false sharedWrite=true
   sharedWrite: +0:3
-  calls: nish_array_grow nish_str_from_i32
+  calls: nish_arena_mark nish_arena_release nish_array_grow nish_str_from_i32
   pointer s: size=16 writesThrough=true captured=false
   stackSites=1 stackLocals=1
   local +1:9 xs: string[] (const)
@@ -88,16 +88,16 @@ function unload(s: State): void -> @unload
   stackSites=0 stackLocals=0
   local -1:9 t: State (const)
 function early(s: State): i32 -> @early
-  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=true freshThis=false sharedWrite=true
   sharedWrite: +0:3
-  calls: nish_array_grow nish_str_from_i32
+  calls: nish_arena_mark nish_arena_release nish_array_grow nish_str_from_i32
   pointer s: size=16 writesThrough=true captured=false
   stackSites=1 stackLocals=1
   local -5:9 tmp: string[] (const)
 function gated(s: State): i32 -> @gated
-  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=true freshThis=false sharedWrite=true
   sharedWrite: +0:3
-  calls: nish_array_grow nish_str_from_i32
+  calls: nish_arena_mark nish_arena_release nish_array_grow nish_str_from_i32
   pointer s: size=16 writesThrough=true captured=false
   stackSites=1 stackLocals=1
   local +1:9 xs: string[] (const)
@@ -119,37 +119,37 @@ function renewG(g: Holder): void -> @renewG
   pointer g: size=16 writesThrough=true captured=false
   stackSites=0 stackLocals=0
 function prep(item: State): i32 -> @prep
-  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=true freshThis=false sharedWrite=true
   sharedWrite: +0:3
-  calls: nish_array_grow nish_str_from_i32
+  calls: nish_arena_mark nish_arena_release nish_array_grow nish_str_from_i32
   pointer item: size=16 writesThrough=true captured=false
   stackSites=1 stackLocals=1
   local +1:9 xs: string[] (const)
 function prepNext(item: State): i32 -> @prepNext
-  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=true freshThis=false sharedWrite=true
   sharedWrite: +0:3
-  calls: nish_array_grow nish_str_from_i32
+  calls: nish_arena_mark nish_arena_release nish_array_grow nish_str_from_i32
   pointer item: size=16 writesThrough=true captured=false
   stackSites=1 stackLocals=1
   local +1:9 xs: string[] (const)
 function prepG(item: State): i32 -> @prepG
-  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=true freshThis=false sharedWrite=true
   sharedWrite: +0:3
-  calls: nish_array_grow nish_str_from_i32
+  calls: nish_arena_mark nish_arena_release nish_array_grow nish_str_from_i32
   pointer item: size=16 writesThrough=true captured=false
   stackSites=1 stackLocals=1
   local +1:9 xs: string[] (const)
 function prepAlias(item: State): i32 -> @prepAlias
-  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=true freshThis=false sharedWrite=true
   sharedWrite: +0:3
-  calls: nish_array_grow nish_str_from_i32
+  calls: nish_arena_mark nish_arena_release nish_array_grow nish_str_from_i32
   pointer item: size=16 writesThrough=true captured=false
   stackSites=1 stackLocals=1
   local +1:9 xs: string[] (const)
 function warmOnce(o: Once): i32 -> @warmOnce
-  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=true freshThis=false sharedWrite=true
   sharedWrite: +0:3
-  calls: nish_array_grow
+  calls: nish_arena_mark nish_arena_release nish_array_grow
   pointer o: size=1 writesThrough=true captured=false
   stackSites=1 stackLocals=1
   local +1:9 xs: string[] (const)

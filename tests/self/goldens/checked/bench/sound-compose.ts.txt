@@ -6473,9 +6473,9 @@ function count(): f64 -> @count
   callee +10:5 Composer.write -> @nish.Composer.write
   callee +11:14 check -> @check
 function main(): i32 -> @nish_main [exported entry]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=true freshThis=false sharedWrite=true
   sharedWrite: via time$
-  calls: count llvm.fptosi.sat.i64.f64 nish_print nish_str_from_i64 time$
+  calls: count llvm.fptosi.sat.i64.f64 nish_arena_mark nish_arena_release nish_print nish_str_from_i64 time$
   stackSites=0 stackLocals=0
   local +0:9 total: f64 (const)
   callee +0:43 time -> @time$

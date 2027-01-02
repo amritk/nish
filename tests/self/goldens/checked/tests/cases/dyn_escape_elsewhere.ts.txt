@@ -58,8 +58,8 @@ function run(d: Dyn<Base>, o: Obj, acc: i32): i32 -> @run
   stackSites=0 stackLocals=0
   callee +0:54 $dyn.0.Base.step.0 -> @$dyn.0.Base.step.0
 function test(): i32 -> @test [exported]
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
-  calls: $dyn.0.Base.step.1 Keep.constructor Obj.constructor nish_alloc_struct run
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=false
+  calls: $dyn.0.Base.step.1 Keep.constructor Obj.constructor nish_alloc_struct nish_arena_mark nish_arena_release run
   stackSites=4 stackLocals=4
   local +0:9 add: Dyn<Base> (const)
   local +1:9 mul: Dyn<Base> (const)

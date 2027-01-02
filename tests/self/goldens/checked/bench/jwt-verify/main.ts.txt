@@ -17986,9 +17986,9 @@ function midstateLoop(a: Args, raw: u8[], tokens: Token[]): i32 -> @midstateLoop
   callee +22:11 jvFoldTo -> @jvFoldTo
   callee +24:3 report -> @report
 function decodeServerLoop(a: Args, tokens: Token[]): i32 -> @decodeServerLoop
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=true
   sharedWrite: via now
-  calls: foldStart jvFoldTo jvStep nish_panic_index nish_panic_overflow now report serverDecode
+  calls: foldStart jvFoldTo jvStep nish_arena_mark nish_arena_release nish_panic_index nish_panic_overflow now report serverDecode
   pointer a: size=16 writesThrough=false captured=false
   pointer tokens: size=0 writesThrough=false captured=false
   stackSites=0 stackLocals=0

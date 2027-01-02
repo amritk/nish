@@ -11,8 +11,8 @@ struct Style (class) size=8 align=8
 struct Pair (interface) size=8 align=8
   field k: string index=0 offset=0
 function relabel(n: i32): i32 -> @relabel
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
-  calls: nish_str_concat nish_str_from_i32
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=true freshThis=false sharedWrite=false
+  calls: nish_arena_mark nish_arena_release nish_str_concat nish_str_from_i32
   stackSites=0 stackLocals=0
   local +0:7 s: string (let)
 function fixed(n: i32): i32 -> @fixed
@@ -21,9 +21,9 @@ function fixed(n: i32): i32 -> @fixed
   stackSites=0 stackLocals=0
   local +0:9 s: string (const)
 function scoped(n: i32): i32 -> @scoped
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=true freshThis=false sharedWrite=true
   sharedWrite: via nish_arena_release
-  calls: nish_arena_release nish_str_concat nish_str_from_i32
+  calls: nish_arena_mark nish_arena_release nish_str_concat nish_str_from_i32
   stackSites=0 stackLocals=0
   local +0:9 a: i64 (const)
   local +1:7 s: string (let)
@@ -33,14 +33,14 @@ function pick(n: i32): i32 -> @pick
   stackSites=2 stackLocals=0
   local +0:7 r: Result<i32, string> (let)
 function outer(n: i32): i32 -> @outer
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=false
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
   escaping: n
-  calls: nish_arena_mark nish_arena_release nish_panic_overflow relabel
+  calls: nish_panic_overflow relabel
   stackSites=0 stackLocals=0
   callee +0:32 relabel -> @relabel
 function tally(n: i32): i32 -> @tally
-  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
-  calls: nish_array_grow nish_str_from_i32
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=true freshThis=false sharedWrite=false
+  calls: nish_arena_mark nish_arena_release nish_array_grow nish_str_from_i32
   stackSites=1 stackLocals=1
   local +0:9 xs: string[] (const)
 function prepare(s: Setup): void -> @prepare
@@ -71,9 +71,9 @@ function saysNo(value: string | null): boolean -> @saysNo
   stackSites=0 stackLocals=0
   callee +0:69 isNo -> @isNo
 function envSaysNo(name: string): boolean -> @envSaysNo
-  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=true freshThis=false sharedWrite=true
   sharedWrite: via nish_getenv
-  calls: nish_getenv saysNo
+  calls: nish_arena_mark nish_arena_release nish_getenv saysNo
   stackSites=0 stackLocals=0
   callee +0:46 saysNo -> @saysNo
 function argc(argv: string[]): i32 -> @argc
@@ -81,8 +81,8 @@ function argc(argv: string[]): i32 -> @argc
   pointer argv: size=0 writesThrough=false captured=false
   stackSites=0 stackLocals=0
 function listed(n: i32): i32 -> @listed
-  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
-  calls: argc nish_str_from_i32
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=true freshThis=false sharedWrite=false
+  calls: argc nish_arena_mark nish_arena_release nish_str_from_i32
   stackSites=1 stackLocals=0
   callee +0:33 argc -> @argc
 function keyLength(p: Pair): i32 -> @keyLength
@@ -90,17 +90,17 @@ function keyLength(p: Pair): i32 -> @keyLength
   pointer p: size=8 writesThrough=false captured=false
   stackSites=0 stackLocals=0
 function paired(n: i32): i32 -> @paired
-  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
-  calls: keyLength nish_str_from_i32
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=true freshThis=false sharedWrite=false
+  calls: keyLength nish_arena_mark nish_arena_release nish_str_from_i32
   stackSites=1 stackLocals=0
   callee +0:33 keyLength -> @keyLength
 function joined(n: i32): i32 -> @joined
-  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
-  calls: nish_alloc_struct nish_str_from_i32
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=true freshThis=false sharedWrite=false
+  calls: nish_alloc_struct nish_arena_mark nish_arena_release nish_str_from_i32
   stackSites=1 stackLocals=0
 function keepDeep(n: i32): i32 -> @keepDeep
-  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
-  calls: nish_array_grow nish_str_from_i32
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=true freshThis=false sharedWrite=false
+  calls: nish_arena_mark nish_arena_release nish_array_grow nish_str_from_i32
   stackSites=1 stackLocals=1
   local +0:9 xs: string[] (const)
 function keepVia(n: i32): string -> @keepVia

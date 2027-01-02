@@ -16,9 +16,9 @@ function total(s: string): i64 -> @total
   local +1:12 i: i32 (let)
   callee +3:17 strlen -> @strlen
 function main(): i32 -> @nish_main [exported entry]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=true
   sharedWrite: via total
-  calls: nish_print nish_str_concat nish_str_from_i32 nish_str_from_i64 total
+  calls: nish_arena_mark nish_arena_release nish_print nish_str_concat nish_str_from_i32 nish_str_from_i64 total
   stackSites=0 stackLocals=0
   local +0:9 word: string (const)
   local +1:9 sum: i64 (const)

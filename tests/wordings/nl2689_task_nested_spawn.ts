@@ -7,18 +7,18 @@ class Box {
   n: i32 = 0
 }
 
-async function inner(box: Box): Promise<void> {
+const inner = async (box: Box): Promise<void> => {
   await sleep(1)
   console.log(`${box.n}`)
-}
+};
 
-async function outer(n: i32): Promise<void> {
+const outer = async (n: i32): Promise<void> => {
   const box = new Box()
   box.n = n
   spawn(inner(box))
-}
+};
 
-export async function main(): Promise<i32> {
+export const main = async (): Promise<i32> => {
   spawn(outer(3))
   return 0
-}
+};

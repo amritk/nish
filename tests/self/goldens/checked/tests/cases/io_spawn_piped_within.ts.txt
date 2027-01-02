@@ -7,9 +7,9 @@ function prompt(start: i64): boolean -> @prompt
   calls: nish_monotonic_nanos nish_panic_overflow
   stackSites=0 stackLocals=0
 function main(): i32 -> @nish_main [exported entry]
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=true
   sharedWrite: via nish_monotonic_nanos
-  calls: nish_array_grow nish_monotonic_nanos nish_panic_slice nish_print nish_spawn_piped_within nish_str_concat nish_str_from_i32 nish_str_new prompt
+  calls: nish_arena_mark nish_arena_release nish_array_grow nish_monotonic_nanos nish_panic_slice nish_print nish_spawn_piped_within nish_str_concat nish_str_from_i32 nish_str_new prompt
   stackSites=0 stackLocals=0
   local +0:9 none: u8[] (const)
   local +1:9 out: u8[] (const)

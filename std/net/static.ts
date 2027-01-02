@@ -14,9 +14,7 @@
  *     const files = new StaticFiles("./public", new StaticLimits())
  *     // per request:
  *     case ASSETS: {
- *       const start = r.tryParamStart(0)
- *       const end = r.tryParamEnd(0)
- *       const sent: i32 = start.isErr() || end.isErr() ? STATIC_NOT_FOUND : files.serve(server, r, start.value, end.value)
+ *       const sent: i32 = files.serve(server, r, r.paramStart(0), r.paramEnd(0))
  *       if (sent === STATIC_NOT_FOUND) server.empty(r, 404)
  *     }
  *
@@ -26,14 +24,15 @@
  * refused) and splits it on `/`. A segment that is empty (`a//b`), `.`, `..`
  * or any other name that starts with a dot, or that holds a backslash or a
  * control byte, refuses the whole path. What is left is joined under the
- * root and resolved with `realpathSync`, and a result that is not the root's
- * own real path or under it is refused too, so a symbolic link that leads
- * out is not followed out. A refused path answers `STATIC_NOT_FOUND` with
+ * root's real path and opened with `fileOpenNoLinks`, which refuses a path
+ * that holds a symbolic link anywhere; a path it refuses is resolved with
+ * `realpathSync`, and a result that is not under the root is refused too, so a
+ * symbolic link that leads out is not followed out. A refused path answers `STATIC_NOT_FOUND` with
  * `refused` set; the program answers it, as it answers a missing file.
  *
  * **The cache follows the disk.** Each file of at most
  * `StaticLimits.maxCachedBytes` is kept in one of `maxEntries` slots, keyed
- * by its decoded path and its coding; every request stats the file again, and
+ * by its decoded path and its coding; every request opens the file again, and
  * a slot whose modification time or size differs is read again before it is
  * sent. A larger file is read from disk for each request, a chunk at a time.
  * Nothing is cached by URL, and no response is cached.
@@ -167,6 +166,39 @@ const staticSub = (a: i32, b: i32): i32 => toI32(toI64(a) - toI64(b))
 
 /** What `staticValue` gives for an index the handler has no span for. */
 const STATIC_NO_SPAN: i32 = -2
+
+/** `openServed`: nothing has the name, or the file cannot be sent. @internal */
+const STATIC_ABSENT: i32 = -1
+
+/** `openServed`: no answer for this name, so the path is resolved and checked. @internal */
+const STATIC_UNSURE: i32 = -2
+
+/** `openServed`: this system has no such call, or a filter refuses it. @internal */
+const STATIC_NO_CALL: i32 = -3
+
+/**
+ * Opens `path` when no part of it is a symbolic link: its descriptor,
+ * `STATIC_ABSENT`, `STATIC_NO_CALL`, or `STATIC_UNSURE` for everything else (a
+ * link, a directory, a file it may not read).
+ *
+ * `path` is the root's real path and segments none of which is empty, `.` or
+ * `..`, so with no link anywhere in it the string is the file's real path, and
+ * the system decides that in the same call that opens the file.
+ * @internal
+ */
+const openServed = (path: string): i32 => {
+  const opened = fileOpenNoLinks(path)
+  if (opened.ok) {
+    return opened.value
+  }
+  // The errno: 2 (no such file) and 20 (a file where a directory is named)
+  // settle it; 38 is a system without the call, and 1 a filter that refuses it.
+  const errno: i32 = opened.error
+  if (errno === 2 || errno === 20) {
+    return STATIC_ABSENT
+  }
+  return errno === 38 || errno === 1 ? STATIC_NO_CALL : STATIC_UNSURE
+}
 
 /**
  * Field `i`'s value start (`start`) or end in `r.head`, -1 for an absent field
@@ -694,6 +726,8 @@ export class StaticFiles {
   private limits: StaticLimits
   /** Whether the last `serve` that answered `STATIC_NOT_FOUND` refused the path rather than missing the file. */
   refused: boolean = false
+  /** Whether the last name `staticFile` looked up leads out of the root. @internal */
+  outside: boolean = false
   /** The status the last `serve` sent, or 0 when it sent none. */
   status: i32 = 0
 
@@ -1162,7 +1196,6 @@ export class StaticFiles {
       return STATIC_NOT_FOUND
     }
     this.pathLength = m
-    const base: string = this.under + String.fromBytes(path, 0, m)
     let mtime: f64 = 0
     let fd: i32 = -1
     this.coding = StaticCoding.Identity
@@ -1173,50 +1206,33 @@ export class StaticFiles {
         const coding: StaticCoding = (pass === 0) === brFirst ? StaticCoding.Br : StaticCoding.Gzip
         const q: i32 = coding === StaticCoding.Br ? this.qBr : this.qGzip
         if (this.coding === StaticCoding.Identity && q > 0 && q >= this.qIdentity) {
-          const sibling: string = realpathSync(base + (coding === StaticCoding.Br ? ".br" : ".gz")).unwrapOr(
-            ""
-          )
-          if (sibling.length > 0 && sibling.startsWith(this.under)) {
-            const otherTime: f64 = statMtimeSync(sibling).unwrapOr(toF64(0))
-            const other: i32 = fileOpen(sibling).unwrapOr(toI32(-1))
-            if (other >= 0) {
-              fd = other
-              mtime = otherTime
-              this.coding = coding
-            }
+          const other: i32 = this.staticFile(coding === StaticCoding.Br ? ".br" : ".gz")
+          if (other >= 0) {
+            fd = other
+            mtime = this.mtime
+            this.coding = coding
           }
         }
       }
     }
-    // The file is resolved after its siblings, so that no work on them comes
+    // The file is opened after its siblings, so that no work on them comes
     // between the check of its path and the open.
-    const real: string = realpathSync(base).unwrapOr("")
-    const inside: boolean = real.startsWith(this.under)
-    if (fd >= 0) {
+    const own: i32 = this.staticFile("")
+    this.refused = this.outside
+    if (own < 0) {
       // A sibling only stands in for a file that could be sent itself: not for
       // one that leads out of the root, is a directory, or cannot be opened.
-      const own: i32 = inside ? fileOpen(real).unwrapOr(toI32(-1)) : -1
-      if (own < 0) {
+      if (fd >= 0) {
         fileClose(fd).isOk()
-        fd = -1
         this.coding = StaticCoding.Identity
-      } else {
-        fileClose(own).isOk()
       }
-    }
-    if (!inside) {
-      this.refused = real.length > 0
       return STATIC_NOT_FOUND
     }
-    if (fd < 0) {
-      // The time is read before the file is opened, as for a sibling above: a
-      // file renamed over it in between is then served once under the older
-      // time, and the next request sees the newer one, never the reverse.
-      mtime = statMtimeSync(real).unwrapOr(toF64(0))
-      fd = fileOpen(real).unwrapOr(toI32(-1))
-      if (fd < 0) {
-        return STATIC_NOT_FOUND
-      }
+    if (fd >= 0) {
+      fileClose(own).isOk()
+    } else {
+      fd = own
+      mtime = this.mtime
     }
     this.fd = fd
     this.size = fileSize(fd).unwrapOr(toI64(-1))
@@ -1227,6 +1243,50 @@ export class StaticFiles {
       return STATIC_NOT_FOUND
     }
     return 0
+  }
+
+  /**
+   * Opens the file the checked path, with `suffix` after it, leads to when
+   * that is inside the root: its descriptor, with its modification time in
+   * `mtime`, or -1, with `outside` set when it leads out of the root.
+   *
+   * A name with a link in it is resolved, and the path that gives is opened by
+   * the same call that follows no link: it was free of links when it was
+   * resolved, so a link there now was put there since, and the file is not
+   * sent. Only where the system has no such call is the path opened by name.
+   * @internal Called by `staticResolve`.
+   */
+  staticFile(suffix: string): i32 {
+    this.outside = false
+    this.mtime = 0
+    const length: i32 = this.pathLength
+    if (length < 0 || length > toI32(this.path.length)) {
+      return -1
+    }
+    const name: string = this.under + String.fromBytes(this.path, 0, length) + suffix
+    let fd: i32 = openServed(name)
+    if (fd === STATIC_UNSURE || fd === STATIC_NO_CALL) {
+      const real: string = realpathSync(name).unwrapOr("")
+      if (!real.startsWith(this.under)) {
+        this.outside = real.length > 0
+        return -1
+      }
+      if (fd === STATIC_UNSURE) {
+        fd = openServed(real)
+      }
+      if (fd === STATIC_NO_CALL) {
+        // The time is read before the file is opened: a file renamed over it in
+        // between is then served once under the older time, and the next request
+        // sees the newer one, never the reverse.
+        this.mtime = statMtimeSync(real).unwrapOr(toF64(0))
+        return fileOpen(real).unwrapOr(toI32(-1))
+      }
+    }
+    if (fd < 0) {
+      return -1
+    }
+    this.mtime = fileMtime(fd).unwrapOr(toF64(0))
+    return fd
   }
 
   /**

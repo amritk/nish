@@ -135,7 +135,7 @@ consecutive-loads std/net/quic-datagram.ts 1
 consecutive-loads std/net/quic-listener.ts 5
 consecutive-loads std/net/quic-packet.ts 1
 consecutive-loads std/net/quic-recovery.ts 4
-consecutive-loads std/net/quic-stream.ts 11
+consecutive-loads std/net/quic-stream.ts 9
 consecutive-loads std/net/quic.ts 10
 consecutive-loads std/net/serve.ts 21
 consecutive-loads std/net/static.ts 3
@@ -370,7 +370,7 @@ stem-prefix std/json-pointer.ts 7
 stem-prefix std/json-tokenizer.ts 22
 stem-prefix std/json-typed.ts 4
 stem-prefix std/json-value.ts 9
-stem-prefix std/json.ts 38
+stem-prefix std/json.ts 37
 stem-prefix std/net/buffer-pool.ts 1
 stem-prefix std/net/dns-config.ts 13
 stem-prefix std/net/dns-message.ts 7

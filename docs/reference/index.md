@@ -44,7 +44,7 @@ Terminal output and input, a step's input with no terminal, and command-line par
 
 <scalar-card title="Graphics and sound" icon="phosphor/regular/paint-brush" href="#graphics-and-sound">
 
-Drawing into a frame of pixels and making short sounds: 81 modules.
+Drawing into a frame of pixels and making short sounds: 85 modules.
 
 </scalar-card>
 
@@ -204,6 +204,7 @@ Every field Nish reads in `package.json`, and the capability lockfile it writes.
 | [`nish/gfx/image`](gfx/image.md) | Images made from pixels the program holds, for any pass or mesh draw to sample: textures, masks, a glyph atlas. |
 | [`nish/gfx/input`](gfx/input.md) | What a `nish/gfx` game reads from its player each step: keys and the mouse as `nish/input`'s `StepInput`, and the touches, gamepads, window size and quit request beside them. |
 | [`nish/gfx/mat4`](gfx/mat4.md) | 4x4 matrices for a 3D camera, in arrays the caller owns. |
+| [`nish/gfx/merge`](gfx/merge.md) | Many shapes folded into one mesh, each copy with a place and colours of its own, so that a house, a tree or a whole street is one draw. |
 | [`nish/gfx/mesh`](gfx/mesh.md) | Indexed meshes, drawn many at a time: a shader with a vertex layout, meshes the GPU holds, and one buffer of instances. |
 | [`nish/gfx/noise`](gfx/noise.md) | The pattern `WGSL_NOISE` draws, worked out by the program. |
 | [`nish/gfx/pass`](gfx/pass.md) | A game's own render passes: WGSL shaders it writes, targets it draws them into, and the post chain that turns the scene into the picture the window shows. |
@@ -214,9 +215,11 @@ Every field Nish reads in `package.json`, and the capability lockfile it writes.
 | [`nish/gfx/scale`](gfx/scale.md) | The dynamic-resolution controller: the internal scale a game draws at, so a frame that runs long draws fewer pixels until it fits. |
 | [`nish/gfx/shapes`](gfx/shapes.md) | The shapes a scene starts from: a box, a plane, a sphere, a cylinder, a cone and a torus, ready for `gfxMesh`. |
 | [`nish/gfx/skin`](gfx/skin.md) | Characters that move on a skeleton: one mesh drawn many times in one draw, each copy in a pose of its own. |
+| [`nish/gfx/solids`](gfx/solids.md) | The shapes a game needs beyond those of `nish/gfx/shapes`: an open cylinder, part of a torus, a capsule, an outline spun round, a ball of triangles that may be lumpy, an outline with thickness, an outline alone and a flat ring. |
 | [`nish/gfx/sprite`](gfx/sprite.md) | 2D sprites for a `nish/gfx` game: a `SpriteBatch` a `draw` hook fills each frame, the `Camera2D` it sees the world through, and the `TextureAtlas` that names rectangles of one texture. |
 | [`nish/gfx/stream`](gfx/stream.md) | Live stereo sound a `nish/gfx` game computes while it runs. |
 | [`nish/gfx/stream.wasm32`](gfx/stream.wasm32.md) |  |
+| [`nish/gfx/text`](gfx/text.md) | The clipboard, and what a keyboard writes: the characters of a key, a word an input method made of many keys, and a text that was pasted. |
 | [`nish/gfx/texture`](gfx/texture.md) | The textures a `nish/gfx` game's sprites sample: RGBA pixels it hands over once, by number afterwards. |
 | [`nish/gfx/touch`](gfx/touch.md) | Touch controls a `nish/gfx` game reads from `GfxInput.touches` each step: a floating stick, a two-finger pinch, and a one-finger drag with its tap and long press. |
 | [`nish/gfx/wgsl`](gfx/wgsl.md) | WGSL functions a program joins in front of its own shader. |
@@ -266,6 +269,7 @@ Every field Nish reads in `package.json`, and the capability lockfile it writes.
 | [`nish/ui/paint-cpu`](ui/paint-cpu.md) | Draws a `nish/ui/display-list` into a `nish/term-pixels` `Framebuffer`, with no GPU. |
 | [`nish/ui/paint`](ui/paint.md) | Turns a `nish/ui/node` tree into a `nish/ui/display-list`, and works out which parts of the window a frame changed. |
 | [`nish/ui/scroll`](ui/scroll.md) | A view onto a node that is larger than its place. |
+| [`nish/ui/text-input`](ui/text-input.md) | A field a person types text into, on one line or on several. |
 | [`nish/ui/text`](ui/text.md) | Text in a font of your own: which glyphs a text is, where each one goes, and where its lines break. |
 | [`nish/ui/theme`](ui/theme.md) | How an interface looks, as one value. |
 | [`nish/ui/tokens`](ui/tokens.md) | `nish/ui/tokens` reads a design token file into a `Theme`: JSON in the format of the Design Tokens Community Group (DTCG), Format Module 2025.10. |

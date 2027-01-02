@@ -29,9 +29,9 @@ function Queue.flush(this: Queue): void -> @Queue.flush [method]
   local -6:11 start: i32 (const)
   local -5:11 end: i32 (const)
 function main(): i32 -> @nish_main [exported entry]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=true
   sharedWrite: via window
-  calls: Queue.constructor Queue.flush window
+  calls: Queue.constructor Queue.flush nish_arena_mark nish_arena_release window
   stackSites=1 stackLocals=1
   local +0:9 b: u8[] (const)
   callee +1:3 window -> @window

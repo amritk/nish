@@ -26,9 +26,9 @@ function again(s: Dyn<Shape>, n: i32): i32 -> @again
   callee +0:12 $dyn.0.Shape.id.0 -> @$dyn.0.Shape.id.0
   callee +2:10 again -> @again
 function pick(n: i32): i32 -> @pick
-  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=true freshThis=false sharedWrite=false
   escaping: n
-  calls: $dyn.0.Shape.id.0 nish_alloc_struct
+  calls: $dyn.0.Shape.id.0 nish_alloc_struct nish_arena_mark nish_arena_release
   stackSites=0 stackLocals=0
   local +0:7 s: Dyn<Shape> (let)
   callee +4:10 $dyn.0.Shape.id.0 -> @$dyn.0.Shape.id.0

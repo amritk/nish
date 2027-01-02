@@ -516,9 +516,9 @@ function arenaRunSounds(): void -> @arenaRunSounds [exported]
   callee +2:21 explodeSound -> @explodeSound
   callee +3:21 waveSound -> @waveSound
 function arenaRunSetup(): void -> @arenaRunSetup [exported]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=true freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via arenaDrawSetup
-  calls: arenaDrawSetup arenaRunSounds nish.gfxTextureCount nish_arena_mark nish_arena_release
+  calls: arenaDrawSetup arenaRunSounds nish.gfxTextureCount
   stackSites=0 stackLocals=0
   local +0:9 textures: i32 (const)
   callee +0:25 gfxTextureCount -> @nish.gfxTextureCount
@@ -572,10 +572,10 @@ function arenaRunTickOnce(_seconds: f64): void -> @arenaRunTickOnce [exported]
   stackSites=0 stackLocals=0
   callee +0:3 arenaRunTick -> @arenaRunTick
 function arenaRunFrame(alpha: f64): void -> @arenaRunFrame [exported]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=true freshThis=false sharedWrite=true
   sharedWrite: via demoFrame
   escaping: alpha
-  calls: arenaFrame demoFrame demoFrameEnd demoHeight demoWidth hudDraw nish.Camera2D.constructor nish.SpriteBatch.constructor nish.SpriteBatch.end nish_alloc_struct
+  calls: arenaFrame demoFrame demoFrameEnd demoHeight demoWidth hudDraw nish.Camera2D.constructor nish.SpriteBatch.constructor nish.SpriteBatch.end nish_alloc_struct nish_arena_mark nish_arena_release
   stackSites=1 stackLocals=1
   callee +0:3 demoFrame -> @demoFrame
   local +1:9 batch: SpriteBatch (const)

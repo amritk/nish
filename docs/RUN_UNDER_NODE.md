@@ -49,7 +49,7 @@ is — the language has `import`/`export` and no CommonJS at all. This package i
 `"type": "module"`, so an in-tree `.ts` is read that way and
 `examples/nbody.ts` imports cleanly from the repository root. Under a package
 that says `"type": "commonjs"`, Node reads a `.ts` as
-CommonJS and `export function main` is a syntax error before type stripping
+CommonJS and `export const main` is a syntax error before type stripping
 ever runs; put the program under a directory whose `package.json` says
 `{ "type": "module" }`, or give it an `.mts` extension.
 
@@ -88,7 +88,10 @@ clocks. The command lines above stay as they are.
   127 is the divergence `fromCharCode` already has
 - `statMtimeSync` — `Ok` of `fs.statSync(path).mtimeMs`, which is the native
   arithmetic exactly, so the digits agree, or `Err` of the errno Node's throw
-  carries
+  carries; `fileMtime` is the same over `fs.fstatSync(fd)`
+- `fileOpenNoLinks` — `Err(38)` for every path, since Node
+  has no open that refuses a link in the middle of a path: a program takes its
+  fallback there, as it does on macOS
 - `crypto.getRandomValues` — Node's own takes only a typed array, so the
   prelude replaces it on Node's `crypto` with one that fills a plain array too
   (through a `Uint8Array`) and answers `Err(22)` past 65,536 bytes, as the

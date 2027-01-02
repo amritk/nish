@@ -11,29 +11,29 @@ struct Named (class) size=8 align=8
   field label: string index=0 offset=0
   constructor -> @Named.constructor
 function Leaky.constructor(this: Leaky, k: i32): void -> @Leaky.constructor [constructor]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=true sharedWrite=false
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=true freshThis=true sharedWrite=false
   escaping: k
-  calls: nish_str_concat nish_str_from_i32
+  calls: nish_arena_mark nish_arena_release nish_str_concat nish_str_from_i32
   pointer this: size=4 writesThrough=true captured=false
   stackSites=0 stackLocals=0
   local +0:9 s: string (let)
 function bracketed(): i32 -> @bracketed
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=true freshThis=false sharedWrite=true
   sharedWrite: via nish_arena_release
-  calls: nish_arena_release nish_str_concat
+  calls: nish_arena_mark nish_arena_release nish_str_concat
   stackSites=0 stackLocals=0
   local +0:9 a: i64 (const)
   local +1:7 s: string (let)
 function scopedOnly(n: i32): i32 -> @scopedOnly
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
-  calls: nish_arena_release nish_panic_overflow nish_str_concat nish_str_from_i32
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=false
+  calls: nish_arena_mark nish_arena_release nish_panic_overflow nish_str_concat nish_str_from_i32
   stackSites=0 stackLocals=0
   local +0:7 total: i32 (let)
   local +1:12 i: i32 (let)
   local +2:9 s: string (let)
 function plain(n: i32): i32 -> @plain
-  facts: effect=write willReturn=true hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
-  calls: nish_array_grow nish_str_from_i32
+  facts: effect=write willReturn=true hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=true freshThis=false sharedWrite=false
+  calls: nish_arena_mark nish_arena_release nish_array_grow nish_str_from_i32
   stackSites=1 stackLocals=1
   local +0:9 held: string[] (const)
   local +1:12 i: i32 (let)
@@ -49,15 +49,15 @@ function label(x: i32): string -> @label
   calls: nish_str_concat nish_str_from_i32
   stackSites=0 stackLocals=0
 function both(): i32 -> @both
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
-  calls: lastOf$fn.5.fixed lastOf$fn.5.label nish_panic_overflow nish_str_from_i32
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=false
+  calls: lastOf$fn.5.fixed lastOf$fn.5.label nish_arena_mark nish_arena_release nish_panic_overflow nish_str_from_i32
   stackSites=0 stackLocals=0
   local +0:9 head: string (const)
   callee +0:19 lastOf<fixed> -> @lastOf$fn.5.fixed
   callee +1:24 lastOf<label> -> @lastOf$fn.5.label
 function leaker(k: i32): i32 -> @leaker
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
-  calls: nish_str_concat nish_str_from_i32
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=true freshThis=false sharedWrite=false
+  calls: nish_arena_mark nish_arena_release nish_str_concat nish_str_from_i32
   stackSites=0 stackLocals=0
   local +0:7 s: string (let)
 function middle(k: i32): i32 -> @middle
@@ -68,16 +68,16 @@ function middle(k: i32): i32 -> @middle
   local +0:9 t: string (const)
   callee +1:21 leaker -> @leaker
 function outer(k: i32): i32 -> @outer
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=false
   escaping: k
-  calls: middle nish_panic_overflow nish_str_concat nish_str_from_i32
+  calls: middle nish_arena_mark nish_arena_release nish_panic_overflow nish_str_concat nish_str_from_i32
   stackSites=0 stackLocals=0
   local +0:9 u: string (const)
   callee +1:21 middle -> @middle
 function count(s: string): i32 -> @count
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=false
   escaping: s
-  calls: nish_panic_overflow nish_str_concat
+  calls: nish_arena_mark nish_arena_release nish_panic_overflow nish_str_concat
   stackSites=1 stackLocals=0
   local +0:7 n: i32 (let)
   local +1:14 ch: string (const)
@@ -87,8 +87,8 @@ function Point.constructor(this: Point, x: i32): void -> @Point.constructor [con
   pointer this: size=4 writesThrough=true captured=false
   stackSites=0 stackLocals=0
 function moved(): i32 -> @moved
-  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
-  calls: Point.constructor nish_alloc_struct
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=true freshThis=false sharedWrite=false
+  calls: Point.constructor nish_alloc_struct nish_arena_mark nish_arena_release
   stackSites=0 stackLocals=0
   local +0:7 p: Point (let)
   callee +0:11 new Point -> @Point.constructor
@@ -102,22 +102,22 @@ function recur(k: i32): i32 -> @recur
   callee +2:12 recur -> @recur
   callee +4:21 leaker -> @leaker
 function viaRecur(k: i32): i32 -> @viaRecur
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=false
   escaping: k
-  calls: nish_panic_overflow nish_str_concat nish_str_from_i32 recur
+  calls: nish_arena_mark nish_arena_release nish_panic_overflow nish_str_concat nish_str_from_i32 recur
   stackSites=0 stackLocals=0
   local +0:9 w: string (const)
   callee +1:21 recur -> @recur
 function marked(k: i32): i32 -> @marked
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
-  calls: nish_arena_mark nish_panic_overflow nish_str_concat nish_str_from_i32
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=false
+  calls: nish_arena_mark nish_arena_release nish_panic_overflow nish_str_concat nish_str_from_i32
   stackSites=0 stackLocals=0
   local +0:9 m: i64 (const)
   local +1:7 s: string (let)
 function own(k: i32): i32 -> @own
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=false
   escaping: k
-  calls: middle nish_panic_overflow nish_str_concat nish_str_from_i32
+  calls: middle nish_arena_mark nish_arena_release nish_panic_overflow nish_str_concat nish_str_from_i32
   stackSites=0 stackLocals=0
   local +0:7 t: string (let)
   callee +2:10 middle -> @middle
@@ -171,8 +171,8 @@ function lastOf<label>(n: i32, g: void): i32 -> @lastOf$fn.5.label [instance]
   local +1:12 i: i32 (let)
   callee +2:12 label -> @label
 function each<twice>(n: i32, g: void): i32 -> @each$fn.5.twice [instance]
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
-  calls: nish_array_grow nish_str_from_i32 twice
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=false
+  calls: nish_arena_mark nish_arena_release nish_array_grow nish_str_from_i32 twice
   stackSites=1 stackLocals=1
   local +0:9 held: string[] (const)
   local +1:12 i: i32 (let)

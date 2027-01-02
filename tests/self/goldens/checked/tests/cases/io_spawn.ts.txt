@@ -9,10 +9,10 @@ function run(argv: string[]): i32 -> @run
   pointer argv: size=0 writesThrough=true captured=true
   stackSites=0 stackLocals=0
 function shell(script: string): i32 -> @shell
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=true freshThis=false sharedWrite=true
   sharedWrite: via run
   escaping: script
-  calls: run
+  calls: nish_arena_mark nish_arena_release run
   stackSites=0 stackLocals=0
   callee +0:10 run -> @run
 function main(): i32 -> @nish_main [exported entry]

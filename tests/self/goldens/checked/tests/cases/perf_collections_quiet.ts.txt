@@ -1003,9 +1003,9 @@ function sortedOnce(xs: i32[]): i32 -> @sortedOnce
   local -1:12 i: i32 (let)
   callee +2:3 sortWith<i32, (a, b) => ...> -> @nish.sortWith$i32$fn.17.sortedOnce$arrow0
 function resorted(xs: i32[]): i32 -> @resorted
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=true
   sharedWrite: via nish.sortWith$i32$fn.15.resorted$arrow0
-  calls: nish.sortWith$i32$fn.15.resorted$arrow0 nish_panic_index nish_panic_overflow
+  calls: nish.sortWith$i32$fn.15.resorted$arrow0 nish_arena_mark nish_arena_release nish_panic_index nish_panic_overflow
   pointer xs: size=0 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:7 n: i32 (let)

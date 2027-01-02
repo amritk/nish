@@ -1220,7 +1220,7 @@ export class Checker {
       // wrongly declares `main` is still checked as one that has it and the
       // reader gets every follow-on error at once (`tests/link/main_in_import`).
       if (!this.program.isEntry) {
-        this.ctx.error(stmt.children[0], "Only the entry module may declare `export function main`")
+        this.ctx.error(stmt.children[0], "Only the entry module may declare `export const main`")
       }
       markEntryMain(this.ctx, sig)
     }

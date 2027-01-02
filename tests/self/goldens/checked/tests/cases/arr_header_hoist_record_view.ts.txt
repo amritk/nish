@@ -23,9 +23,9 @@ function sum(c: C, rs: Rec[], short: Rec): i32 -> @sum
   local -4:7 t: i32 (let)
   local -3:7 i: i32 (let)
 function main(): i32 -> @nish_main [exported entry]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=true
   sharedWrite: via nish_print
-  calls: C.constructor nish_print nish_str_from_i32 sum
+  calls: C.constructor nish_arena_mark nish_arena_release nish_print nish_str_from_i32 sum
   stackSites=3 stackLocals=1
   local +0:9 rs: Rec[] (const)
   local +1:9 c: C (const)

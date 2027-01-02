@@ -1539,21 +1539,21 @@ function saysYes(value: string | null): boolean -> @nish.saysYes
   stackSites=0 stackLocals=0
   callee +0:91 isNo -> @nish.isNo
 function envSaysNo(name: string): boolean -> @nish.envSaysNo
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=true freshThis=false sharedWrite=true
   sharedWrite: via nish_getenv
-  calls: nish.saysNo nish_getenv
+  calls: nish.saysNo nish_arena_mark nish_arena_release nish_getenv
   stackSites=0 stackLocals=0
   callee +0:46 saysNo -> @nish.saysNo
 function envSaysYes(name: string): boolean -> @nish.envSaysYes
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=true freshThis=false sharedWrite=true
   sharedWrite: via nish_getenv
-  calls: nish.saysYes nish_getenv
+  calls: nish.saysYes nish_arena_mark nish_arena_release nish_getenv
   stackSites=0 stackLocals=0
   callee +0:47 saysYes -> @nish.saysYes
 function paletteOf(fd: i32): i32 -> @nish.paletteOf
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=true freshThis=false sharedWrite=true
   sharedWrite: via nish_spawn
-  calls: nish_spawn nish_str_concat nish_str_from_i32
+  calls: nish_arena_mark nish_arena_release nish_spawn nish_str_concat nish_str_from_i32
   stackSites=0 stackLocals=0
   local +0:9 tty: string (const)
   local +1:9 find: string (const)
@@ -1565,9 +1565,9 @@ function styleOfPalette(palette: i32): Style -> @nish.styleOfPalette
   callee +0:12 new Style -> @nish.Style.constructor
   callee +2:10 new Style -> @nish.Style.constructor
 function agentDriven(): boolean -> @nish.agentDriven [exported]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=true freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.envIsSet
-  calls: nish.envIsSet nish.envSaysNo nish.envSaysYes nish_arena_mark nish_arena_release
+  calls: nish.envIsSet nish.envSaysNo nish.envSaysYes
   stackSites=0 stackLocals=0
   callee +0:7 envIsSet -> @nish.envIsSet
   callee +1:13 envSaysNo -> @nish.envSaysNo

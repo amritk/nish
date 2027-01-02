@@ -387,9 +387,9 @@ function lookup(i: i32): i64 -> @lookup
   callee +13:19 newError -> @nish.newError
   callee +14:46 links -> @links
 function main(): i32 -> @nish_main [exported entry]
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=true
   sharedWrite: via nish_print
-  calls: lookup nish_panic_overflow nish_print nish_str_from_i64
+  calls: lookup nish_arena_mark nish_arena_release nish_panic_overflow nish_print nish_str_from_i64
   stackSites=0 stackLocals=0
   local +0:9 n: i32 (const)
   local +1:7 sum: i64 (let)

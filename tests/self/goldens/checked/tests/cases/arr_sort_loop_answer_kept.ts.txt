@@ -1498,9 +1498,9 @@ function HoldsAnswer.constructor(this: HoldsAnswer, xs: i32[]): void -> @HoldsAn
   local +0:11 ys: i32[] (const)
   callee +0:16 sortWith<i32, (a, b) => ...> -> @nish.sortWith$i32$fn.30.HoldsAnswer.constructor$arrow0
 function constructed(): i32 -> @constructed
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=true
   sharedWrite: via Holds.constructor
-  calls: Holds.constructor HoldsAnswer.constructor nish_alloc_struct nish_panic_index nish_panic_overflow
+  calls: Holds.constructor HoldsAnswer.constructor nish_alloc_struct nish_arena_mark nish_arena_release nish_panic_index nish_panic_overflow
   stackSites=0 stackLocals=0
   local +0:7 held: Holds (let)
   callee +0:14 new Holds -> @Holds.constructor
@@ -1524,8 +1524,8 @@ function either(kept: i32[], xs: i32[], own: boolean): i32[] -> @either
   local +0:9 ys: i32[] (const)
   callee +0:14 sortWith<i32, (a, b) => ...> -> @nish.sortWith$i32$fn.13.either$arrow0
 function eitherKept(): i32 -> @eitherKept
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
-  calls: either nish_panic_index nish_panic_overflow
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=false
+  calls: either nish_arena_mark nish_arena_release nish_panic_index nish_panic_overflow
   stackSites=0 stackLocals=0
   local +0:9 kept: i32[] (const)
   local +1:7 last: i32[] (let)
@@ -1632,9 +1632,9 @@ function shortest(lists: i32[][]): i32[] -> @shortest
   local +0:9 ys: i32[][] (const)
   callee +0:14 sortWith<i32[], (a, b) => ...> -> @nish.sortWith$arr.i32$fn.15.shortest$arrow0
 function elementKept(): void -> @elementKept
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=true
   sharedWrite: via nish_print
-  calls: Row.constructor least leastNamed longest nish_alloc_struct nish_panic_index nish_print nish_str_concat nish_str_from_i32 shortest
+  calls: Row.constructor least leastNamed longest nish_alloc_struct nish_arena_mark nish_arena_release nish_panic_index nish_print nish_str_concat nish_str_from_i32 shortest
   stackSites=4 stackLocals=4
   local +0:7 row: Row (let)
   callee +0:13 new Row -> @Row.constructor
@@ -1660,8 +1660,8 @@ function elementKept(): void -> @elementKept
   local +12:11 d: i32[] (const)
   callee +12:15 shortest -> @shortest
 function outside(): i32 -> @outside
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
-  calls: nish.sortWith$i32$fn.14.outside$arrow0 nish.sortWith$i32$fn.14.outside$arrow1 nish_array_grow nish_panic_index nish_panic_overflow
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=false
+  calls: nish.sortWith$i32$fn.14.outside$arrow0 nish.sortWith$i32$fn.14.outside$arrow1 nish_arena_mark nish_arena_release nish_array_grow nish_panic_index nish_panic_overflow
   stackSites=2 stackLocals=2
   local +0:9 out: i32[] (const)
   local +1:9 all: i32[][] (const)
@@ -1673,8 +1673,8 @@ function outside(): i32 -> @outside
   local +8:11 zs: i32[] (const)
   callee +9:14 sortWith<i32, (a, b) => ...> -> @nish.sortWith$i32$fn.14.outside$arrow1
 function reassigned(): i32 -> @reassigned
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
-  calls: nish.sortWith$i32$fn.17.reassigned$arrow0 nish_array_grow nish_panic_index nish_panic_overflow
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=false
+  calls: nish.sortWith$i32$fn.17.reassigned$arrow0 nish_arena_mark nish_arena_release nish_array_grow nish_panic_index nish_panic_overflow
   stackSites=1 stackLocals=1
   local +0:9 out: i32[] (const)
   local +1:7 sum: i32 (let)
@@ -1738,9 +1738,9 @@ function falling(xs: i32[]): i32[] -> @falling
   callee +0:10 sortWith<i32, (a, b) => ...> -> @nish.sortWith$i32$fn.14.falling$arrow1
   callee +0:10 sortWith<i32, (a, b) => ...> -> @nish.sortWith$i32$fn.14.falling$arrow0
 function handedOnKept(): i32 -> @handedOnKept
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=true
   sharedWrite: via shelve
-  calls: Shelf.constructor falling nish_panic_index nish_panic_overflow nish_print nish_str_concat nish_str_from_i32 passedBack shelve shelveNamed
+  calls: Shelf.constructor falling nish_arena_mark nish_arena_release nish_panic_index nish_panic_overflow nish_print nish_str_concat nish_str_from_i32 passedBack shelve shelveNamed
   stackSites=2 stackLocals=2
   local +0:9 one: Shelf (const)
   callee +0:15 new Shelf -> @Shelf.constructor

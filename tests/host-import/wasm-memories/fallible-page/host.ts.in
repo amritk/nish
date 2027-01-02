@@ -3,10 +3,8 @@ import type { HostHandle, i32 } from "nish"
 
 export type Shape = HostHandle<"shape">
 
-export function shapeOf(n: i32): Shape {
-  return (100 + n) as Shape
-}
+export const shapeOf = (n: i32): Shape => (100 + n) as Shape;
 
-export function say(s: string): void {
+export const say = (s: string): void => {
   console.log(`say ${JSON.stringify(s)}`)
-}
+};

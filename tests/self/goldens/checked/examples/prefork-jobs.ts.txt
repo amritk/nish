@@ -687,8 +687,8 @@ function preforkArgIs(args: string[], at: u32, flag: string): boolean -> @nish.p
   pointer args: size=0 writesThrough=true captured=false
   stackSites=0 stackLocals=0
 function preforkChannel(args: string[], at: i32): i32 -> @nish.preforkChannel
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
-  calls: llvm.fptosi.sat.i32.f64 nish.preforkDigits nish.preforkIndex nish_parse_number nish_str_at nish_str_index_of nish_str_index_of_from nish_str_new
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=true freshThis=false sharedWrite=false
+  calls: llvm.fptosi.sat.i32.f64 nish.preforkDigits nish.preforkIndex nish_arena_mark nish_arena_release nish_parse_number nish_str_at nish_str_index_of nish_str_index_of_from nish_str_new
   pointer args: size=0 writesThrough=false captured=false passedTo=nish.preforkIndex#0
   stackSites=0 stackLocals=0
   local +0:9 n: i32 (const)
@@ -701,20 +701,20 @@ function preforkChannel(args: string[], at: i32): i32 -> @nish.preforkChannel
   local +17:9 field: string (const)
   callee +18:10 preforkDigits -> @nish.preforkDigits
 function preforkSupervisorChannel(args: string[]): i32 -> @nish.preforkSupervisorChannel [exported]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=true freshThis=false sharedWrite=false
-  calls: nish.preforkChannel nish_arena_mark nish_arena_release
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
+  calls: nish.preforkChannel
   pointer args: size=0 writesThrough=false captured=false passedTo=nish.preforkChannel#0
   stackSites=0 stackLocals=0
   callee +0:66 preforkChannel -> @nish.preforkChannel
 function preforkServiceChannel(args: string[]): i32 -> @nish.preforkServiceChannel [exported]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=true freshThis=false sharedWrite=false
-  calls: nish.preforkChannel nish_arena_mark nish_arena_release
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
+  calls: nish.preforkChannel
   pointer args: size=0 writesThrough=false captured=false passedTo=nish.preforkChannel#0
   stackSites=0 stackLocals=0
   callee +0:63 preforkChannel -> @nish.preforkChannel
 function preforkServiceChannelOf(args: string[], index: i32): i32 -> @nish.preforkServiceChannelOf [exported]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=true freshThis=false sharedWrite=false
-  calls: nish.preforkChannel nish_arena_mark nish_arena_release
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
+  calls: nish.preforkChannel
   pointer args: size=0 writesThrough=false captured=false passedTo=nish.preforkChannel#0
   stackSites=0 stackLocals=0
   callee +0:42 preforkChannel -> @nish.preforkChannel

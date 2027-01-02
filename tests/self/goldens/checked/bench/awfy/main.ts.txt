@@ -34,10 +34,10 @@ function printUsage(): void -> @printUsage
   calls: nish_print
   stackSites=0 stackLocals=0
 function doRuns(name: string, numIterations: i32, innerIterations: i32): i64 -> @doRuns
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=true
   sharedWrite: via nish_monotonic_nanos
   escaping: innerIterations name
-  calls: innerBenchmarkLoop nish_monotonic_nanos nish_panic nish_panic_overflow nish_print nish_str_concat nish_str_from_i64
+  calls: innerBenchmarkLoop nish_arena_mark nish_arena_release nish_monotonic_nanos nish_panic nish_panic_overflow nish_print nish_str_concat nish_str_from_i64
   stackSites=0 stackLocals=0
   local +0:7 total: i64 (let)
   local +1:12 i: i32 (let)

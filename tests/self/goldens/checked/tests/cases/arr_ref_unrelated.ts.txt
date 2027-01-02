@@ -1579,9 +1579,9 @@ function collect(ps: P[]): i32 -> @collect
   local +0:9 out: P[] (const)
   local +1:9 r: P (const)
 function boxes(): i32 -> @boxes
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=true
   sharedWrite: +0:3
-  calls: nish_array_grow nish_panic_index nish_panic_overflow
+  calls: nish_arena_mark nish_arena_release nish_array_grow nish_panic_index nish_panic_overflow
   stackSites=4 stackLocals=3
   local -6:9 ps: P[] (const)
   local -5:9 qs: P[] (const)
@@ -1640,9 +1640,9 @@ function callbacks(): i32 -> @callbacks
   callee +5:3 forEach<P[], (row) => ...> -> @nish.forEach$arr.$P$fn.16.callbacks$arrow0
   callee +8:3 forEach<P[], (other) => ...> -> @nish.forEach$arr.$P$fn.16.callbacks$arrow1
 function readBack(): i32 -> @readBack
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=true
   sharedWrite: +0:5
-  calls: nish.forEach$arr.$P$fn.15.readBack$arrow0 nish.forEach$arr.$P$fn.15.readBack$arrow1 nish_array_grow nish_panic_index nish_panic_overflow
+  calls: nish.forEach$arr.$P$fn.15.readBack$arrow0 nish.forEach$arr.$P$fn.15.readBack$arrow1 nish_arena_mark nish_arena_release nish_array_grow nish_panic_index nish_panic_overflow
   stackSites=4 stackLocals=3
   local -12:9 next: P (const)
   local -11:9 held: P[] (const)
@@ -1743,9 +1743,9 @@ function causes(): i32 -> @causes
   callee -5:39 failureWithContext<Code> -> @nish.failureWithContext$en$Code
   local -1:9 r: P (const)
 function copies(): i32 -> @copies
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=true
   sharedWrite: +0:3
-  calls: nish_array_grow nish_panic_index nish_panic_overflow
+  calls: nish_arena_mark nish_arena_release nish_array_grow nish_panic_index nish_panic_overflow
   stackSites=6 stackLocals=5
   local -12:9 next: P (const)
   local -11:9 ps: P[] (const)

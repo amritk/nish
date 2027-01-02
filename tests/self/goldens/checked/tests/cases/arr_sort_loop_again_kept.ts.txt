@@ -1477,9 +1477,9 @@ function put(shelf: Shelf, xs: i32[]): void -> @put
   pointer xs: size=0 writesThrough=true captured=true
   stackSites=0 stackLocals=0
 function conciseKept(): void -> @conciseKept
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=true
   sharedWrite: via nish_print
-  calls: maybeSorted nish_panic_index nish_print nish_str_concat nish_str_from_i32 rising same
+  calls: maybeSorted nish_arena_mark nish_arena_release nish_panic_index nish_print nish_str_concat nish_str_from_i32 rising same
   stackSites=0 stackLocals=0
   local +0:7 one: i32[] (let)
   local +1:7 two: i32[] (let)
@@ -1492,9 +1492,9 @@ function conciseKept(): void -> @conciseKept
   callee +8:24 maybeSorted -> @maybeSorted
   callee +9:26 same -> @same
 function assignedBackKept(): void -> @assignedBackKept
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=true
   sharedWrite: via nish.sortWith$i32$fn.23.assignedBackKept$arrow0
-  calls: Shelf.constructor nish.sortWith$i32$fn.23.assignedBackKept$arrow0 nish.sortWith$i32$fn.23.assignedBackKept$arrow1 nish_array_grow nish_panic_index nish_print nish_str_concat nish_str_from_i32 put rising
+  calls: Shelf.constructor nish.sortWith$i32$fn.23.assignedBackKept$arrow0 nish.sortWith$i32$fn.23.assignedBackKept$arrow1 nish_arena_mark nish_arena_release nish_array_grow nish_panic_index nish_print nish_str_concat nish_str_from_i32 put rising
   stackSites=2 stackLocals=2
   local +0:7 last: i32[] (let)
   local +1:9 all: i32[][] (const)
@@ -1509,9 +1509,9 @@ function assignedBackKept(): void -> @assignedBackKept
   callee +11:10 sortWith<i32, (a, b) => ...> -> @nish.sortWith$i32$fn.23.assignedBackKept$arrow1
   callee +12:18 put -> @put
 function outerKept(): void -> @outerKept
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=true
   sharedWrite: via nish.sortWith$i32$fn.16.outerKept$arrow1
-  calls: nish.sortWith$i32$fn.16.outerKept$arrow0 nish.sortWith$i32$fn.16.outerKept$arrow1 nish_panic_index nish_print nish_str_concat nish_str_from_i32 same
+  calls: nish.sortWith$i32$fn.16.outerKept$arrow0 nish.sortWith$i32$fn.16.outerKept$arrow1 nish_arena_mark nish_arena_release nish_panic_index nish_print nish_str_concat nish_str_from_i32 same
   stackSites=0 stackLocals=0
   local +0:7 held: i32[] (let)
   local +1:7 best: i32[] (let)
@@ -1522,9 +1522,9 @@ function outerKept(): void -> @outerKept
   local +5:11 got: i32[] (const)
   callee +5:17 same -> @same
 function exchangedKept(): void -> @exchangedKept
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=true
   sharedWrite: via nish.sortWith$i32$fn.20.exchangedKept$arrow0
-  calls: nish.sortWith$i32$fn.20.exchangedKept$arrow0 nish_panic_index nish_print nish_str_concat nish_str_from_i32
+  calls: nish.sortWith$i32$fn.20.exchangedKept$arrow0 nish_arena_mark nish_arena_release nish_panic_index nish_print nish_str_concat nish_str_from_i32
   stackSites=0 stackLocals=0
   local +0:7 out: i32[] (let)
   local +1:12 i: i32 (let)
@@ -1553,9 +1553,9 @@ function shelveBack(shelf: Shelf, xs: i32[]): i32 -> @shelveBack
   callee +2:8 sortWith<i32, (a, b) => ...> -> @nish.sortWith$i32$fn.17.shelveBack$arrow1
   callee +4:3 put -> @put
 function insideKept(): void -> @insideKept
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=true
   sharedWrite: via back
-  calls: Shelf.constructor back nish_panic_index nish_print nish_str_concat nish_str_from_i32 shelveBack
+  calls: Shelf.constructor back nish_arena_mark nish_arena_release nish_panic_index nish_print nish_str_concat nish_str_from_i32 shelveBack
   stackSites=2 stackLocals=2
   local +0:7 last: i32[] (let)
   local +1:9 one: Shelf (const)
@@ -1650,9 +1650,9 @@ function shelvePicked(shelf: Shelf, xs: i32[], up: boolean): i32 -> @shelvePicke
   callee +0:46 sortWith<i32, (a, b) => ...> -> @nish.sortWith$i32$fn.19.shelvePicked$arrow1
   callee +1:3 put -> @put
 function pickedKept(): void -> @pickedKept
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=true
   sharedWrite: via shelvePicked
-  calls: Shelf.constructor nish_panic_index nish_print nish_str_concat nish_str_from_i32 picked shelvePicked
+  calls: Shelf.constructor nish_arena_mark nish_arena_release nish_panic_index nish_print nish_str_concat nish_str_from_i32 picked shelvePicked
   stackSites=3 stackLocals=3
   local +0:7 last: i32[] (let)
   local +1:9 up: Shelf (const)
@@ -1716,9 +1716,9 @@ function receiverKept(): void -> @receiverKept
   callee +2:17 new Tally -> @Tally.constructor
   callee +3:25 Tally.self -> @Tally.self
 function main(): i32 -> @nish_main [exported entry]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via conciseKept
-  calls: assignedBackKept chainedKept conciseKept exchangedKept insideKept madeKept nish_arena_mark nish_arena_release outerKept pickedKept receiverKept
+  calls: assignedBackKept chainedKept conciseKept exchangedKept insideKept madeKept outerKept pickedKept receiverKept
   stackSites=0 stackLocals=0
   callee +0:3 conciseKept -> @conciseKept
   callee +1:3 assignedBackKept -> @assignedBackKept

@@ -10,17 +10,17 @@ import { Tally } from "../net_http_fetch_tls/servers"
 import { Batch, arrived, ask, descriptors, one, said, small, timesIn, together } from "./batch"
 
 /** Fetches `from` to `from + 4` of `b`, one after another. */
-async function five(b: Batch, from: i32): Promise<i32> {
+const five = async (b: Batch, from: i32): Promise<i32> => {
   let n: i32 = 0
   for (let i: i32 = 0; i < 5; i += 1) {
     const v: i32 = await one(b, from + i)
     n += v
   }
   return n
-}
+};
 
 /** A cap of one stream: every fetch but one is in line, and each that ends hands the reading on. */
-async function lanes(t: Tally, single: string, pem: string): Promise<void> {
+const lanes = async (t: Tally, single: string, pem: string): Promise<void> => {
   const options: HttpOptions = trusting(pem)
   options.readTimeoutMs = 3000
   for (let round: i32 = 0; round < 3; round += 1) {
@@ -32,24 +32,24 @@ async function lanes(t: Tally, single: string, pem: string): Promise<void> {
     const done: i32 = p + q + r + s + u + v + w + x
     t.check(said(`${done} answered, by ${b.links()}`, done === 40 && b.links() === 1), `8 lanes of 5 fetches over one stream, round ${round}: all are answered, by one connection`)
   }
-}
+};
 
 /** Asks for `url` after `ms`. */
-async function after(ms: i32, url: string, options: HttpOptions): Promise<i32> {
+const after = async (ms: i32, url: string, options: HttpOptions): Promise<i32> => {
   await sleep(ms)
   await ask(url, options)
   return 0
-}
+};
 
 /** Closes `pool` after `ms`, then has the server answer what it holds. */
-async function closing(ms: i32, pool: FetchPool, url: string, options: HttpOptions): Promise<i32> {
+const closing = async (ms: i32, pool: FetchPool, url: string, options: HttpOptions): Promise<i32> => {
   await sleep(ms)
   pool.close()
   await ask(url, options)
   return 0
-}
+};
 
-async function replaced(t: Tally, narrow: string, pem: string): Promise<void> {
+const replaced = async (t: Tally, narrow: string, pem: string): Promise<void> => {
   const plain: HttpOptions = trusting(pem)
   const options: HttpOptions = trusting(pem)
   options.connectTimeoutMs = 1500
@@ -89,17 +89,17 @@ async function replaced(t: Tally, narrow: string, pem: string): Promise<void> {
   t.check(said(`${some} answered`, some === 2), "a connection that dies after its GOAWAY fails the 2 requests it had processed")
   t.check(arrived(sent, e, "/stay/", 4, 2), "and only the other 2 were sent again")
   await ask(`${narrow}/keep`, plain)
-}
+};
 
 /** Closes `pool` while another task connects for it, then makes the one fetch of `b`. */
-async function meanwhile(pool: FetchPool, b: Batch): Promise<i32> {
+const meanwhile = async (pool: FetchPool, b: Batch): Promise<i32> => {
   await sleep(0)
   pool.close()
   const v: i32 = await one(b, 0)
   return v
-}
+};
 
-async function closed(t: Tally, wide: string, options: HttpOptions): Promise<void> {
+const closed = async (t: Tally, wide: string, options: HttpOptions): Promise<void> => {
   const before: i32 = descriptors()
   const pool: FetchPool = new FetchPool()
   const early: Batch = new Batch(`${wide}/echo/`, options, pool)
@@ -112,14 +112,14 @@ async function closed(t: Tally, wide: string, options: HttpOptions): Promise<voi
   pool.close()
   const left: i32 = descriptors()
   t.check(said(`${before} descriptors, then ${left}`, before > 0 && before === left), "and neither leaves a descriptor open")
-}
+};
 
 /**
  * A task cancelled 900 ms after it sent a request nobody answers. Only a
  * spawned task can be cancelled, and it shares no pool, so it has its
  * own. `out` gets the code, and how many connections were idle before and after.
  */
-async function cut(out: i32[], wide: string, pem: string): Promise<void> {
+const cut = async (out: i32[], wide: string, pem: string): Promise<void> => {
   const options: HttpOptions = trusting(pem)
   options.readTimeoutMs = 0
   options.totalTimeoutMs = 1200
@@ -131,10 +131,10 @@ async function cut(out: i32[], wide: string, pem: string): Promise<void> {
   await together(mute, 1)
   out[0] = mute.codes[0]
   out[2] = pool.idle()
-}
+};
 
 /** A server that died without a word, and fetches that set no `readTimeoutMs`. */
-async function dead(t: Tally, wide: string, pem: string): Promise<void> {
+const dead = async (t: Tally, wide: string, pem: string): Promise<void> => {
   const options: HttpOptions = trusting(pem)
   options.readTimeoutMs = 0
   options.totalTimeoutMs = 600
@@ -153,17 +153,17 @@ async function dead(t: Tally, wide: string, pem: string): Promise<void> {
     await sleep(50)
   }
   t.check(said(`${seen[0]}, ${seen[1]} idle, then ${seen[2]}`, seen[0] === HTTP_E_CANCELLED && seen[1] === 1 && seen[2] === 0), "nor when the fetch it left unanswered was cancelled")
-}
+};
 
 /** Changes `options` after `ms`, then has the server send its GOAWAY. */
-async function meddle(ms: i32, options: HttpOptions, url: string, plain: HttpOptions): Promise<i32> {
+const meddle = async (ms: i32, options: HttpOptions, url: string, plain: HttpOptions): Promise<i32> => {
   await sleep(ms)
   options.rootsPemPath = "/nonexistent/roots.pem"
   await ask(url, plain)
   return 0
-}
+};
 
-async function snapshot(t: Tally, narrow: string, pem: string): Promise<void> {
+const snapshot = async (t: Tally, narrow: string, pem: string): Promise<void> => {
   const plain: HttpOptions = trusting(pem)
   const options: HttpOptions = trusting(pem)
   const pool: FetchPool = new FetchPool()
@@ -172,22 +172,22 @@ async function snapshot(t: Tally, narrow: string, pem: string): Promise<void> {
   const [done, _] = await awaitAll(together(b, 6), meddle(300, options, `${narrow}/goaway-0`, plain))
   t.check(said(`${done} answered: ${b.texts[5]}`, done === 6), "options changed while a fetch waits do not reach the connection it opens")
   await ask(`${narrow}/keep`, plain)
-}
+};
 
 /** Makes the fetch of `b`, then blocks the whole process for `ms`. */
-async function blocking(b: Batch, ms: i32): Promise<i32> {
+const blocking = async (b: Batch, ms: i32): Promise<i32> => {
   const v: i32 = await one(b, 0)
   const until: i64 = monotonicNanos() + toI64(ms) * toI64(1000000)
   while (monotonicNanos() < until) {}
   return v
-}
+};
 
 /**
  * One stream, and two fetches in line for it, woken together when it comes
  * free. The first has fields no HEADERS block can hold, so it is refused where
  * it stands, and its task then blocks past the deadline of the second.
  */
-async function overdue(t: Tally, single: string, pem: string): Promise<void> {
+const overdue = async (t: Tally, single: string, pem: string): Promise<void> => {
   const plain: HttpOptions = trusting(pem)
   const short: HttpOptions = trusting(pem)
   short.totalTimeoutMs = 500
@@ -210,10 +210,10 @@ async function overdue(t: Tally, single: string, pem: string): Promise<void> {
   const log: string = await ask(`${single}/log`, plain)
   t.check(said(`${large.codes[0]} ${queued.codes[0]}, ${log}`, held.codes[0] === HTTP_E_NONE && large.codes[0] !== HTTP_E_NONE && queued.codes[0] === HTTP_E_TOTAL_TIMEOUT && timesIn(log, "POST /queued/0") === 0), "a request whose turn comes after its totalTimeoutMs is not sent")
   await ask(`${single}/keep`, plain)
-}
+};
 
 /** Fetches in line behind ones that cannot open the connection: the port takes connections and says nothing. */
-async function unopened(t: Tally, pem: string): Promise<void> {
+const unopened = async (t: Tally, pem: string): Promise<void> => {
   const silent: i32 = tcpListen("127.0.0.1", 0, 16)
   const options: HttpOptions = trusting(pem)
   // The first gives up after 1000 ms and the second tries until 2000, so the
@@ -228,10 +228,10 @@ async function unopened(t: Tally, pem: string): Promise<void> {
   }
   t.check(said(b.texts.join(" | "), told === 4), "a fetch in line for a connection nobody could open says what stopped the one that tried")
   netClose(silent)
-}
+};
 
 /** A server that allows no stream and sends PINGs says nothing to a fetch in line. */
-async function barred(t: Tally, wide: string, pem: string): Promise<void> {
+const barred = async (t: Tally, wide: string, pem: string): Promise<void> => {
   const options: HttpOptions = trusting(pem)
   options.readTimeoutMs = 400
   options.totalTimeoutMs = 5000
@@ -241,7 +241,7 @@ async function barred(t: Tally, wide: string, pem: string): Promise<void> {
   const b: Batch = new Batch(`${wide}/echo/`, options, pool)
   await together(b, 1)
   t.check(said(`${b.codes[0]} ${b.texts[0]}`, b.codes[0] === HTTP_E_READ_TIMEOUT), "with no stream allowed, readTimeoutMs ends the wait of a fetch in line though PINGs arrive")
-}
+};
 
 /**
  * The fetch that waits for room to write is stopped while the server reads
@@ -249,7 +249,7 @@ async function barred(t: Tally, wide: string, pem: string): Promise<void> {
  * though the server says nothing that would wake it. The first to start is the
  * one waiting for room, and the server stops at the second's request.
  */
-async function unsent(t: Tally, roomy: string, pem: string): Promise<void> {
+const unsent = async (t: Tally, roomy: string, pem: string): Promise<void> => {
   const options: HttpOptions = trusting(pem)
   options.readTimeoutMs = 8000
   options.totalTimeoutMs = 60000
@@ -271,7 +271,7 @@ async function unsent(t: Tally, roomy: string, pem: string): Promise<void> {
   const ms: i32 = toI32((monotonicNanos() - began) / toI64(1000000))
   t.check(said(`${a.codes[0]} ${a.texts[0]}`, a.codes[0] === HTTP_E_TOTAL_TIMEOUT), "a POST whose server stops reading ends at its totalTimeoutMs")
   t.check(said(`${b.codes[0]} ${b.texts[0]} after ${ms} ms`, sent === 1 && b.links() === 1 && ms < 6000), "the POST beside it is sent whole once the server reads again")
-}
+};
 
 /** What the environment cannot show, as a process has one `https_proxy`: the same proxy, other credentials. */
 const proxies = (t: Tally, options: HttpOptions): void => {
@@ -287,7 +287,7 @@ const proxies = (t: Tally, options: HttpOptions): void => {
   t.check(apart, "a proxy's credentials are part of what a connection is shared under")
 }
 
-export async function edges(t: Tally, wide: string, narrow: string, single: string, roomy: string, pem: string): Promise<void> {
+export const edges = async (t: Tally, wide: string, narrow: string, single: string, roomy: string, pem: string): Promise<void> => {
   await lanes(t, single, pem)
   await replaced(t, narrow, pem)
   await closed(t, wide, trusting(pem))
@@ -298,4 +298,4 @@ export async function edges(t: Tally, wide: string, narrow: string, single: stri
   await unopened(t, pem)
   await unsent(t, roomy, pem)
   proxies(t, trusting(pem))
-}
+};

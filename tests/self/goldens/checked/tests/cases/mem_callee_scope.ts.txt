@@ -67,9 +67,9 @@ function List.tail(this: List, x: Element | null, y: Element | null, z: Element 
   callee +4:49 List.tail -> @List.tail
   callee +4:74 List.tail -> @List.tail
 function main(): i32 -> @nish_main [exported entry]
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=true
   sharedWrite: via nish_print
-  calls: List.benchmark nish_arena_used nish_print nish_str_from_i32
+  calls: List.benchmark nish_arena_mark nish_arena_release nish_arena_used nish_print nish_str_from_i32
   stackSites=1 stackLocals=1
   local +0:9 list: List (const)
   callee +1:15 List.benchmark -> @List.benchmark

@@ -111,9 +111,9 @@ function crossingsEach(bytes: i32, calls: i32): i64 -> @crossingsEach
   callee +4:23 ffi_str -> @ffi_str
   local +5:11 t: string (const)
 function main(): i32 -> @nish_main [exported entry]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=true
   sharedWrite: via crossingsEach
-  calls: crossings crossingsEach llvm.fptosi.sat.i32.f64 nish_panic_index nish_parse_number nish_print nish_str_concat nish_str_eq nish_str_from_i64
+  calls: crossings crossingsEach llvm.fptosi.sat.i32.f64 nish_arena_mark nish_arena_release nish_panic_index nish_parse_number nish_print nish_str_concat nish_str_eq nish_str_from_i64
   stackSites=0 stackLocals=0
   local +0:9 shape: string (const)
   local +1:9 calls: i32 (const)

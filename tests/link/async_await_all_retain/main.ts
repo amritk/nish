@@ -14,7 +14,7 @@ import { awaitAll } from "nish:async"
 
 import { count, fill, lane, wrong } from "./lib"
 
-export async function main(): Promise<i32> {
+export const main = async (): Promise<i32> => {
   const [x, y] = await awaitAll(lane(0, 1), count(1, 1))
   const mark: i64 = Arena.mark()
   let bad = wrong(x, 0) + y
@@ -29,4 +29,4 @@ export async function main(): Promise<i32> {
   }
   console.log(`2000 rounds: ${bad} wrong`)
   return bad
-}
+};

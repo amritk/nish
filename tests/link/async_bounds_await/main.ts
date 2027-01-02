@@ -45,7 +45,7 @@ const add = async (b: Box): Promise<i32> => {
   return 0
 }
 
-export async function main(): Promise<i32> {
+export const main = async (): Promise<i32> => {
   const b = new Box()
   fill(b)
   const [s, left] = await awaitAll(sum(b), popTo(b, 3))
@@ -57,4 +57,4 @@ export async function main(): Promise<i32> {
   const [added, last] = await awaitAll(add(b), popTo(b, 1))
   console.log(`${added} ${last}`)
   return 0
-}
+};

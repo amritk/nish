@@ -5,34 +5,34 @@
 // declares instead: a 32-bit discriminant and a `DW_TAG_union_type` of the two
 // arms, because a pointer there would name a value that is not in the
 // register.
-function half(n: i32): Result<i32, i32> {
+const half = (n: i32): Result<i32, i32> => {
   if (n % 2 !== 0) {
     return Err(n);
   }
   return Ok(n / 2);
-}
+};
 
-function tag(path: string): Result<i32, string> {
+const tag = (path: string): Result<i32, string> => {
   if (path === "") {
     return Err("empty");
   }
   return Ok(path.length);
-}
+};
 
 // A `Result` parameter is packed too, so its `DILocalVariable` is the word
 // rather than a pointer that is not in the register.
-function score(r: Result<i32, i32>): i32 {
+const score = (r: Result<i32, i32>): i32 => {
   if (r.isErr()) {
     return 0;
   }
   return r.value;
-}
+};
 
-export function test(): number {
+export const test = (): number => {
   const r = half(8);
   const named = tag("abc");
   if (r.isErr() || named.isErr()) {
     return -1;
   }
   return score(r) + named.value;
-}
+};

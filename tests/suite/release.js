@@ -1481,7 +1481,7 @@ export const releaseChecksSections = async () => {
       }
 
       const threadsText = fs.readFileSync(path.join(root, threadsPage), "utf8")
-      const tableCodes = [...threadsText.matchAll(/^\| (NL\d{4}) \|/gm)].map((m) => m[1])
+      const tableCodes = [...threadsText.matchAll(/^\| (NL\d{4,5}) \|/gm)].map((m) => m[1])
       check(`${threadsPage} has a refusal table`, tableCodes.length > 0, "no `| NLxxxx |` row")
       for (const code of new Set(
         markedSnippets(threadsText)
@@ -1514,7 +1514,7 @@ export const releaseChecksSections = async () => {
       const okSources = markedSnippets(threadsText)
         .filter((s) => s.kind === "ok")
         .map((s) => s.source)
-      for (const row of threadsText.matchAll(/^\| (NL\d{4}) \|.*\| (.*) \|$/gm)) {
+      for (const row of threadsText.matchAll(/^\| (NL\d{4,5}) \|.*\| (.*) \|$/gm)) {
         // A link's text names the section it points to, not code to write.
         const cell = row[2].replace(/\[[^\]]*\]\([^)]*\)/g, "")
         const fragments = [...cell.matchAll(/`([^`]+)`/g)].map((m) => m[1]).filter((f) => /[\s(=.[]/.test(f))
@@ -8134,7 +8134,7 @@ export const licencesSections = async () => {
       // edit by `indexOf` put the splice inside the comment and wrote back a file that no
       // longer parses, with exit 0 -- the worst thing a codemod can do to a file nobody is
       // reading line by line. Where the comment sits in the one region the rewrite discards
-      // -- between `function` and the parameter list, which becomes `const NAME = ` -- there
+      // -- from `async` or `function` to the parameter list, which becomes `const NAME = ` -- there
       // is nowhere to put it, so the declaration is refused instead of quietly losing it.
       // nish-function: arrowify's own unit cases
       for (const [what, source, expected] of [
@@ -8152,6 +8152,16 @@ export const licencesSections = async () => {
         [
           "a comment between the name and the `(`",
           "function g /* ( a ) */ (): i32 {\n  return 1;\n}\n",
+          "refused",
+        ],
+        [
+          "`async`, which moves in front of the signature",
+          "export async function w(): Promise<i32> {\n  return 1;\n}\n",
+          "rewritten",
+        ],
+        [
+          "a comment between `async` and `function`",
+          "async /* later */ function w(): Promise<i32> {\n  return 1;\n}\n",
           "refused",
         ],
       ]) {
@@ -9379,6 +9389,37 @@ export const sandboxSections = () => {
             rEtc !== null &&
             rEtc.stdout === "open: EACCES\n",
           `${said(rIn)}\n--- outside\n${said(rOut)}\n--- /etc/passwd\n${said(rEtc)}`
+        )
+        // `fileOpenNoLinks` makes openat2 itself rather than through libc: the
+        // system-call filter lets it through, Landlock holds it to the scope, and
+        // a scope gives it nothing beyond `fs.read`.
+        const noLinks = build(
+          "nolinks-scoped",
+          "nolinks",
+          ["--sandbox", "--allow", `clock,fs.read=${inside}`],
+          {
+            driver: null,
+          }
+        )
+        const insideLink = path.join(inside, "link.txt")
+        fs.rmSync(insideLink, { force: true })
+        fs.symlinkSync(insideFile, insideLink)
+        const nIn = run(noLinks, [insideFile])
+        const nLink = run(noLinks, [insideLink])
+        const nOut = run(noLinks, [outsideFile])
+        const nEtc = run(noLinks, ["/etc/passwd"])
+        check(
+          "sandbox: fileOpenNoLinks opens inside fs.read=<dir>, refuses a link there, and is EACCES outside",
+          nIn !== null &&
+            nIn.status === 0 &&
+            nIn.stdout === "open: ok, a time true\n" &&
+            nLink !== null &&
+            nLink.stdout === "open: 40\n" &&
+            nOut !== null &&
+            nOut.stdout === "open: 13\n" &&
+            nEtc !== null &&
+            nEtc.stdout === "open: 13\n",
+          `${said(nIn)}\n--- a link\n${said(nLink)}\n--- outside\n${said(nOut)}\n--- /etc/passwd\n${said(nEtc)}`
         )
         const ffiScoped = build("none-scoped", "none", ["--sandbox", "--allow", `ffi,fs.read=${inside}`])
         const fIn = run(ffiScoped, ["open", insideFile])

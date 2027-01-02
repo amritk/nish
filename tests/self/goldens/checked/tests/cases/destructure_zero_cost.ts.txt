@@ -61,9 +61,9 @@ function for_plain(points: Point[]): i32 -> @for_plain [exported]
   local +2:11 x: i32 (const)
   local +3:11 y: i32 (const)
 function local_pattern(n: i32): i32 -> @local_pattern [exported]
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=false
   escaping: n
-  calls: Point.constructor nish_alloc_struct nish_panic_overflow
+  calls: Point.constructor nish_alloc_struct nish_arena_mark nish_arena_release nish_panic_overflow
   stackSites=1 stackLocals=1
   local +0:9 points: Point[] (const)
   callee +0:19 new Point -> @Point.constructor
@@ -73,9 +73,9 @@ function local_pattern(n: i32): i32 -> @local_pattern [exported]
   local +2:16 x: i32 (const)
   local +2:19 y: i32 (const)
 function local_plain(n: i32): i32 -> @local_plain [exported]
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=false
   escaping: n
-  calls: Point.constructor nish_alloc_struct nish_panic_overflow
+  calls: Point.constructor nish_alloc_struct nish_arena_mark nish_arena_release nish_panic_overflow
   stackSites=1 stackLocals=1
   local +0:9 points: Point[] (const)
   callee +0:19 new Point -> @Point.constructor

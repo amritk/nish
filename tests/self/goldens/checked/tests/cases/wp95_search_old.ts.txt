@@ -20,9 +20,9 @@ function firstCostly(items: Item[], limit: i32): i32 -> @firstCostly
   stackSites=0 stackLocals=0
   local +0:12 i: i32 (let)
 function main(): i32 -> @nish_main [exported entry]
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=true freshThis=false sharedWrite=true
   sharedWrite: via nish_print
-  calls: Item.constructor anyOver firstCostly nish_alloc_struct nish_panic_overflow nish_print nish_str_from_i32
+  calls: Item.constructor anyOver firstCostly nish_alloc_struct nish_arena_mark nish_arena_release nish_panic_overflow nish_print nish_str_from_i32
   stackSites=2 stackLocals=2
   local +0:9 xs: i32[] (const)
   local +1:9 items: Item[] (const)

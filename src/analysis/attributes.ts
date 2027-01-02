@@ -50,6 +50,7 @@ import {
 import { isRegionIntrinsic } from "../features/region/check"
 import { isShmSource, isShmWindowIntrinsic } from "../features/shm-window/window"
 import { jsonRootsOf, jsonRouteCallees, jsonRouteOf } from "../features/json/typed"
+import { quotedKeyOf } from "../features/json/literal-key"
 import { openedHandle, ownedCloses } from "../features/handles/handles"
 import { isSortInstance } from "../checker/arrays"
 import { taggedMember } from "../checker/c-layout"
@@ -4855,6 +4856,13 @@ class FactCollector {
           }
           this.notePastWrite(node)
         }
+      }
+      // A `JsonWriter` key that is a literal is written by `keyQuoted`
+      // instead. `key` stays noted too, which can only make the facts wider.
+      const quotedKey = quotedKeyOf(program, node)
+      if (quotedKey !== null) {
+        this.addUserCallee(quotedKey.name, node)
+        this.noteCall(node, quotedKey)
       }
       // WP32: `m.get(k)`, whose type is a maybe, is a `probe` and, when it
       // finds the key, that table's `valueAt` (`checkMapGet`).

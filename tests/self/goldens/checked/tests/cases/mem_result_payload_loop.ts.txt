@@ -49,8 +49,8 @@ function sized(path: string): i32 -> @sized
   local +1:12 i: i32 (let)
   local +2:11 r: Result<string, i32> (const)
 function churn(): i32 -> @churn
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=false
-  calls: nish_array_grow nish_str_concat nish_str_from_i32
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=true freshThis=false sharedWrite=false
+  calls: nish_arena_mark nish_arena_release nish_array_grow nish_str_concat nish_str_from_i32
   stackSites=1 stackLocals=1
   local +0:9 junk: string[] (const)
   local +1:12 i: i32 (let)

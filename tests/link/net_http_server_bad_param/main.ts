@@ -11,6 +11,7 @@ export const main = (): i32 => {
   console.log(start.isErr() ? `start Err: ${start.error}` : "FAIL  start Ok")
   const end: Result<i32, string> = t.req.tryParamEnd(-1)
   console.log(end.isErr() ? `end Err: ${end.error}` : "FAIL  end Ok")
+  console.log(`start and end: ${t.req.paramStart(0)} ${t.req.paramEnd(0)}, and at -1: ${t.req.paramStart(-1)} ${t.req.paramEnd(-1)}`)
   console.log(`decimal: ${t.req.paramDecimal(0)}`)
   console.log(`is: ${t.req.paramIs(0, "")}`)
   const out: u8[] = new Array<u8>(8)
