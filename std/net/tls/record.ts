@@ -58,6 +58,10 @@
  *  `installHeld` and ratchets it in place with `advanceHeld`, so the secret
  *  itself is never plain outside `exposeWith`.
  *
+ *  The inner plaintext `seal` builds and `open` decrypts is a copy this module
+ *  makes, and it is zeroed before either returns (TLS-11). The caller's buffers
+ *  are the caller's.
+ *
  * The record layer is sans-IO: `nish/net/tls/record-server` runs it over a
  * stream for `TlsServer`, and `nish/net/tls-tcp` puts that on a socket.
  * Written from RFC 8446 §5, not ported from another implementation.
@@ -876,6 +880,8 @@ export class TlsRecordProtection {
       aes !== null
         ? aesGcmSeal(aes, nonce, aad, plaintext)
         : chacha20Poly1305Seal(this.key, nonce, aad, plaintext)
+    // This copy of the caller's bytes is the record's own, and nothing else would clear it.
+    secureZero(plaintext)
     // The nonce is the IV under a public sequence number: wiped as the IV is.
     secureZero(nonce)
     if (sealed === null || toI32(sealed.length) !== body) {
@@ -1009,17 +1015,23 @@ export class TlsRecordProtection {
     this.sequence = next
     const innerLength: i32 = toI32(inner.length)
     if (innerLength > TLS_MAX_INNER_PLAINTEXT) {
+      secureZero(inner)
       return -TLS_ALERT_RECORD_OVERFLOW
     }
     // Both halves are the record's true content once it authenticated: the length is what the caller is told,
     // and the type is what it reads next. How the padding was passed over is what must not show.
     const end: i32 = innerEnd(inner, innerLength)
     if (end < 0) {
+      secureZero(inner)
       return -TLS_ALERT_UNEXPECTED_MESSAGE
     }
     const last: i32 = end >> 8
     // The answer to a window that does not fit; the copy checks its own ranges, and writes all of it or nothing.
-    if (!tlsRecordWindowFits(toI32(out.length), at, last) || !tryCopyBytes(out, at, inner, 0, last)) {
+    const copied: boolean =
+      tlsRecordWindowFits(toI32(out.length), at, last) && tryCopyBytes(out, at, inner, 0, last)
+    // The caller has its copy or its refusal: this one is cleared whichever it is.
+    secureZero(inner)
+    if (!copied) {
       return -TLS_ALERT_INTERNAL_ERROR
     }
     this.contentType = end & 255

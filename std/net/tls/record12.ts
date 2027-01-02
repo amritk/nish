@@ -296,6 +296,8 @@ export class Tls12RecordProtection {
       explicit === 0
         ? chacha20Poly1305Seal(this.chacha, nonce, aad, plaintext)
         : aesGcmSeal(this.aesKey(), nonce, aad, plaintext)
+    // This copy of the caller's bytes is the record's own, and nothing else would clear it.
+    secureZero(plaintext)
     secureZero(nonce)
     if (sealed === null || toI32(sealed.length) !== body - explicit) {
       return -TLS_ALERT_INTERNAL_ERROR
@@ -399,7 +401,10 @@ export class Tls12RecordProtection {
     if (length === 0 && type !== TLS_CONTENT_APPLICATION_DATA) {
       return -TLS_ALERT_UNEXPECTED_MESSAGE
     }
-    if (!tryCopyBytes(out, at, opened, TLS12_START, length)) {
+    const copied: boolean = tryCopyBytes(out, at, opened, TLS12_START, length)
+    // The caller has its copy or its refusal: this one is cleared whichever it is.
+    secureZero(opened)
+    if (!copied) {
       return -TLS_ALERT_INTERNAL_ERROR
     }
     this.contentType = type
