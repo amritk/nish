@@ -1680,8 +1680,9 @@ exec "${path.join(shims, "recording-cc")}" "$@"
         }
       }
       // The tests/nish/windows-*.ts programs that check a Windows port from
-      // inside a Windows program and answer by their exit status alone, run
-      // with no arguments: 0, or the number of the check that failed.
+      // inside a Windows program and answer by their exit status alone: 0, or
+      // the number of the check that failed. Each runs once with no arguments,
+      // or once for each list of arguments in its `runs`, in that order.
       const winHarnesses = [
         // The ROOT store reaches pkiLoadRootsFor; neither SSL_ variable is set.
         // It runs from the prefix's C: drive with a root planted where the
@@ -1717,13 +1718,17 @@ exec "${path.join(shims, "recording-cc")}" "$@"
           exe: "nish_sqlite.exe",
           what: "openDatabase takes unix alone on Windows (docs/security/sqlite.md SQL-W1)",
         },
-        // nish/host/save's folder and its rename over a save, docs/security/host-save.md.
+        // nish/host/save's folder, its rename over a save, and a second run that
+        // reads what the first kept, docs/security/host-save.md.
         {
           src: "windows-save.ts",
           exe: "nish_save.exe",
-          what: "nish/host/save keeps a save under %APPDATA%",
+          what: "nish/host/save keeps a save under %APPDATA%, and a second run reads it",
+          runs: [[], ["again"]],
         },
       ]
+      /** The argument list of each run of a harness, in order. */
+      const harnessRuns = (h) => h.runs ?? [[]]
       /** Link one tests/nish harness for Windows and run it under Wine, keeping its .exe when it exits 0. */
       const runWinHarness = async (h) => {
         const exe = path.join(winDir, h.exe)
@@ -1760,16 +1765,22 @@ exec "${path.join(shims, "recording-cc")}" "$@"
           fs.writeFileSync(path.join(planted, "certs", "planted.pem"), pem)
         }
         let run
+        let ok = true
         try {
-          run = await inNativeLane(() =>
-            runNative(h.exe, "wine", [exe], h.onDriveC === true ? { env, cwd: driveC } : { env })
-          )
+          for (const argv of harnessRuns(h)) {
+            run = await inNativeLane(() =>
+              runNative(h.exe, "wine", [exe, ...argv], h.onDriveC === true ? { env, cwd: driveC } : { env })
+            )
+            ok = run.death === null && run.status === 0
+            if (!ok) {
+              break
+            }
+          }
         } finally {
           if (h.plantRoots === true) {
             fs.rmSync(path.join(driveC, "etc"), { recursive: true, force: true })
           }
         }
-        const ok = run.death === null && run.status === 0
         if (ok) {
           fs.renameSync(exe, path.join(exeDir, h.exe))
         }
@@ -1883,19 +1894,21 @@ exec "${path.join(shims, "recording-cc")}" "$@"
       for (const r of winRuns) {
         check(`windows: tests/nish/${r.src} (${r.what}) links and exits 0 under Wine`, r.ok, r.detail)
         if (r.ok) {
-          manifest.push({ exe: r.exe, argv: [] })
+          for (const argv of harnessRuns(r)) {
+            manifest.push({ exe: r.exe, argv })
+          }
         }
       }
       // What the manifest holds when every program passed here: each case that
-      // linked (a file case aside), the harnesses and the std_ programs. A Wine
-      // failure leaves its program out of `programs`, and run-manifest.mjs
-      // fails on a manifest that holds fewer than `expected`, so the native job
-      // never passes on a shortened list.
+      // linked (a file case aside), the std_ programs and each run of each
+      // harness. A Wine failure leaves its program out of `programs`, and
+      // run-manifest.mjs fails on a manifest that holds fewer than `expected`,
+      // so the native job never passes on a shortened list.
       const expectedPrograms =
         results.filter((r) => !r.refused && !fileFixtureCases.includes(r.name)).length +
         1 +
         stdLinkPrograms.length +
-        winHarnesses.length
+        winHarnesses.flatMap(harnessRuns).length
       fs.writeFileSync(
         path.join(exeDir, "manifest.json"),
         JSON.stringify({ expected: expectedPrograms, programs: manifest }, null, 2) + "\n"

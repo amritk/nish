@@ -1,8 +1,11 @@
 // WP114 S5: `nish/host/save` keeps a save under %APPDATA% on Windows
 // (docs/security/host-save.md). The windows section of tests/run.js links it
 // as `nish_save.exe` and runs it under Wine; CI's windows job runs the same
-// file natively. What only Windows answers is here: the folder, and a rename
-// onto a file that exists. tests/host-save/desktop.mjs runs the rest on Linux.
+// file natively. What only Windows answers is here: the folder, a rename onto a
+// file that exists, and a later run that reads what an earlier one kept.
+// tests/host-save/desktop.mjs runs the rest on Linux.
+// It runs twice, in this order: with no argument it writes a save and leaves
+// it there, and with `again` it reads that save back and removes it.
 // The answer is the exit status: 0, or the number of the first check that
 // failed, with a line on stderr naming it.
 
@@ -16,6 +19,9 @@ const fail = (n: number, what: string): number => {
 };
 
 const NAME: string = "nish-windows-save";
+
+/** What the first run keeps last, and the second has to read. */
+const KEPT: string = "level 22";
 
 /** Whether the file at `path` holds the ASCII `text` and nothing else. */
 const holds = (path: string, text: string): boolean => {
@@ -46,6 +52,22 @@ const leftovers = (folder: string): number => {
   return listed.value.filter((name: string): boolean => name.endsWith(".tmp")).length;
 };
 
+/** The second run: a new process, so the text can only come from the file. */
+const readAgain = (file: string): number => {
+  if (!saveOpen(NAME) || saveState() !== SAVE_READY) {
+    return fail(9, `the second run could not open the save: state ${saveState()}`);
+  }
+  const text: string = saveRead();
+  if (text !== KEPT) {
+    return fail(10, `the second run read "${text}", and the first kept "${KEPT}"`);
+  }
+  if (!unlinkSync(file).isOk()) {
+    return fail(11, `${file} could not be removed`);
+  }
+  console.log("read what the first run kept");
+  return 0;
+};
+
 export const main = (): number => {
   const data: string | null = getenv("APPDATA");
   if (data === null) {
@@ -53,9 +75,12 @@ export const main = (): number => {
   }
   const folder: string = `${data}\\nish\\${NAME}`;
   const file: string = `${folder}\\save.txt`;
+  if (process.argv.length > 1 && process.argv[1] === "again") {
+    return readAgain(file);
+  }
   // An earlier run that was stopped may have left some.
   const before: number = leftovers(folder);
-  // A run that failed half way may have left one.
+  // A first run with no second one after it leaves its save.
   if (unlinkSync(file).isOk()) {
     console.log("removed the save of an earlier run");
   }
@@ -71,18 +96,15 @@ export const main = (): number => {
   if (!holds(file, "level 1")) {
     return fail(5, `${file} does not hold the first text`);
   }
-  if (!saveWrite("level 22") || saveState() !== SAVE_READY) {
+  if (!saveWrite(KEPT) || saveState() !== SAVE_READY) {
     return fail(6, `a write over a save was not kept: state ${saveState()}`);
   }
-  if (!holds(file, "level 22") || saveRead() !== "level 22") {
+  if (!holds(file, KEPT) || saveRead() !== KEPT) {
     return fail(7, `${file} does not hold the second text`);
   }
   const listed = readdirSync(folder);
   if (!listed.isOk() || listed.value.indexOf("save.txt") < 0 || leftovers(folder) !== before) {
     return fail(8, `${folder} does not hold the save with no temporary file beside it`);
-  }
-  if (!unlinkSync(file).isOk()) {
-    return fail(9, `${file} could not be removed`);
   }
   console.log("saved under %APPDATA%");
   return 0;
