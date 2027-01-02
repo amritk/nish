@@ -85,6 +85,7 @@ const changed = {
   ],
   "bench/gfx-idle/main.ts": opened,
   "bench/gfx-sprites/main.ts": opened,
+  "bench/std-gfx-drawing.ts": ["atlas.ll", "lettering.ll", "std-gfx-drawing.ll", "text.ll"],
   "bench/std-ui-app.ts": [...app, "signals.ll", "std-ui-app.ll"],
   "bench/std-ui-controls.ts": [...tree, "text.ll", "controls.ll", "signals.ll", "std-ui-controls.ll"],
   "bench/std-ui-layout.ts": [...tree, "text.ll", "signals.ll", "std-ui-layout.ll"],
@@ -138,10 +139,15 @@ const changed = {
   ],
   "tests/cases/ui_text_lines/main.ts": shown,
   "tests/cases/ui_text_tree/main.ts": [...drawn, "text.ll", "main.ll", "signals.ll", "spell.ll"],
+  "tests/link/gfx_lettering/main.ts": ["atlas.ll", "checks.ll", "lettering.ll", "text.ll"],
+  "tests/link/gfx_lettering_wasm/main.ts": ["atlas.ll", "checks.ll", "lettering.ll", "text.ll"],
 }
 
+// A program that reaches the atlas and no `Picture`, so only the height moves it.
+const atlasOnly = (files) => !files.includes("display-list.ll")
+
 const trees = Object.entries(changed).flatMap(([program, files]) =>
-  files.map((file) => ({ program, file, changelog, why: moved[file] ?? (files === shown ? height : types) }))
+  files.map((file) => ({ program, file, changelog, why: moved[file] ?? (atlasOnly(files) ? height : types) }))
 )
 
 const refused = {
