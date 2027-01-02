@@ -99,8 +99,8 @@ const filesOf = (name) => {
   ]
 }
 
-/** One module of src/, built and minified on its own; `entry` is the Nish file it imports. */
-const buildSide = (bundler, name, entry, store = {}) => {
+/** The module `input`, built and minified on its own as `name`; `entry` is the Nish file it imports. */
+const buildModule = (bundler, name, input, entry, store = {}) => {
   const compiler = path.resolve(root, nishc.cmd)
   return bundler.build({
     root: here,
@@ -114,16 +114,17 @@ const buildSide = (bundler, name, entry, store = {}) => {
       minify: true,
       modulePreload: false,
       rolldownOptions: {
-        input:
-          name === "nish-store"
-            ? path.join(root, "runtime", "store.mjs")
-            : path.join(here, "src", `${name}.mjs`),
+        input,
         preserveEntrySignatures: "strict",
         output: { format: "es", entryFileNames: `${name}.mjs` },
       },
     },
   })
 }
+
+/** One module of src/, built by `buildModule`. */
+const buildSide = (bundler, name, entry, store) =>
+  buildModule(bundler, name, path.join(here, "src", `${name}.mjs`), entry, store)
 
 /** A side of its own instance: `again` imports a byte-identical copy of the same file. */
 const sideOf = (name, again) => {
@@ -233,7 +234,7 @@ await buildSide(vite, "class", "nish/counter.ts")
 await buildSide(vite, "option", "nish/counter-exports.ts", {
   "nish/counter-exports.ts": { readOnly: ["count"] },
 })
-await buildSide(vite, "nish-store")
+await buildModule(vite, "nish-store", path.join(root, "runtime", "store.mjs"))
 console.log(
   `web-store-list: ${os.cpus()[0].model}, ${os.cpus().length} CPUs, Node ${process.versions.node}, Vite ${version}\n`
 )

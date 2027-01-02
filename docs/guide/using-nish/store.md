@@ -252,6 +252,10 @@ An `i64` or `u64` has the type `number` there, but the page gets a `bigint` and
 has to pass one to a method. Use `i32` or `f64` for a number the page works
 with.
 
+TypeScript also reads any other `nish/` module the class imports, under your
+page's own flags. With `noUncheckedIndexedAccess` on, it can report errors
+inside one, such as `nish/collections`. `nish/signals` has none.
+
 ## On a server
 
 Server code can import the class and make stores too, and a hook reads the
@@ -499,6 +503,9 @@ const counter = exports as NishStore<typeof exports>;
 ```
 
 Pass `counter` to `useNish` or `createNish` as above.
+
+An `i64` or `u64` has the type `number` here too, and the page gets and passes a
+`bigint`.
 
 ### Rules of the option
 

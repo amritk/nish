@@ -200,15 +200,12 @@ same("a read after two of them changed copies no item between the two", reading(
 many.add("last");
 same("a read after an item was added copies one", reading(), [10001, 1]);
 
+/** A store with one list signal, `items`, whose class is written here instead of in Nish. */
+const listStore = (items) => createStore({ create: () => ({ signals: { items }, actions: {}, dispose() {} }) });
+
 /** A list signal whose stamps the page sets, each item copied from the stamp at its place. */
 let listed = [1, 2, 3, 4, 5];
-const edited = createStore({
-  create: () => ({
-    signals: { items: { epoch: () => 0, stamps: () => listed, item: (i) => ({ stamp: listed[i] }) } },
-    actions: {},
-    dispose() {},
-  }),
-});
+const edited = listStore({ epoch: () => 0, stamps: () => listed, item: (i) => ({ stamp: listed[i] }) });
 /** The stamps the page reads after the list becomes `next`, and which of its items were there before. */
 const edit = (next) => {
   const last = new Map(edited.items.value.map((item) => [item.stamp, item]));
@@ -231,13 +228,7 @@ for (const [what, next, kept] of [
 
 /** A list signal that gives the same stamps again under a new epoch. */
 let epoch = 0;
-const restarted = createStore({
-  create: () => ({
-    signals: { items: { epoch: () => epoch, stamps: () => [1, 2], item: (i) => `${epoch}:${i}` } },
-    actions: {},
-    dispose() {},
-  }),
-});
+const restarted = listStore({ epoch: () => epoch, stamps: () => [1, 2], item: (i) => `${epoch}:${i}` });
 const firstEpoch = restarted.items.value;
 epoch = 1;
 same("a new epoch forgets every kept item", [firstEpoch, restarted.items.value], [

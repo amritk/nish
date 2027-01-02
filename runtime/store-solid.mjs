@@ -47,7 +47,7 @@ function whileMounted(subscribe) {
 /** An accessor of the value of a signal of a `nish/store` store, which is never a function. */
 function fromSignal(signal) {
   const [value, setValue] = createSignal(signal.value);
-  whileMounted(() => signal.subscribe((next) => setValue(next)));
+  whileMounted(() => signal.subscribe(setValue));
   return value;
 }
 
