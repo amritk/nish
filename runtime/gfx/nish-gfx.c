@@ -3254,7 +3254,12 @@ static void audio_open(void) {
 }
 
 /* Takes sound `id`: `length` samples of `pool` (`n` long) from `start`, at
- * `rate` Hz. Answers 0, or -1 for an id, range or rate out of bounds. */
+ * `rate` Hz. Answers 0, or -1 for an id, range or rate out of bounds.
+ *
+ * It keeps `pool`'s address, where a foreign function may only borrow an
+ * array. That is safe because std/gfx.ts, its one caller, passes
+ * GFX_SOUND_POOL, a module constant that lives as long as the program. Another
+ * caller's array could be released while a sound still points into it. */
 int32_t nishgfx_audio_sound(int32_t id, const float *pool, uint64_t n, int32_t start, int32_t length, int32_t rate) {
   if (id < 0 || id >= AUDIO_SOUNDS || pool == NULL) return -1;
   if (start < 0 || length < 1 || (uint64_t)start + (uint64_t)length > n) return -1;
