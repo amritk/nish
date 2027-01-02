@@ -166,6 +166,7 @@ const MOVED = [
       "tests/link/httparena_entry/main.ts",
       "tests/link/net_buffer_pool_misgiven/main.ts",
       "tests/link/net_buffer_pool_spent/main.ts",
+      "tests/link/net_dispatch/main.ts",
       "tests/link/net_fetch_async/main.ts",
       "tests/link/net_fetch_async_coding/main.ts",
       "tests/link/net_fetch_async_deadline/main.ts",
