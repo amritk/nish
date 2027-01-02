@@ -39,14 +39,14 @@
  */
 import { GFX_VERTEX_F32X2, GFX_VERTEX_F32X3, GfxShaderDesc } from "nish/gfx/mesh"
 
-/** The largest finite `f32`. */
-const LARGEST: f64 = 3.4028234663852886e38
+/** @internal The largest finite `f32`. */
+export const LARGEST: f64 = 3.4028234663852886e38
 
 /** A step count: the range is what proves the sums and products below stay in an `i32`. */
 type Steps = integer<0, 256>
 
-/** Past every vertex and triangle a shape can have, which `Steps` holds to 66049 and 131072. */
-const MOST: i32 = 200000
+/** @internal The most vertices, and the most triangles, of a shape. `Steps` holds those here to 66049 and 131072. */
+export const MOST: i32 = 200000
 
 /** What each shape function gives: the two arrays `gfxMesh` takes. */
 export class GfxShape {
@@ -287,11 +287,11 @@ export const torusShape = (radius: f32, tube: f32, around: i32, along: i32): Gfx
   return shape
 }
 
-/** What a shape function gives for a size it cannot build. */
-const emptyShape = (): GfxShape => new GfxShape(new Float32Array(0), new Int32Array(0))
+/** @internal What a shape function gives for a size it cannot build. */
+export const emptyShape = (): GfxShape => new GfxShape(new Float32Array(0), new Int32Array(0))
 
-/** A shape of zeros, with room for this many vertices and triangles. */
-const blank = (vertices: i32, triangles: i32): GfxShape => {
+/** @internal A shape of zeros, with room for this many vertices and triangles. */
+export const blank = (vertices: i32, triangles: i32): GfxShape => {
   // Never true, and nor is the next one. The first proves the products and the
   // second the lengths.
   if (vertices < 0 || vertices > MOST || triangles < 0 || triangles > MOST) {
@@ -305,8 +305,8 @@ const blank = (vertices: i32, triangles: i32): GfxShape => {
   return new GfxShape(new Float32Array(floats), new Int32Array(corners))
 }
 
-/** Whether a size is a positive finite number, which NaN is not. */
-const isSize = (size: f32): boolean => size > 0.0 && toF64(size) <= LARGEST
+/** @internal Whether a size is a positive finite number, which NaN is not. */
+export const isSize = (size: f32): boolean => size > 0.0 && toF64(size) <= LARGEST
 
 /** A step count, or the nearer end of `least` to 256. */
 const held = (count: i32, least: Steps): Steps => {
@@ -320,8 +320,8 @@ const held = (count: i32, least: Steps): Steps => {
   return count > 256 ? 256 : count
 }
 
-/** Write vertex `index`: its place, its normal and its picture coordinates. */
-const vertex = (
+/** @internal Write vertex `index`: its place, its normal and its picture coordinates. */
+export const vertex = (
   shape: GfxShape,
   index: i32,
   x: f64,
@@ -352,8 +352,8 @@ const vertex = (
   out[at + 7] = toF32(v)
 }
 
-/** Write triangle `index` from three vertices, counter-clockwise from outside. */
-const triangle = (shape: GfxShape, index: i32, a: i32, b: i32, c: i32): void => {
+/** @internal Write triangle `index` from three vertices, counter-clockwise from outside. */
+export const triangle = (shape: GfxShape, index: i32, a: i32, b: i32, c: i32): void => {
   const out = shape.indices
   if (index < 0 || index > MOST) {
     return
@@ -368,10 +368,13 @@ const triangle = (shape: GfxShape, index: i32, a: i32, b: i32, c: i32): void => 
 }
 
 /**
- * Write the two triangles of each column between a row of `columns + 1` vertices
+ * @internal Write the two triangles of each column between a row of `columns + 1` vertices
  * and the row below it, from triangle `index` on.
  */
-const strip = (shape: GfxShape, index: i32, columns: Steps, above: i32, below: i32): void => {
+export const strip = (shape: GfxShape, index: i32, columns: i32, above: i32, below: i32): void => {
+  if (index < 0 || index > MOST || above < 0 || above > MOST || below < 0 || below > MOST || columns > 256) {
+    return
+  }
   for (let column: i32 = 0; column < columns; column++) {
     const right = column + 1
     triangle(shape, index + column * 2, above + column, below + column, below + right)
@@ -380,22 +383,22 @@ const strip = (shape: GfxShape, index: i32, columns: Steps, above: i32, below: i
 }
 
 /**
- * Write a row of `columns + 1` vertices round the y axis, at a distance of
+ * @internal Write a row of `columns + 1` vertices round the y axis, at a distance of
  * `radius` from it and a height of `y`, from vertex `first` on. The normals go
  * `out` from the axis and `up` along it. The row starts at -z and goes by way of
  * -x, which is to the right for someone outside looking in.
  */
-const ring = (
+export const ring = (
   shape: GfxShape,
   first: i32,
-  columns: Steps,
+  columns: i32,
   radius: f64,
   y: f64,
   out: f64,
   up: f64,
   v: f64
 ): void => {
-  if (first < 0 || first > MOST) {
+  if (first < 0 || first > MOST || columns < 0 || columns > 256) {
     return
   }
   for (let column: i32 = 0; column <= columns; column++) {
@@ -409,10 +412,13 @@ const ring = (
 }
 
 /**
- * Write the `columns` vertices of a point on the y axis at a height of `y`, each
+ * @internal Write the `columns` vertices of a point on the y axis at a height of `y`, each
  * with the normal and the u of the middle of its column.
  */
-const tips = (shape: GfxShape, first: i32, columns: Steps, y: f64, out: f64, up: f64, v: f64): void => {
+export const tips = (shape: GfxShape, first: i32, columns: i32, y: f64, out: f64, up: f64, v: f64): void => {
+  if (first < 0 || first > MOST || columns > 256) {
+    return
+  }
   for (let column: i32 = 0; column < columns; column++) {
     const u = (toF64(column) + 0.5) / toF64(columns)
     const turn = u * 2.0 * Math.PI
