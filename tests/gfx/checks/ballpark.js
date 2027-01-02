@@ -56,6 +56,7 @@ const BAD_FLAGS = [
   ["--play", "1"],
   ["--play", "1,0,2"],
   ["--play", "1,3"],
+  ["--play", "0,0"],
   ["--play", "1,-1"],
   ["--play", "1, 0"],
   ["--play", "1.5,0"],
@@ -464,6 +465,10 @@ const cameraChecks = ({ check }, kit, exe, first) => {
   )
 }
 
+/** What `text` names that a program could load: a model, picture or font file, or a call that reads any file. */
+const filesIn = (text) =>
+  text.match(/["'`][^"'`\n]*\.(?:png|jpe?g|webp|glb|gltf|obj|hdr|ttf|otf|woff2?)["'`]|\breadFile\w*\(/g) ?? []
+
 /** The ballpark's sources use what they promise, and name no file of a model or a picture. */
 const sourceChecks = ({ check, root }) => {
   const sources = fs
@@ -487,7 +492,14 @@ const sourceChecks = ({ check, root }) => {
     unseen.length === 0,
     unseen.join("; ")
   )
-  const files = sources.flatMap((text) => text.match(/"[^"\n]*\.(?:png|jpe?g|glb|gltf|obj|hdr|ttf)"/g) ?? [])
+  const page = fs.readFileSync(path.join(root, DEMOS, "web/ballpark.ts"), "utf8")
+  const files = [...sources, page].flatMap(filesIn)
+  check(
+    "gfx: a ballpark that names a picture, a font or a file to read is seen to",
+    ["`sky.webp`", "'letters.otf'", '"field.glb"', 'readFileSync("field.bin")'].every(
+      (text) => filesIn(text).length === 1
+    )
+  )
   check("gfx: the ballpark names no model, picture or font file", files.length === 0, files.join("; "))
 }
 

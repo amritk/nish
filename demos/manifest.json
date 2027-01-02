@@ -38,9 +38,9 @@
     },
     {
       "name": "ballpark",
-      "raw": 211918,
-      "gzip": 89479,
-      "gzipSha256": "24b23bcf6d50b025624e38d367c28e8307d02ae2ad9b3080cf0d8c8045ee122c"
+      "raw": 211922,
+      "gzip": 89462,
+      "gzipSha256": "a8ace21b6fb05f1ca7dfafed456165e1dfeab03b3573b1ac1609bc25a4bed345"
     }
   ],
   "inputs": {
@@ -49,10 +49,10 @@
     "examples/gfx/demos/arena-game.ts": "27a06bb23146362a32f6c3c22a0c9a8b1a776844eaa12e69103d3e2dca35e33e",
     "examples/gfx/demos/arena-run.ts": "97c74c9cdd09781671495d4862dcf6e79d125349672ee78daf8e89f3c2748a42",
     "examples/gfx/demos/ballpark-font.ts": "735160e6cfdf40e4d775465b702d0639c4b27edd9cae55e3f1e1ead6106845ca",
-    "examples/gfx/demos/ballpark-game.ts": "1abcb982e99b2ed28110fc23e2a61a9be5c194578e6238f3e49ab1899f208492",
-    "examples/gfx/demos/ballpark-pictures.ts": "59d4cb6144ce37f7c83e66c6b5b7dafe0cab6acf70b8b976aeca062442623094",
-    "examples/gfx/demos/ballpark-place.ts": "c26a6bc1900c4b3f093118d1364a460c8d6106f8e9f77997a67c7b1ddc34c521",
-    "examples/gfx/demos/ballpark-run.ts": "b6c6b1fed2396dcc9fffc2adafe33cfcaf538b9a2a46ed50ded92f85ad5ef667",
+    "examples/gfx/demos/ballpark-game.ts": "368f582aa93898888be00a5286b6c9658b9f74c1c5b90702d37fb9363718143a",
+    "examples/gfx/demos/ballpark-pictures.ts": "13d7074fd76ee842d46f37cf6928c2a937ce3c2925a8f7926937ba70eeac7dff",
+    "examples/gfx/demos/ballpark-place.ts": "f0fb8654b8873544f49d23e6a2df9c9fb838dfee7ce2c9956fc740aec02d396b",
+    "examples/gfx/demos/ballpark-run.ts": "5a1692137948d234efdd65fe061961f3d3227440d018d1ed70ddfd0304561c40",
     "examples/gfx/demos/ballpark-scene.ts": "4018f24763ae77b05efd31d64b89871e18133cfd9d716b222be5356ac92f6fe0",
     "examples/gfx/demos/build.mjs": "540f8851ab0384db5173a227c0434338ca1965a8f51b17f7378491a64118f8fd",
     "examples/gfx/demos/courtyard-camera.ts": "35f1abdfc5430415e1daa51ee10a0a0721cc8e46289179211eb0640ab58b5bc1",
@@ -180,14 +180,14 @@
     "tests/fonts/roboto-subset-base64.ts": "6b0b7b7e08febb476e6cfc72b11175a8ec5998249d138dfeb40290ddab937d2a"
   },
   "outputs": {
-    "index.html": "6711440d5d50e96cbed2c8d95da94e7899a840123418eeedcbedcdca7cadd95e",
-    "fluid.html": "b7b1c62d2dfbb6d115aa65d753600a7d2d4d254aa6fbeac5a3ce08c6ba17bce6",
-    "raytrace.html": "5c158e5b00ad4dcccccd2f1a6bafbab52addca5fa3333d81108cc5382e5ff2f2",
-    "nave.html": "53347b0d355c6dba446fde863ad7ee09a15003a9eb5c073fe04fd6c0ccf0462c",
-    "arena.html": "f97fbc58fb37d194d276c2cb106113646294751bf085b8de9e0db2b71297c51e",
-    "trails.html": "52c2ef7ebc0e73fdaf55a9d90672e96231c1c87c199b6bc67e9b4237b007a15e",
-    "courtyard.html": "b21950c458ec53862e88948d14369e9733160f1e65ceb43c89903f128af9eab6",
-    "ballpark.html": "c6d3de0ffd51acf4fa1894117ca29a5e401b310d9d334a6aedfda15b6b1492cc",
+    "index.html": "ecc64b7c58a9cb759b3f8a6b278228d8f573d3d66d87da848f50f8fd1eaa9686",
+    "fluid.html": "7fc2e191ccfa039cb224cd32c988b171d398be491db3deae934b604f39d1784f",
+    "raytrace.html": "aab5f7da85e697176cbe50b5bcc33dde230d41721d88a659c3713b86d071a435",
+    "nave.html": "c8d78c62eaaeef4d145d86f8b088321b83506114cd3c72172ae8816245566f0d",
+    "arena.html": "9808e2d0a28d467bcc5245869cec8a5dba27faa1beb48c88b3d144ac16afd9a3",
+    "trails.html": "7d66ae0e86eaddfe30e85b3c973f5b2a9e0df7fb549cbba602463b79952e8724",
+    "courtyard.html": "e963ad367b05704b35129632b927420cfe1a95165b775bae38cfdc8ccf4e56ec",
+    "ballpark.html": "58fa06e387aebebd8f8f199e827d0cedf245a5f120f19e4a73e298419d99d0db",
     "gallery.mjs": "b49791a2ab64904ecf5262ca9c298aabce5d9d7d60dd2534b7b8185953a64a3d",
     "coi-sw.js": "66f986a65673b972eeab996bcb14458bf446f0c7b3cbfa449d597bb038910182",
     "_headers": "5cf2f1dbe1b3b76f2c1267c022f0837fe50fe0f45506564e31b2e8fec992a801",
@@ -232,7 +232,7 @@
     "trails.mjs": "304d7d088ce81cda16760ce24904cabfa37ff7291a67d60a73a55f4f0da5fe1c",
     "courtyard.wasm": "9da1cd27fdfe6a013c2cba04b81b2c64c05b8aa440bc85deccf42afb536b5123",
     "courtyard.mjs": "7b9c67d182a7c6cde403c400e12d1350beb8a47dbd57c520fb05fb6f89c10fc1",
-    "ballpark.wasm": "440945f0a23b38ff9679c8b4eddfeb65df4603e52607fc6e0c2f9c22c7250c5b",
+    "ballpark.wasm": "526ef7bc99b44bf47179d49da55dc6e3d6ec4620ff0a678bf2a35f836bd1d9ef",
     "ballpark.mjs": "84841754849669d1d44bc1a6b073814627f708c9ecae394204bc760715839393"
   }
 }

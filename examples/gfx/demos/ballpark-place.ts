@@ -1,7 +1,7 @@
 // examples/gfx/demos/ballpark-place.ts: what stands in the ballpark (WP117 S5).
 // Every shape is made by nish/gfx/shapes, nish/gfx/solids or nish/gfx/sweep and
 // folded by nish/gfx/merge into ten meshes, one for each material, so the whole
-// park is ten draws. Nothing here is drawn or moved after `ballparkPlace`; only
+// park is ten draws, and six of them again for the shadow. Nothing here is drawn or moved after `ballparkPlace`; only
 // the ball moves, along the curve this file also keeps.
 //
 // A metre is 1, y is up, home plate is at 0, 0, 0 and the outfield is toward -z.

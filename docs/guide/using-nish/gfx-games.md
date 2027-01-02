@@ -1994,10 +1994,10 @@ picture. A click, a tap or the space key hits the ball over the fence, and the
 scoreboard counts the home run when it lands.
 
 The program makes its own models: the fence, the stands, the trees, a slide and
-the curve the ball flies along. [Models made in code](gfx-models.md) has every
-shape it uses. It paints its pictures as well: the mown grass with its chalk
-lines, the wire of the fence, the sign and the scoreboard. [Pictures painted in
-code](gfx-drawing.md) shows how, and [how to repaint a
+the curve the ball flies along. [Models made in code](gfx-models.md) shows how
+to make and join such shapes. It paints its pictures as well: the mown grass
+with its chalk lines, the wire of the fence, the sign and the scoreboard.
+[Pictures painted in code](gfx-drawing.md) shows how, and [how to repaint a
 scoreboard](gfx-drawing.md#repaint-a-scoreboard) while the game runs.
 
 ## In a browser

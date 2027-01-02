@@ -78,7 +78,7 @@ export const ballparkRunFrameMs = (ms: f64): boolean => {
  * from 1, and what is pressed and let go in it, 0 the left button, 1 a finger
  * and 2 the space key
  * @returns false, and nothing taken, when it is not whole pairs of numbers,
- * one is of no such kind, or there are more than 40
+ * one is no such frame or kind, or there are more than 40
  */
 export const ballparkRunPlay = (text: string): boolean => {
   const parts = split(text, ",")
@@ -93,7 +93,7 @@ export const ballparkRunPlay = (text: string): boolean => {
     if (first < 48 || first > 57 || !(value <= 100000.0 && value === Math.floor(value))) {
       return false
     }
-    if (i % 2 !== 0 && value > PLAY_SPACE) {
+    if (i % 2 === 0 ? value < 1.0 : value > PLAY_SPACE) {
       return false
     }
     PLAY[i] = value

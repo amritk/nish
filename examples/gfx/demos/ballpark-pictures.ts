@@ -2,8 +2,8 @@
 // S5), painted by nish/gfx/drawing when the demo starts: the field, the fence's
 // wire, the sign on the fence and the scoreboard. No picture file is read.
 //
-// The scoreboard is the only one painted again. It keeps one drawing for that
-// and makes no text, so a repaint leaves the program's memory the size it was.
+// The scoreboard is the only one painted again. `ballparkRepaint` frees what it
+// painted with, so a repaint leaves the program's memory the size it was.
 // smoke: skip the module has no main; ballpark.ts links it, and tests/gfx.js runs that
 import {
   DRAWING_ERASE,
@@ -32,15 +32,15 @@ export const BALLPARK_FIELD_WIDE: f64 = 60.0
 export const BALLPARK_FIELD_FRONT: f64 = 16.0
 /** How far the fence stands from home plate, in metres. */
 export const BALLPARK_FENCE_FAR: f64 = 30.0
-/** The most home runs the board can show; one more starts it again at 0. */
+/** The most home runs the board can show; the count stays there after one more. */
 export const BALLPARK_MOST_RUNS: i32 = 99
 
 /** The texels of the field's picture each way, and how many a metre takes. */
 const FIELD: i32 = 1024
-const METRE: f64 = 1024.0 / 60.0
+const METRE: f64 = 1024.0 / BALLPARK_FIELD_WIDE
 /** Home plate in the field's picture. */
-const HOME_X: f64 = 30.0 * METRE
-const HOME_Y: f64 = 44.0 * METRE
+const HOME_X: f64 = BALLPARK_FIELD_WIDE * 0.5 * METRE
+const HOME_Y: f64 = (BALLPARK_FIELD_WIDE - BALLPARK_FIELD_FRONT) * METRE
 
 const IMAGES = new Int32Array(4)
 

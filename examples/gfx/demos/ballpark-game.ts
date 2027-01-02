@@ -121,7 +121,8 @@ export const ballparkGameDraw = (time: f64, width: f64, height: f64): void => {
   AT[0] = 0.0
   AT[1] = LOOK
   AT[2] = MIDDLE
-  // A tall window opens the lens, so that a phone sees the whole fence too.
+  // A tall window opens the lens, so that a phone sees the scoreboard and the
+  // infield, though not the ends of the fence.
   const tall: f64 = Math.max(height / Math.max(width, 1.0), 1.0)
   ballparkDraw(EYE, AT, clamp(2.0 * Math.atan2(0.44 * tall, 1.0), 0.8, 1.9))
 }
