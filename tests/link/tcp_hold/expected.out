@@ -21,20 +21,20 @@ PASS  joinable on a Unix listener
 PASS  joinable on a listener that has the mark
 PASS  tcpListenFlags 0: its connection is refused
 PASS  tcpListenFlags 0: and left as it was
-PASS  tcpListenFlags 0: marked joinable
-PASS  tcpListenFlags 0: its next connection is held
+PASS  tcpListenFlags 0: the mark answers
+PASS  tcpListenFlags 0: a hold on its next connection answers
 PASS  tcpListenFlags 1: its connection is refused
 PASS  tcpListenFlags 1: and left as it was
-PASS  tcpListenFlags 1: marked joinable
-PASS  tcpListenFlags 1: its next connection is held
+PASS  tcpListenFlags 1: the mark answers
+PASS  tcpListenFlags 1: a hold on its next connection answers
 PASS  tcpListenFlags 2: its connection is refused
 PASS  tcpListenFlags 2: and left as it was
-PASS  tcpListenFlags 2: marked joinable
-PASS  tcpListenFlags 2: its next connection is held
+PASS  tcpListenFlags 2: the mark answers
+PASS  tcpListenFlags 2: a hold on its next connection answers
 PASS  tcpListenFlags 3: its connection is refused
 PASS  tcpListenFlags 3: and left as it was
-PASS  tcpListenFlags 3: marked joinable
-PASS  tcpListenFlags 3: its next connection is held
+PASS  tcpListenFlags 3: the mark answers
+PASS  tcpListenFlags 3: a hold on its next connection answers
 PASS  TCP_NODELAY 0 set on one connection
 PASS  is that connection's choice
 PASS  and stays
@@ -106,11 +106,28 @@ PASS  decided: and may be marked
 PASS  decided: TCP_NODELAY 0 before any mark
 PASS  decided: the mark comes later
 PASS  decided: and is the last word
+PASS  elsewhere: TCP_NODELAY 1 on a copy of a connection
+PASS  elsewhere: the first hold on the connection is refused
+PASS  elsewhere: and leaves it on
+PASS  elsewhere: TCP_NODELAY 0 on the copy
+PASS  elsewhere: the connection stays refused
+PASS  elsewhere: and leaves it off
+PASS  elsewhere: a first hold 1 answers 0
+PASS  elsewhere: and finds TCP_NODELAY off
+PASS  elsewhere: hold 0 then turns it on
+PASS  elsewhere: which reads back
+PASS  elsewhere: and is not taken for a choice
+PASS  elsewhere: so it goes off again
+PASS  elsewhere: TCP_NODELAY 1 on a copy of the listener
+PASS  elsewhere: the next connection takes a held one's number
+PASS  elsewhere: it starts with TCP_NODELAY on
+PASS  elsewhere: and its first hold is refused
+PASS  elsewhere: and leaves it on
 PASS  unseen: another listener takes a listener's number
 PASS  unseen: and its connection is refused
 PASS  unseen: and keeps TCP_NODELAY on
-PASS  unseen: a program may still mark it
-PASS  unseen: and then its connections are held
+PASS  unseen: marking it is refused too
+PASS  unseen: and its connections stay refused
 PASS  unseen: a listener made in C takes a listener's number
 PASS  unseen: it listens
 PASS  unseen: its connection is refused

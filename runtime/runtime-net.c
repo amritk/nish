@@ -64,8 +64,8 @@
 #if defined(__linux__)
 /* Which sockets may have small writes held back and joined (`netSetOption`'s
    NET_TCP_JOINABLE and NET_TCP_HOLD): a mark a descriptor, so that
-   HttpHandler can turn Nagle off for one turn of writes on a connection whose
-   listener nobody made a choice about, and never on one where a program did.
+   HttpHandler can hold one turn of writes on a connection whose listener
+   nobody is known to have made a choice about.
 
    `nish_net_listeners` holds the listeners `tcpListen` opened or a program
    marked; `nish_net_joinable` the connections accepted from one of those. An
@@ -88,12 +88,21 @@
    socket, and no later NET_TCP_JOINABLE undoes it: its entry becomes the same
    id with NISH_JOIN_CHOSEN set, until the socket is closed.
 
+   The marks go by descriptor, so a choice made through another descriptor of
+   the same socket (`recvFd`, C's `dup`) changes no mark. The socket itself
+   shows one kind: an accepted connection has TCP_NODELAY off unless somebody
+   turned it on, so a connection's first hold reads the option, and one that is
+   on is a choice. Later the option is on because a hold ended, so the second
+   bit of a connection's pair, NISH_JOIN_HELD, says that the first hold is
+   over. What stays unseen is a 0 chosen that way, which looks like no choice,
+   and any choice made that way after the first hold.
+
    Linux only, because only Linux says which socket a descriptor is: macOS
    answers inode 0 for every one and Windows has no number but the handle. A
    mark there could outlive its listener, so there is none, and no socket is
    ever joinable.
 
-   Zero pages until a mark is set: 128 KiB for the 2^20 descriptors below the
+   Zero pages until a mark is set: 256 KiB for the 2^20 descriptors below the
    io_uring slot handles, and 256 KiB for listeners on the first 2^16. Before
    every include, because the POSIX half defines `_GNU_SOURCE` ahead of its
    own. */
@@ -103,19 +112,26 @@
 #endif
 #define NISH_JOIN_CHOSEN (1u << 31) /* No id has this bit: `nish_join_id` keeps 31. */
 static unsigned int nish_net_listeners[NISH_JOIN_LISTENERS];
-static unsigned int nish_net_joinable[NISH_JOIN_FDS / 32];
+#define NISH_JOIN_MARK 1u /* The connection may be held. */
+#define NISH_JOIN_HELD 2u /* It has been, so its TCP_NODELAY is ours. */
+static unsigned int nish_net_joinable[NISH_JOIN_FDS / 16];
 
 /* Which socket `fd` is now, or 0 when that is not known. */
 static unsigned int nish_join_id(int fd);
 
-/* The maps are atomic because threads share them, and two descriptors' bits a
+/* The maps are atomic because threads share them, and sixteen connections a
    word. Nothing is ordered by them: a descriptor reaches another thread
    through a channel of the program's, and that is what makes its mark visible
    there. */
-static int nish_join_has(int fd) {
+static unsigned int nish_join_bits(int fd) {
   unsigned int at = (unsigned int)fd;
   if (fd < 0 || at >= NISH_JOIN_FDS) return 0;
-  return (__atomic_load_n(&nish_net_joinable[at / 32], __ATOMIC_RELAXED) >> (at % 32)) & 1;
+  return (__atomic_load_n(&nish_net_joinable[at / 16], __ATOMIC_RELAXED) >> (at % 16 * 2)) & 3;
+}
+
+/* Adds one of a connection's two bits. `fd` is inside the map. */
+static void nish_join_set(int fd, unsigned int bit) {
+  __atomic_fetch_or(&nish_net_joinable[(unsigned int)fd / 16], bit << ((unsigned int)fd % 16 * 2), __ATOMIC_RELAXED);
 }
 
 /* Marks a listener: 0 when it is past the map, nothing says which it is, or
@@ -134,8 +150,8 @@ static void nish_join_clear(int fd) {
   unsigned int at = (unsigned int)fd;
   if (fd >= 0 && at < NISH_JOIN_LISTENERS && __atomic_load_n(&nish_net_listeners[at], __ATOMIC_RELAXED) != 0)
     __atomic_store_n(&nish_net_listeners[at], 0, __ATOMIC_RELAXED);
-  if (nish_join_has(fd))
-    __atomic_fetch_and(&nish_net_joinable[at / 32], ~(1u << (at % 32)), __ATOMIC_RELAXED);
+  if (nish_join_bits(fd) != 0)
+    __atomic_fetch_and(&nish_net_joinable[at / 16], ~(3u << (at % 16 * 2)), __ATOMIC_RELAXED);
 }
 
 /* The program set TCP_NODELAY on `fd`: a marked listener keeps which socket it
@@ -152,11 +168,10 @@ static void nish_join_chosen(int fd) {
 /* The connection `c`, accepted from `fd`, whose own marks are cleared: joinable
    when `fd` is still the socket that was marked. */
 static void nish_join_accepted(int fd, int c) {
-  unsigned int from = (unsigned int)fd, at = (unsigned int)c;
-  if (fd < 0 || from >= NISH_JOIN_LISTENERS || at >= NISH_JOIN_FDS) return;
+  unsigned int from = (unsigned int)fd;
+  if (fd < 0 || from >= NISH_JOIN_LISTENERS || (unsigned int)c >= NISH_JOIN_FDS) return;
   unsigned int id = __atomic_load_n(&nish_net_listeners[from], __ATOMIC_RELAXED);
-  if (id != 0 && id == nish_join_id(fd))
-    __atomic_fetch_or(&nish_net_joinable[at / 32], 1u << (at % 32), __ATOMIC_RELAXED);
+  if (id != 0 && id == nish_join_id(fd)) nish_join_set(c, NISH_JOIN_MARK);
 }
 #else
 #define nish_join_listener(fd) ((void)(fd))
@@ -3339,8 +3354,10 @@ int32_t nish_net_set_option(int32_t fd, int32_t option, int32_t value) {
   /* NET_TCP_JOINABLE marks a listener as `tcpListen` marks its own, for one
      opened some other way by a program that made no choice about Nagle:
      prefork's, opened by the supervisor and named to the worker. Only a
-     listening TCP socket takes it. A ring listener's connections are slots no
-     option reaches, so it is refused with the rest. */
+     listening TCP socket takes it. One with TCP_NODELAY on was opened by a
+     program that chose, so it is refused and that is remembered. A ring
+     listener's connections are slots no option reaches, so it is refused with
+     the rest. */
   if (option == 7) {
     if (value != 1) return -22;
 #if defined(__linux__)
@@ -3350,8 +3367,10 @@ int32_t nish_net_set_option(int32_t fd, int32_t option, int32_t value) {
     if (getsockopt(fd, SOL_SOCKET, SO_ACCEPTCONN, &on, &n) != 0) return nish_net_fail();
     if (on == 0) return -95;
     n = sizeof on;
-    if (getsockopt(fd, IPPROTO_TCP, TCP_NODELAY, &on, &n) != 0) return -95;
-    return nish_join_listener(fd) ? 0 : -95;
+    if (getsockopt(fd, IPPROTO_TCP, TCP_NODELAY, &on, &n) != 0 || !nish_join_listener(fd)) return -95;
+    if (on == 0) return 0;
+    nish_join_chosen(fd);
+    return -95;
 #else
     return -95;
 #endif
@@ -3359,13 +3378,27 @@ int32_t nish_net_set_option(int32_t fd, int32_t option, int32_t value) {
   /* NET_TCP_HOLD holds a connection's small writes back (1) or sends them at
      once (0), which pushes what is held. Only a connection accepted from a
      marked listener takes it. The bit says so without a system call, so a
-     caller that turns it each way for every answer pays one `setsockopt` a
-     turn and nothing to find out that it may not. */
+     caller pays nothing to find out that it may not, and one `setsockopt` each
+     way when it may. The first hold reads the option in place of setting it: a
+     0 there is the hold, and a 1 is a choice made through another descriptor,
+     which takes the mark off. */
   if (option == 8) {
     if ((uint32_t)value > 1) return -22;
 #if defined(__linux__)
-    if (!nish_join_has(fd)) return -95;
+    unsigned int bits = nish_join_bits(fd);
+    if (bits == 0) return -95;
     int off = !value;
+    if (bits == NISH_JOIN_MARK) {
+      int on = 0;
+      socklen_t n = sizeof on;
+      if (getsockopt(fd, IPPROTO_TCP, TCP_NODELAY, &on, &n) != 0) return nish_net_fail();
+      if (on != 0) {
+        nish_join_clear(fd);
+        return -95;
+      }
+      nish_join_set(fd, NISH_JOIN_HELD);
+      if (value == 1) return 0;
+    }
     return setsockopt(fd, IPPROTO_TCP, TCP_NODELAY, &off, sizeof off) != 0 ? nish_net_fail() : 0;
 #else
     return -95;

@@ -8,7 +8,7 @@ const HANDLER =
   "HttpHandler gains the list of connections it is joining, and settle, flush and the constructor maintain it"
 
 const PREFORK =
-  "listenFlags starts at -1 for a listener nobody configured, and that choice crosses to the worker in its argument"
+  "listenFlags starts at a bit of its own, 65536, for a listener nobody configured, and that choice crosses to the worker in its argument"
 
 const INLINED =
   "HttpHandler grows by two fields for the joined connections, so its layout, offsets and C header move, and a module that constructs one or a PreforkConfig holds the initialiser with the new fields and defaults"

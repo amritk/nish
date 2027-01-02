@@ -94,8 +94,10 @@ const choices = (c: Checks): void => {
     c.same(`tcpListenFlags ${flags}: and left as it was`, nodelay(conn), before)
     netClose(conn)
     netClose(from)
-    c.same(`tcpListenFlags ${flags}: marked joinable`, netSetOption(chosen, NET_TCP_JOINABLE, 1), 0)
-    c.same(`tcpListenFlags ${flags}: its next connection is held`, c.holdNext(chosen), 0)
+    // Flag 2 is `TCP_NODELAY`, which the mark reads and does not undo.
+    const expected: i32 = (flags & 2) !== 0 ? EOPNOTSUPP : 0
+    c.same(`tcpListenFlags ${flags}: the mark answers`, netSetOption(chosen, NET_TCP_JOINABLE, 1), expected)
+    c.same(`tcpListenFlags ${flags}: a hold on its next connection answers`, c.holdNext(chosen), expected)
     netClose(chosen)
   }
 
@@ -256,12 +258,66 @@ const decided = (c: Checks): void => {
   c.same("decided: it listens", listen(next, 16), 0)
   c.same("decided: and may be marked", netSetOption(next, NET_TCP_JOINABLE, 1), 0)
   netClose(next)
-  // The documented limit: nothing remembers a choice made before the mark.
+  // The documented limit: a 0 is what the option starts at, so one set before the mark looks like no choice.
   const early: i32 = tcpListenFlags("127.0.0.1", 0, 16, 0)
   c.same("decided: TCP_NODELAY 0 before any mark", netSetOption(early, NET_TCP_NODELAY, 0), 0)
   c.same("decided: the mark comes later", netSetOption(early, NET_TCP_JOINABLE, 1), 0)
   c.same("decided: and is the last word", c.holdNext(early), 0)
   netClose(early)
+}
+
+/**
+ * `TCP_NODELAY` turned on through another descriptor of a marked listener, or of
+ * a connection it accepted: no call saw it, so the first hold reads the option.
+ */
+const elsewhere = (c: Checks): void => {
+  const pair: i32[] = new Array<i32>(2)
+  unixSocketPair(1, pair)
+  const byte: u8[] = new Array<u8>(1)
+  const open: i32 = tcpListen("127.0.0.1", 0, 16)
+
+  const from: i32 = c.dial(open)
+  const conn: i32 = c.take(open)
+  const copy: i32[] = [-1]
+  sendFd(pair[0], conn, byte, 0, 1)
+  recvFd(pair[1], byte, 0, 1, copy)
+  c.same("elsewhere: TCP_NODELAY 1 on a copy of a connection", netSetOption(copy[0], NET_TCP_NODELAY, 1), 0)
+  c.same("elsewhere: the first hold on the connection is refused", netSetOption(conn, NET_TCP_HOLD, 1), EOPNOTSUPP)
+  c.same("elsewhere: and leaves it on", nodelay(conn), 1)
+  c.same("elsewhere: TCP_NODELAY 0 on the copy", netSetOption(copy[0], NET_TCP_NODELAY, 0), 0)
+  c.same("elsewhere: the connection stays refused", netSetOption(conn, NET_TCP_HOLD, 0), EOPNOTSUPP)
+  c.same("elsewhere: and leaves it off", nodelay(conn), 0)
+  netClose(copy[0])
+  netClose(conn)
+  netClose(from)
+
+  // A connection held once is known to be the runtime's: its option is no longer read.
+  const again: i32 = c.dial(open)
+  const held: i32 = c.take(open)
+  c.same("elsewhere: a first hold 1 answers 0", netSetOption(held, NET_TCP_HOLD, 1), 0)
+  c.same("elsewhere: and finds TCP_NODELAY off", nodelay(held), 0)
+  c.same("elsewhere: hold 0 then turns it on", netSetOption(held, NET_TCP_HOLD, 0), 0)
+  c.same("elsewhere: which reads back", nodelay(held), 1)
+  c.same("elsewhere: and is not taken for a choice", netSetOption(held, NET_TCP_HOLD, 1), 0)
+  c.same("elsewhere: so it goes off again", nodelay(held), 0)
+
+  // The number of that connection, for one whose listener was given the option through a copy.
+  const second: i32 = dup(open)
+  c.same("elsewhere: TCP_NODELAY 1 on a copy of the listener", netSetOption(second, NET_TCP_NODELAY, 1), 0)
+  const last: i32 = c.dial(open)
+  close(held)
+  const reborn: i32 = c.take(open)
+  c.same("elsewhere: the next connection takes a held one's number", reborn, held)
+  c.same("elsewhere: it starts with TCP_NODELAY on", nodelay(reborn), 1)
+  c.same("elsewhere: and its first hold is refused", netSetOption(reborn, NET_TCP_HOLD, 1), EOPNOTSUPP)
+  c.same("elsewhere: and leaves it on", nodelay(reborn), 1)
+  netClose(reborn)
+  netClose(last)
+  netClose(again)
+  netClose(second)
+  netClose(open)
+  netClose(pair[0])
+  netClose(pair[1])
 }
 
 /** A close the runtime cannot see, C's own, leaves a mark behind, and it reaches no other socket by itself. */
@@ -278,8 +334,8 @@ const unseen = (c: Checks): void => {
   c.same("unseen: and keeps TCP_NODELAY on", nodelay(conn), 1)
   netClose(conn)
   netClose(from)
-  c.same("unseen: a program may still mark it", netSetOption(other, NET_TCP_JOINABLE, 1), 0)
-  c.same("unseen: and then its connections are held", c.holdNext(other), 0)
+  c.same("unseen: marking it is refused too", netSetOption(other, NET_TCP_JOINABLE, 1), EOPNOTSUPP)
+  c.same("unseen: and its connections stay refused", c.holdNext(other), EOPNOTSUPP)
   netClose(other)
   netClose(chosen)
 
@@ -354,6 +410,7 @@ export const main = (): i32 => {
   reuse(c)
   closes(c)
   decided(c)
+  elsewhere(c)
   unseen(c)
   console.log(`failed: ${c.failed}`)
   return c.failed === 0 ? 0 : 1
