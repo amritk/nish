@@ -212,8 +212,11 @@ out and its check failed.
 ("pipeline topology 3: 5 a topology is a GPU_TOPOLOGY_* value") is the
 only one.
 
-Two properties are read from the code and no check fails without them:
+Three properties are read from the code and no check fails without them:
 
+- `nishgfx_texture_write_part` refuses a height of 0 by name. Without that test
+  the check of the rows against the bytes handed over refuses the same call, so
+  the two stand behind each other (WP92 S14).
 - Each of `Buffer.writeF32`, `writeU32` and `writeU16` passes its array's own
   length as the shim's `count` (`std/gpu/buffer.ts`), so a std/gpu caller
   cannot reach the read past an array that the trust model's `len` contract
