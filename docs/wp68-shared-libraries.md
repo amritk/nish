@@ -1125,6 +1125,7 @@ No load of secret input moved, so no `tests/ct-asm.js` spec changes.
 | `std/temporal-tzif.ts` `tzifBe32` | Public input, a time zone file. It reads a byte past the end of the file as 0, where `getU32BE` panics, and the module is outside S4's files |
 | `std/net/tls.ts` (`ageAdd`) | The ticket's `ticket_age_add`, which a server sends only encrypted; treated as secret |
 | `std/net/grpc.ts` (the message prefix), `std/net/dns-message.ts` (the TTL), `std/net/websocket.ts` (the 64-bit length) | They read at `at + 1`, `fixed + 4` and `at + 6`. The guard above each does not prove `getU32BE`'s window at a derived offset, so a move needs a second test whose failing return no input reaches |
+| `std/ui/controls.ts` `UiKit.image` | Not a stream load. It packs a pixel's red, green, blue and alpha bytes into `0xAARRGGBB`, which is another byte order: `getU32BE` on the same four bytes gives `0xRRGGBBAA` |
 | `std/net/http1-server.ts` | Its buffer is a `readonly u8[]`, and `getU32BE` takes a `u8[]` |
 | `std/net/postgres.ts` (4), `std/net/postgres-async.ts` (5) | Inline on purpose, already in the shift form. The rule was to move them only if `bench/pg-decode` accepted it, and it shows nothing to gain |
 
