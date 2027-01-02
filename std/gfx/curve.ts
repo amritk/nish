@@ -94,7 +94,7 @@ export class GfxCurve {
  * Straight lines from point to point. It turns at once at each of them: for a
  * bend, use one of the others.
  *
- * @param points x, y, z of each point, 2 to 256 points; one given twice in a row counts once
+ * @param points x, y, z of each point, 2 to 256 points in the list; one given twice in a row makes no piece
  * @returns the curve, or one of length 0 when `points` cannot be one
  */
 export const curveLine = (points: f64[]): GfxCurve => {
@@ -117,7 +117,7 @@ export const curveLine = (points: f64[]): GfxCurve => {
  * close together. An open one sets off straight for its second point and arrives
  * straight from its last but one.
  *
- * @param points x, y, z of each point, 2 to 256 points; one given twice in a row counts once, and so does a last point that is the first again when `isClosed`
+ * @param points x, y, z of each point, 2 to 256 points in the list; one given twice in a row makes no piece, and so does a last point that is the first again when `isClosed`
  * @param isClosed whether the curve goes on from the last point to the first
  * @returns the curve, or one of length 0 when `points` cannot be one
  */
@@ -157,7 +157,7 @@ export const curveThrough = (points: f64[], isClosed: boolean): GfxCurve => {
  * points. It is smooth from one piece to the next where the end is on the line
  * between the control points on its two sides.
  *
- * @param points x, y, z of each point: 3 points, then 2 more for each further piece, up to 255. A point given twice is kept, as it has a meaning here
+ * @param points x, y, z of each point: 3 points, then 2 more for each further piece, up to 255. A point given twice is kept, as it has a meaning here, but a piece whose points are all in one place is left out
  * @returns the curve, or one of length 0 when `points` cannot be one
  */
 export const curveQuadratic = (points: f64[]): GfxCurve => {
@@ -168,6 +168,9 @@ export const curveQuadratic = (points: f64[]): GfxCurve => {
   }
   copyPoint(hull, points, 0)
   for (let point: i32 = 2; point < count; point += 2) {
+    if (isStill(points, point - 2, point)) {
+      continue
+    }
     // The same curve as a cubic has its control points two thirds of the way.
     thirds(hull, points, point - 2, point - 1, 2.0)
     thirds(hull, points, point, point - 1, 2.0)
@@ -181,7 +184,7 @@ export const curveQuadratic = (points: f64[]): GfxCurve => {
  * start, then two control points and an end for each piece. The curve leaves the
  * start towards the first control point and reaches the end from the second.
  *
- * @param points x, y, z of each point: 4 points, then 3 more for each further piece, up to 256. A point given twice is kept, as it has a meaning here
+ * @param points x, y, z of each point: 4 points, then 3 more for each further piece, up to 256. A point given twice is kept, as it has a meaning here, but a piece whose points are all in one place is left out
  * @returns the curve, or one of length 0 when `points` cannot be one
  */
 export const curveCubic = (points: f64[]): GfxCurve => {
@@ -190,7 +193,13 @@ export const curveCubic = (points: f64[]): GfxCurve => {
   if (count < 4 || count % 3 !== 1) {
     return measured(hull, false)
   }
-  for (let point: i32 = 0; point < count; point++) {
+  copyPoint(hull, points, 0)
+  for (let point: i32 = 3; point < count; point += 3) {
+    if (isStill(points, point - 3, point)) {
+      continue
+    }
+    copyPoint(hull, points, point - 2)
+    copyPoint(hull, points, point - 1)
     copyPoint(hull, points, point)
   }
   return measured(hull, false)
@@ -398,6 +407,16 @@ const placesOf = (points: f64[], isClosed: boolean): f64[] => {
     }
   }
   return places
+}
+
+/** Whether points `first` to `last` are all in one place: such a piece goes nowhere, and has no direction. */
+const isStill = (points: f64[], first: i32, last: i32): boolean => {
+  for (let point: i32 = first; point < last; point++) {
+    if (gapOf(points, first, point + 1) > 0.0) {
+      return false
+    }
+  }
+  return true
 }
 
 /** How far two points of a list are apart. */

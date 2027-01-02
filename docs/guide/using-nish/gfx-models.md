@@ -477,7 +477,7 @@ A count outside its range also gives a shape with empty arrays. This differs fro
 `nish/gfx/shapes`, which moves a count to the nearer end of its range. `around` and
 `along` go from 3 to 256, and the `down` of a capsule from 1 to 128. Along a curve,
 `along` starts at 1, or at 3 when the curve is closed, and may be as large as you like
-while the shape has at most 200,000 vertices.
+while the shape has at most 200,000 vertices and at most 200,000 triangles.
 
 A shape can have its arrays and still be too big: `capsuleShape(0.5, 1.0, 256, 128)`
 has 66,304 vertices. `mergeShape` refuses a shape of more than 65,536 vertices, and

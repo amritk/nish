@@ -31,6 +31,10 @@ PASS closed tube: is round the curve
 PASS closed tube: no ring turns by more than 2 degrees
 PASS closed tube: what it is out by is spread over every step
 PASS closed tube: three steps are enough
+PASS tube far from the middle: rings in one place do not turn it over
+PASS ribbon with a cusp at its start: ends on the vertices it starts with
+PASS trough with a cusp at its start: ends on the vertices it starts with
+PASS tube with a cusp at its start: ends on the vertices it starts with
 PASS tube past straight up: is not turned about the curve
 PASS ribbon on a line: has 12 vertices and 30 indices
 PASS ribbon on a line: every triangle faces as its normals do
@@ -65,6 +69,8 @@ PASS ribbon that turns straight back: stays the same way up
 PASS ribbon that turns straight back on its back: stays on its back
 PASS ribbon that leaves a climb to the side: stays on its back
 PASS ribbon a hair from straight up: keeps the side it had
+PASS ribbon that starts a hair from straight up: has the side of the first level part
+PASS ribbon that climbs steeply: is level across its own way
 PASS trough round a loop: does not flip
 PASS trough on a line: has 54 vertices and 240 indices
 PASS trough on a line: every triangle faces as its normals do

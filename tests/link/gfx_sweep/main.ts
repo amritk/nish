@@ -284,10 +284,11 @@ const meetsItself = (shape: GfxShape, rows: i32, columns: i32, first: i32, secon
   return true
 }
 
-/** Whether the last ring of `columns` vertices is the first again, to the bit. */
+/** Whether the last ring of `columns` vertices is the first again, places and normals, to the bit. */
 const comesHome = (shape: GfxShape, rows: i32, columns: i32): boolean => {
   for (let column: i32 = 0; column < columns && rows < 1000 && columns < 1000; column++) {
-    if (!isSame(placeOf(shape, column), placeOf(shape, rows * columns + column))) {
+    const last = rows * columns + column
+    if (!isSame(placeOf(shape, column), placeOf(shape, last)) || !isSame(normalOf(shape, column), normalOf(shape, last))) {
       return false
     }
   }
@@ -351,6 +352,37 @@ const checkCarried = (): void => {
   const coarse = normalOf(tubeShape(bend, 0.5, 24, 4), 24 * 5)
   const fine = normalOf(tubeShape(bend, 0.5, 4000, 4), 4000 * 5)
   verdict("tube on a bend: 24 rings turn a side as 4000 do", dot(coarse, fine) > 0.99999)
+}
+
+/** Whether column 0 of a tube never turns far from one ring to the next. */
+const isCalm = (shape: GfxShape, rows: i32, columns: i32): boolean => {
+  for (let row: i32 = 0; row < rows && row < 10000 && columns < 1000; row++) {
+    if (!(dot(normalOf(shape, row * (columns + 1)), normalOf(shape, (row + 1) * (columns + 1))) > 0.9)) {
+      return false
+    }
+  }
+  return rows > 0
+}
+
+/** Far from the middle an `f32` has no room for a short step, and two rings in a row are in one place. */
+const checkFar = (): void => {
+  const away: f64 = 1000000.0
+  const points: f64[] = [0.0, 0.0, 0.0, 4.0, 3.0, -8.0, -2.0, 7.0, -16.0, 1.0, 5.0, -24.0]
+  const far: f64[] = []
+  for (const point of points) {
+    far.push(point + away)
+  }
+  const tube = tubeShape(curveThrough(far, false), 0.5, 2000, 4)
+  verdict("tube far from the middle: rings in one place do not turn it over", isCalm(tube, 2000, 4))
+}
+
+/** A closed curve that comes back to its start the way it left: it has a cusp there. */
+const checkCusp = (): void => {
+  const there = curveThrough([0.0, 0.0, 0.0, 5.0, 0.0, 0.0, 5.0, 0.0, 5.0, 5.0, 0.0, 0.0], true)
+  verdict("ribbon with a cusp at its start: ends on the vertices it starts with", comesHome(ribbonShape(there, 1.0, 20), 20, 2))
+  const back = curveThrough([0.0, 0.0, 0.0, 4.0, 0.0, 0.0], true)
+  verdict("trough with a cusp at its start: ends on the vertices it starts with", comesHome(troughShape(back, 0.5, 20, 4), 20, 5))
+  verdict("tube with a cusp at its start: ends on the vertices it starts with", comesHome(tubeShape(back, 0.5, 20, 6), 20, 7))
 }
 
 const checkClosedTube = (): void => {
@@ -517,6 +549,11 @@ const checkStraightUp = (): void => {
   const nearly = ribbonShape(curveLine([0.0, 0.0, 0.0, 0.0, 0.0, -4.0, 0.000001, 10.0, -4.0]), 2.0, 14)
   verdict("ribbon a hair from straight up: keeps the side it had", sidesAre(nearly, 14, 2.0, 0.0))
 
+  const leaves = ribbonShape(curveLine([0.0, 0.0, 0.0, 0.000001, 10.0, 0.0, 0.000001, 10.0, -4.0]), 2.0, 14)
+  verdict("ribbon that starts a hair from straight up: has the side of the first level part", sidesAre(leaves, 14, 2.0, 0.0))
+  const steep = ribbonShape(curveLine([0.0, 0.0, 0.0, 0.05, 10.0, 0.0]), 2.0, 14)
+  verdict("ribbon that climbs steeply: is level across its own way", sidesAre(steep, 14, 0.0, 2.0))
+
   const slide = troughShape(loop, 1.0, 200, 4)
   verdict("trough round a loop: does not flip", isSteady(slide, 200, 4))
 }
@@ -625,6 +662,8 @@ export const main = (): void => {
   checkTube()
   checkCarried()
   checkClosedTube()
+  checkFar()
+  checkCusp()
   checkTubeOver()
   checkRibbon()
   checkStraightUp()

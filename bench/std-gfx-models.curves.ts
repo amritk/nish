@@ -31,8 +31,7 @@ const ride = (path: GfxCurve): i32 => {
 }
 
 const sumOf = (shape: GfxShape): i32 => {
-  const vertices = shape.vertices
-  const indices = shape.indices
+  const { vertices, indices } = shape
   if (vertices.length === 0 || indices.length === 0) {
     return 0
   }

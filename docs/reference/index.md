@@ -44,7 +44,7 @@ Terminal output and input, a step's input with no terminal, and command-line par
 
 <scalar-card title="Graphics and sound" icon="phosphor/regular/paint-brush" href="#graphics-and-sound">
 
-Drawing into a frame of pixels and making short sounds: 85 modules.
+Drawing into a frame of pixels and making short sounds: 87 modules.
 
 </scalar-card>
 
@@ -198,6 +198,7 @@ Every field Nish reads in `package.json`, and the capability lockfile it writes.
 | [`nish/gfx/bloom`](gfx/bloom.md) | The glow round what is brighter than white, in two calls. |
 | [`nish/gfx/clock`](gfx/clock.md) | The frame clock `nish/gfx`'s `runApp` and `nish/page/gfx` both drive, written once so the two loops cannot disagree. |
 | [`nish/gfx/cull`](gfx/cull.md) | Which things a camera can see, so a frame draws only those. |
+| [`nish/gfx/curve`](gfx/curve.md) | A curve through space that is followed by distance: the path of a ball, a camera or a train, or the line a shape of `nish/gfx/sweep` is built along. |
 | [`nish/gfx/drawing`](gfx/drawing.md) | A picture painted by the program: shapes, curves, lines, gradients and erasing, for a `gfxImage` or a file. |
 | [`nish/gfx/ease`](gfx/ease.md) | Values that settle into place at one speed on any screen. |
 | [`nish/gfx/framebuffer`](gfx/framebuffer.md) | A software framebuffer for a `nish/gfx` game: a grid of `0xRRGGBB` pixels the game paints itself, with `nish/raster` or by hand, that the runner scales to the window with nearest sampling. |
@@ -219,6 +220,7 @@ Every field Nish reads in `package.json`, and the capability lockfile it writes.
 | [`nish/gfx/sprite`](gfx/sprite.md) | 2D sprites for a `nish/gfx` game: a `SpriteBatch` a `draw` hook fills each frame, the `Camera2D` it sees the world through, and the `TextureAtlas` that names rectangles of one texture. |
 | [`nish/gfx/stream`](gfx/stream.md) | Live stereo sound a `nish/gfx` game computes while it runs. |
 | [`nish/gfx/stream.wasm32`](gfx/stream.wasm32.md) |  |
+| [`nish/gfx/sweep`](gfx/sweep.md) | Shapes built along a curve of `nish/gfx/curve`: a round tube, a flat ribbon and a trough, for a pipe, a road, a rail or a slide. |
 | [`nish/gfx/text`](gfx/text.md) | The clipboard, and what a keyboard writes: the characters of a key, a word an input method made of many keys, and a text that was pasted. |
 | [`nish/gfx/texture`](gfx/texture.md) | The textures a `nish/gfx` game's sprites sample: RGBA pixels it hands over once, by number afterwards. |
 | [`nish/gfx/touch`](gfx/touch.md) | Touch controls a `nish/gfx` game reads from `GfxInput.touches` each step: a floating stick, a two-finger pinch, and a one-finger drag with its tap and long press. |

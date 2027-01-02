@@ -14,6 +14,13 @@ PASS quadratic: it sets off towards its control point
 PASS quadratic: a second piece goes on from the first
 PASS quadratic: a control point on the start is kept
 PASS quadratic: and the curve has a direction where it stands still
+PASS quadratic: and where it stands still at its end
+PASS quadratic: a last piece in one place leaves the end its direction
+PASS quadratic: a first piece in one place leaves the start its direction
+PASS cubic: a last piece in one place leaves the end its direction
+PASS quadratic: a piece that comes back to its start is kept
+PASS cubic: a piece with one control point away from its start is kept
+PASS cubic: a piece whose end alone is away from its start is kept
 PASS through: it goes through every point
 PASS through: it sets off straight for its second point
 PASS through: it arrives straight from its last but one

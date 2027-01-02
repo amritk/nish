@@ -176,6 +176,25 @@ const checkQuadratic = (): void => {
   const still = curveQuadratic([0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 9.0])
   verdict("quadratic: a control point on the start is kept", near(still.length, 9.0, 0.000001))
   verdict("quadratic: and the curve has a direction where it stands still", goes(still, 0.0, 0.0, 0.0, 1.0))
+  const stops = curveQuadratic([0.0, 0.0, 0.0, 0.0, 0.0, 9.0, 0.0, 0.0, 9.0])
+  verdict("quadratic: and where it stands still at its end", goes(stops, stops.length, 0.0, 0.0, 1.0))
+}
+
+/** A piece whose points are all in one place goes nowhere, and has no direction to give. */
+const checkStill = (): void => {
+  const last = curveQuadratic([0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 2.0, 0.0, 0.0, 2.0, 0.0, 0.0, 2.0, 0.0, 0.0])
+  verdict("quadratic: a last piece in one place leaves the end its direction", isAt(last, last.length, 2.0, 0.0, 0.0) && goes(last, last.length, 1.0, 0.0, 0.0))
+  const first = curveQuadratic([2.0, 0.0, 0.0, 2.0, 0.0, 0.0, 2.0, 0.0, 0.0, 2.0, 1.0, 0.0, 2.0, 2.0, 0.0])
+  verdict("quadratic: a first piece in one place leaves the start its direction", isAt(first, 0.0, 2.0, 0.0, 0.0) && goes(first, 0.0, 0.0, 1.0, 0.0))
+  const cubic = curveCubic([0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 2.0, 0.0, 0.0, 3.0, 0.0, 0.0, 3.0, 0.0, 0.0, 3.0, 0.0, 0.0, 3.0, 0.0, 0.0])
+  verdict("cubic: a last piece in one place leaves the end its direction", isAt(cubic, cubic.length, 3.0, 0.0, 0.0) && goes(cubic, cubic.length, 1.0, 0.0, 0.0))
+  const out = curveQuadratic([0.0, 0.0, 0.0, 3.0, 0.0, 0.0, 0.0, 0.0, 0.0])
+  verdict("quadratic: a piece that comes back to its start is kept", near(out.length, 3.0, 0.001) && goes(out, 0.0, 1.0, 0.0, 0.0))
+  const round = curveCubic([0.0, 0.0, 0.0, 3.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0])
+  const late = curveCubic([0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 3.0, 0.0, 0.0, 0.0, 0.0, 0.0])
+  verdict("cubic: a piece with one control point away from its start is kept", round.length > 1.0 && near(late.length, round.length, 0.000001))
+  const ending = curveCubic([0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 3.0, 0.0, 0.0])
+  verdict("cubic: a piece whose end alone is away from its start is kept", near(ending.length, 3.0, 0.000001) && goes(ending, 0.0, 1.0, 0.0, 0.0))
 }
 
 const checkThrough = (): void => {
@@ -355,6 +374,7 @@ export const main = (): void => {
   checkLine()
   checkArc()
   checkQuadratic()
+  checkStill()
   checkThrough()
   checkClosed()
   checkEnds()

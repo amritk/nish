@@ -58,7 +58,7 @@ const MOST_LINES: i32 = 100000
 /**
  * A round tube along a curve, seen from outside. On an open curve its two ends
  * are closed with flat discs: it has `(along + 3) * (around + 1)` vertices and
- * `6 * around * (along + 1)` indices, 1107 and 5952 at 120 by 8. On a closed one it
+ * `6 * around * (along + 1)` indices, 1107 and 5808 at 120 by 8. On a closed one it
  * has no ends, and `(along + 1) * (around + 1)` vertices and `6 * around * along`
  * indices. `gfxMesh` takes a shape of at most 65536 vertices.
  *
@@ -396,8 +396,9 @@ const ringsOf = (curve: GfxCurve, along: i32, reach: f64, isLevel: boolean): Flo
   const rings = new Float64Array(numbers)
   const read = new Float32Array(6)
   for (let row: i32 = 0; row <= along; row++) {
-    // On a closed curve, `length` is its start again, so the last ring is the first to the bit.
-    const distance = (toF64(row) / toF64(along)) * curve.length
+    // The last ring of a closed curve is the first again. At `length` the curve may still
+    // go the way it came, so the start is asked for instead.
+    const distance: f64 = curve.isClosed && row === along ? 0.0 : (toF64(row) / toF64(along)) * curve.length
     curveAt(curve, distance, read, 0)
     curveAlong(curve, distance, read, 3)
     const x = toF64(read[0])
@@ -467,9 +468,15 @@ const carry = (rings: Float64Array, row: i32): void => {
   let x = numberOf(rings, row, PLACE, 0) - numberOf(rings, before, PLACE, 0)
   let y = numberOf(rings, row, PLACE, 1) - numberOf(rings, before, PLACE, 1)
   let z = numberOf(rings, row, PLACE, 2) - numberOf(rings, before, PLACE, 2)
+  if (x === 0.0 && y === 0.0 && z === 0.0) {
+    // Two rings in one place are any step apart: take one along the way.
+    x = wx
+    y = wy
+    z = wz
+  }
   for (let mirror: i32 = 0; mirror < 2; mirror++) {
     const size = x * x + y * y + z * z
-    // Two rings in one place, or a way that is already right, have no such plane.
+    // A way that is already right has no such plane.
     if (size > 0.0) {
       const side = (2.0 * (x * sx + y * sy + z * sz)) / size
       const way = (2.0 * (x * wx + y * wy + z * wz)) / size
