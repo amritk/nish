@@ -238,7 +238,7 @@ loop-push src/contracts/fault.ts 8
 loop-push src/contracts/window.ts 1
 loop-push src/diagnostics/diagnostics.ts 2
 loop-push src/diagnostics/fix.ts 5
-loop-push src/driver/compilation.ts 44
+loop-push src/driver/compilation.ts 43
 loop-push src/driver/run-cache.ts 7
 loop-push src/dump/dump.ts 4
 loop-push src/emit-ts/edits.ts 3
