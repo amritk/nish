@@ -71,6 +71,13 @@ reads as one. A value that is `u32` or `u64` all the way through wraps by its
 type and needs neither. `scripts/wrap-casts.mjs` (in `npm run lint`) fails on
 any cast wrap.
 
+**A change to `std/gfx` storage, or to the calls a frame makes, is timed on a
+page with two memories.** That is the default build, and there every call
+between page and module copies all module storage without a hull, out and back.
+So a few large calls beat many small ones, and a longer array costs every call.
+Time `draw-data` and `encoding` against `main` and a second, identical build of
+`main` (`docs/wp59-wasm-arena-memory.md`, section 4.1).
+
 **A test cited for a change fails without it.** A new accept, refuse or keep
 branch in `src/` (a kept form, a guard, an exemption), and a `std/` change that
 a `tests/link` case or `tests/run.js` check is cited for, land with a case that
