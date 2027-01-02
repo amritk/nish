@@ -1,6 +1,7 @@
 // Byte helpers for the `nish/net/tls` record-layer tests: one record sealed or
 // opened into a fresh array, windows of arrays, and what a `TlsRecordServer`
 // has to send, taken out of it as the socket would take it.
+import { AesKey, aesGcmSeal } from "nish/crypto/aes";
 import { TLS_MAX_RECORD, TlsRecordProtection } from "nish/net/tls/record";
 import { TlsRecordServer } from "nish/net/tls/record-server";
 
@@ -28,6 +29,23 @@ export const join = (parts: u8[][]): u8[] => {
   return out;
 };
 
+/**
+ * A protected record whose decrypted contents are exactly `inner` — no type
+ * byte added — sealed under `p` at its sequence number, which then moves on.
+ * For contents `seal` refuses to write: all padding, or longer than §5.4 allows.
+ */
+export const craft = (p: TlsRecordProtection, inner: u8[]): u8[] => {
+  const body: i32 = toI32(inner.length) + 16;
+  const aad: u8[] = [toU8(23), toU8(3), toU8(3), toU8(body >> 8), toU8(body & 255)];
+  const nonce: u8[] = new Array<u8>(12);
+  p.nonceInto(nonce);
+  const key: AesKey | null = p.aes;
+  const sealed: u8[] | null = key === null ? null : aesGcmSeal(key, nonce, aad, inner);
+  p.sequence = p.sequence + toI64(1);
+  const none: u8[] = [];
+  return join([aad, sealed === null ? none : sealed]);
+};
+
 /** The bytes of an ASCII string. */
 export const ascii = (text: string): u8[] => {
   const out: u8[] = [];
@@ -45,6 +63,17 @@ export const filled = (n: i32, value: i32): u8[] => {
   const out: u8[] = [];
   for (let k: i32 = 0; k < n; k++) {
     out.push(toU8(value));
+  }
+  return out;
+};
+
+/** `n` bytes that repeat only every 251, so a copy shifted by a word or a block reads differently. */
+export const varied = (n: i32): u8[] => {
+  const out: u8[] = [];
+  let value: i32 = 7;
+  for (let k: i32 = 0; k < n; k++) {
+    out.push(toU8(value));
+    value = (value + 31) % 251;
   }
   return out;
 };

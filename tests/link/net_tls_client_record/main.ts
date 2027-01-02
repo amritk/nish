@@ -14,7 +14,14 @@ import {
   TLS_GROUP_SECP256R1,
   TLS_GROUP_X25519,
 } from "nish/net/tls/codec";
-import { TLS_ALERT_CLOSE_NOTIFY, TLS_CONTENT_HANDSHAKE } from "nish/net/tls/record";
+import {
+  TLS_ALERT_CLOSE_NOTIFY,
+  TLS_ALERT_RECORD_OVERFLOW,
+  TLS_CONTENT_APPLICATION_DATA,
+  TLS_CONTENT_HANDSHAKE,
+  TLS_MAX_PLAINTEXT,
+  TLS_MAX_RECORD,
+} from "nish/net/tls/record";
 import { TLS_AES_128_GCM_SHA256, TLS_AES_256_GCM_SHA384, TLS_CHACHA20_POLY1305_SHA256 } from "nish/net/tls/schedule";
 import { TLS_CLIENT_STATE_WAIT_AUTH, TlsClient, TlsClientConfig } from "nish/net/tls/client";
 import { TLS_RECORD_AUTH, TlsRecordClient } from "nish/net/tls/record-client";
@@ -30,7 +37,7 @@ import {
   TLS_RECORD_STATE_OPEN,
   TlsRecordServer,
 } from "nish/net/tls/record-server";
-import { ZERO, ascii } from "../net_tls_record_common/bytes";
+import { ZERO, ascii, craft, filled, join, varied } from "../net_tls_record_common/bytes";
 import { leafPrivate, newServer, tcpConfig } from "../net_tls_common/server";
 import { secretHex } from "../net_tls_common/secrets";
 
@@ -155,6 +162,56 @@ const serverSends = (pair: Pair, line: string): void => {
   pair.run();
 };
 
+/** Whether `a` and `b` hold the same bytes. */
+const same = (a: u8[], b: u8[]): boolean => {
+  let differ: i32 = a.length === b.length ? 0 : 1;
+  for (let k: i32 = 0; k < toI32(a.length) && k < toI32(b.length); k++) {
+    differ = a[k] === b[k] ? differ : 1;
+  }
+  return differ === 0;
+};
+
+/** A pair connected under AES-128-GCM, which `craft` seals with. */
+const openedAes = (): Pair => {
+  const config = new TlsClientConfig("localhost", ["h2"]);
+  config.suites = [TLS_AES_128_GCM_SHA256];
+  const pair = new Pair(config, ["h2"]);
+  pair.run();
+  return pair;
+};
+
+/** The alert the client answers a server record whose decrypted contents are exactly `inner` with, or -1 if it read data. */
+const alertFor = (inner: u8[]): i32 => {
+  const pair = openedAes();
+  const record: u8[] = craft(pair.server.writeProtection, inner);
+  const taken: i32 = pair.client.receive(record, ZERO, toI32(record.length));
+  const alert: i32 = taken === toI32(record.length) && toI32(readClient(pair.client).length) === 0 ? pair.client.alert : -1;
+  pair.wipe();
+  return alert;
+};
+
+/**
+ * The sizes either side of the most one record may carry, from the server to
+ * the client: 2^14 content bytes, 2^14 - 1 of padding, and one byte past each.
+ */
+const sizeChecks = (t: Suite): void => {
+  const largest: u8[] = varied(TLS_MAX_PLAINTEXT);
+  const whole = openedAes();
+  t.eqI32("sizes: 2^14 content bytes go out whole", whole.server.write(largest, ZERO, TLS_MAX_PLAINTEXT), TLS_MAX_PLAINTEXT);
+  whole.run();
+  t.ok("sizes: and read back byte for byte", same(readClient(whole.client), largest));
+  whole.wipe();
+  const padded = openedAes();
+  padded.server.padding = TLS_MAX_PLAINTEXT - 1;
+  serverSends(padded, "Z");
+  t.eqStr("sizes: one content byte and 2^14 - 1 of padding read back as the one byte", text(readClient(padded.client)), "Z");
+  padded.wipe();
+  const type: u8 = toU8(TLS_CONTENT_APPLICATION_DATA);
+  t.eqI32("sizes: one content byte more is record_overflow", alertFor(join([varied(TLS_MAX_PLAINTEXT + 1), [type]])), TLS_ALERT_RECORD_OVERFLOW);
+  t.eqI32("sizes: so is one byte of padding more", alertFor(join([[toU8(0x5a), type], filled(TLS_MAX_PLAINTEXT, ZERO)])), TLS_ALERT_RECORD_OVERFLOW);
+  t.eqI32("sizes: so is a record that fills the reader's buffer", alertFor(varied(TLS_MAX_RECORD - 21)), TLS_ALERT_RECORD_OVERFLOW);
+};
+
 /** Connects under `suite`, echoes a line each way, and closes from the client. */
 const suiteChecks = (t: Suite, name: string, suite: i32): void => {
   const config = new TlsClientConfig("localhost", ["h2"]);
@@ -188,6 +245,7 @@ export const main = (): i32 => {
   suiteChecks(t, "aes128", TLS_AES_128_GCM_SHA256);
   suiteChecks(t, "aes256", TLS_AES_256_GCM_SHA384);
   suiteChecks(t, "chacha", TLS_CHACHA20_POLY1305_SHA256);
+  sizeChecks(t);
 
   // A first share the server does not take: one HelloRetryRequest, then x25519.
   const retryConfig = new TlsClientConfig("localhost", ["http/1.1"]);

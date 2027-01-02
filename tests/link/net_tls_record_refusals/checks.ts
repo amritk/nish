@@ -6,7 +6,7 @@
 // holds the module to; none may panic.
 import { Suite } from "nish/testing";
 import { Secret, expose, secret, wipe } from "nish:secret";
-import { AesKey, aesGcmSeal } from "nish/crypto/aes";
+import { AesKey } from "nish/crypto/aes";
 import { TLS_AES_128_GCM_SHA256, TLS_AES_256_GCM_SHA384, TLS_CHACHA20_POLY1305_SHA256 } from "nish/net/tls/schedule";
 import {
   TLS_ALERT_DECODE_ERROR,
@@ -69,6 +69,7 @@ import {
   ZERO,
   allZero,
   ascii,
+  craft,
   drain,
   feed,
   filled,
@@ -79,6 +80,7 @@ import {
   range,
   readAll,
   sealOne,
+  varied,
 } from "../net_tls_record_common/bytes";
 import { clearRecord, clientKeysFor, recordHello, splitRecords } from "../net_tls_record_common/client";
 import { nextTrafficCopy, secretLength } from "../net_tls_common/secrets";
@@ -89,23 +91,6 @@ const SUITE: i32 = TLS_AES_128_GCM_SHA256;
 const rawRecord = (type: i32, body: u8[]): u8[] => {
   const n: i32 = toI32(body.length);
   return join([[toU8(type), toU8(3), toU8(3), toU8(n >> 8), toU8(n & 255)], body]);
-};
-
-/**
- * A protected record whose decrypted contents are exactly `inner` — no type
- * byte added — sealed under `p` at its sequence number, which then moves on.
- * For contents `seal` refuses to write: all padding, or longer than §5.4 allows.
- */
-const craft = (p: TlsRecordProtection, inner: u8[]): u8[] => {
-  const body: i32 = toI32(inner.length) + 16;
-  const aad: u8[] = [toU8(23), toU8(3), toU8(3), toU8(body >> 8), toU8(body & 255)];
-  const nonce: u8[] = new Array<u8>(12);
-  p.nonceInto(nonce);
-  const key: AesKey | null = p.aes;
-  const sealed: u8[] | null = key === null ? null : aesGcmSeal(key, nonce, aad, inner);
-  p.sequence = p.sequence + toI64(1);
-  const none: u8[] = [];
-  return join([aad, sealed === null ? none : sealed]);
 };
 
 /**
@@ -534,6 +519,31 @@ export const refusalChecks = (): i32 => {
   const appUnknown = traceOpen();
   feed(appUnknown, craft(clientWriter(), [toU8(5), toU8(99)]));
   t.eqI32("so is a record of a type nobody defined", appUnknown.alert, TLS_ALERT_UNEXPECTED_MESSAGE);
+  // The sizes either side of the most one record may carry, through the copy
+  // into the reader and the one out of it.
+  const largest: u8[] = varied(TLS_MAX_PLAINTEXT);
+  const whole = traceOpen();
+  feed(whole, sealOne(clientWriter(), TLS_CONTENT_APPLICATION_DATA, largest, ZERO));
+  t.ok("a record of 2^14 content bytes reads back byte for byte", toHex(readAll(whole)) === toHex(largest));
+  const split = traceOpen();
+  const sealedWhole: u8[] = sealOne(clientWriter(), TLS_CONTENT_APPLICATION_DATA, largest, ZERO);
+  for (let from: i32 = 0; from < toI32(sealedWhole.length); from += 1447) {
+    feed(split, range(sealedWhole, from, from + 1447));
+  }
+  t.ok("and so it does arriving 1447 bytes at a time", toHex(readAll(split)) === toHex(largest));
+  const mostPadded = traceOpen();
+  feed(mostPadded, sealOne(clientWriter(), TLS_CONTENT_APPLICATION_DATA, [toU8(0x5a)], TLS_MAX_PLAINTEXT - 1));
+  t.eqStr("one content byte and 2^14 - 1 of padding read back as the one byte", toHex(readAll(mostPadded)), "5a");
+  const over = traceOpen();
+  feed(over, craft(clientWriter(), join([varied(TLS_MAX_PLAINTEXT + 1), [toU8(TLS_CONTENT_APPLICATION_DATA)]])));
+  t.eqI32("one content byte more than 2^14 is record_overflow (§5.4)", over.alert, TLS_ALERT_RECORD_OVERFLOW);
+  t.eqI32("and nothing of it is read", toI32(readAll(over).length), ZERO);
+  const tooPadded = traceOpen();
+  feed(tooPadded, craft(clientWriter(), join([[toU8(0x5a), toU8(TLS_CONTENT_APPLICATION_DATA)], filled(TLS_MAX_PLAINTEXT, 0)])));
+  t.eqI32("so is one byte of padding more", tooPadded.alert, TLS_ALERT_RECORD_OVERFLOW);
+  const fullReader = traceOpen();
+  const fullRecord: u8[] = craft(clientWriter(), varied(TLS_MAX_RECORD - 21));
+  t.ok("so is a record that fills the reader's buffer", toI32(fullRecord.length) === TLS_MAX_RECORD && feed(fullReader, fullRecord) === TLS_MAX_RECORD && fullReader.alert === TLS_ALERT_RECORD_OVERFLOW);
   const appForged = traceOpen();
   const forgedData: u8[] = sealOne(clientWriter(), TLS_CONTENT_APPLICATION_DATA, ascii("forged"), ZERO);
   forgedData[6] = toU8(toI32(forgedData[6]) ^ 1);

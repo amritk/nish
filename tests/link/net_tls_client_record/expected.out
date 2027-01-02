@@ -31,6 +31,12 @@ PASS  chacha: server saw close_notify
 PASS  chacha: client saw close_notify
 PASS  chacha: client closed
 PASS  chacha: client done
+PASS  sizes: 2^14 content bytes go out whole
+PASS  sizes: and read back byte for byte
+PASS  sizes: one content byte and 2^14 - 1 of padding read back as the one byte
+PASS  sizes: one content byte more is record_overflow
+PASS  sizes: so is one byte of padding more
+PASS  sizes: so is a record that fills the reader's buffer
 PASS  hrr: retried
 PASS  hrr: client open
 PASS  hrr: share
@@ -101,4 +107,4 @@ PASS  close before the verdict: done
 PASS  refusal: the caller's alert
 PASS  refusal: failed
 PASS  refusal: the server reads it
-tls record client: 103 passed, 0 failed, 0 skipped
+tls record client: 109 passed, 0 failed, 0 skipped
