@@ -50,7 +50,7 @@
 //                       --no-rayon and --no-regress set what is expected
 //     --compiler <nish> the compiler under test (default build/nish; a
 //                       native nish runs directly, a .js entry under node)
-//     --instructions    count the instructions each of the 122 programs, and the
+//     --instructions    count the instructions each of the 123 programs, and the
 //                       compiler building itself, executes
 //                       (the crypto kernels among them) under valgrind's cachegrind, at the sizes in
 //                       bench/instructions.json; nothing is timed. With --check,
@@ -59,9 +59,9 @@
 //                       refuses a count above its baseline by more than the
 //                       tolerance unless --raise names the row). --runs N
 //                       repeats each run (default 1). Here --only also takes
-//                       `std`, `gfx`, `json`, `ui` and `sound`, which name the std/ programs,
-//                       the nish/gfx program, the JSON field-mix writer, the token importer
-//                       and the measured ear table
+//                       `std`, `gfx`, `json`, `ui`, `sound` and `net`, which name the std/ programs,
+//                       the nish/gfx program, the JSON field-mix writer, the token importer,
+//                       the measured ear table and nish/net/dispatch
 //     --entries         print the counted programs' entry files as JSON
 //                       ([{ name, entry, args }], in bench/instructions.json's order,
 //                       args the compiler flags the counted run builds it with)
@@ -307,16 +307,18 @@ const MAP_MEASURES = [
 const MAP_SIZES = ["65536", "1048576"]
 
 /**
- * Flags a counted program is built with beyond its `.args` sidecar.
+ * Flags a counted program is built with beyond its `.args` sidecar, which an
+ * `ENTRY_COUNTED` program has none of.
  * `std-temporal-format` names no time zone, so building it with
  * `--embed-tzdata=named` embeds no zone and leaves its work as it was, while
  * the instruction-coverage rule sees a counted program reach
  * `std/temporal-tzdata-embedded.ts`; the other two temporal programs still
- * reach the host's `std/temporal-tzdata.ts`. The WP95 coverage rows call
+ * reach the host's `std/temporal-tzdata.ts`. The WP95 coverage rows and `net-dispatch` call
  * functions that hold unproven panic sites, as their shipped callers do, so
  * they build with `--allow-panics` as the `.args` rows before them do.
  */
 const EXTRA_ARGS = {
+  "net-dispatch": ["--allow-panics"],
   "std-temporal-format": ["--embed-tzdata=named"],
   "std-cli-flags": ["--allow-panics"],
   "std-crypto-bcrypt": ["--allow-panics"],
@@ -1413,7 +1415,8 @@ const STD_COUNTED = [
  * the program's set-up and the process's start, a small part of it.
  * `--only <group>` names every row of that group: `gfx` the nish/gfx program
  * counted with nothing drawn, `json` the JSON field-mix writer, `ui` the
- * design token importer, `sound` the measured ear table.
+ * design token importer, `sound` the measured ear table, `net` nish/net/dispatch
+ * answering requests with no socket.
  */
 const ENTRY_COUNTED = [
   {
@@ -1445,6 +1448,13 @@ const ENTRY_COUNTED = [
     group: "sound",
     entry: "tests/link/sound_mixer/measured.ts",
     what: "the measured ear table of nish/sound/ears-measured made n times",
+    args: (n) => [String(n)],
+  },
+  {
+    name: "net-dispatch",
+    group: "net",
+    entry: "tests/link/net_dispatch/counted.ts",
+    what: "n rounds of six requests answered by nish/net/dispatch, with and without a deadline",
     args: (n) => [String(n)],
   },
 ]
@@ -1482,7 +1492,7 @@ const countedEntries = () => {
       args: [],
     })),
     ...STD_COUNTED.map(own),
-    ...ENTRY_COUNTED.map((b) => ({ name: b.name, entry: b.entry, args: [] })),
+    ...ENTRY_COUNTED.map((b) => ({ name: b.name, entry: b.entry, args: EXTRA_ARGS[b.name] ?? [] })),
     { name: SELF_COMPILE, entry: "src/compile.ts", args: [] },
   ]
 }
@@ -1616,7 +1626,7 @@ const runInstructions = async () => {
   }
   // `awfy`, `maps` and `crypto` name their whole group, as they do outside
   // --instructions; `std` names the std/ programs and each ENTRY_COUNTED
-  // group (`gfx`, `json`, `ui`) its rows, which only this mode counts.
+  // group (`gfx`, `json`, `ui`, `sound`, `net`) its rows, which only this mode counts.
   const wanted = (name, group) => !opts.only || opts.only.has(name) || (group !== "" && opts.only.has(group))
   for (const name of opts.only ?? []) {
     if (
@@ -1757,6 +1767,7 @@ const countRows = async (valgrind, baseline, counted, wanted, runs) => {
         rel(exe),
         "--profile",
         "speed",
+        ...(EXTRA_ARGS[b.name] ?? []),
       ],
       what: `${b.name}/instructions`,
     })
