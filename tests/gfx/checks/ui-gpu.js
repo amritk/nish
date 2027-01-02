@@ -17,9 +17,9 @@ import fs from "node:fs"
 import path from "node:path"
 import { spawnSync } from "node:child_process"
 import { BOTH, compareAll, LIMITS, LOOPED, MIXES, readDrawn } from "../../ui-pixels/compare.js"
+import { mutate } from "../../ui-pixels/mutate.js"
 import { decodePng, readPictures } from "../../ui-pixels/png.js"
 import { gfxPrefix } from "./game.js"
-import { mutate } from "./harness.js"
 
 const OVER_PINK = ["corners-changed", "damage-moved", "damage-none", "damage-paint", "damage-shrunk"]
 

@@ -345,8 +345,8 @@ const serve = async (route, isolated = false) => {
 /**
  * The route of readCanvas's pages: `html` at /, `runtime/` at /runtime/ and
  * `dir` at /app/. With `pageFile`, that file is served as
- * /runtime/page-gfx.mjs: a mutant of the page, its imports still read from
- * `runtime/`.
+ * /runtime/page-gfx.mjs, whatever its own name: a mutant of the page. What it
+ * imports is read from beside it, or from `runtime/` when it is not there.
  */
 const appRoute =
   (dir, html, pageFile = null) =>
@@ -356,6 +356,9 @@ const appRoute =
     }
     const name = path.basename(pathname)
     if (pathname === `/runtime/${name}`) {
+      if (pageFile !== null && name === "page-gfx.mjs") {
+        return { file: pageFile }
+      }
       const beside = pageFile === null ? null : path.join(path.dirname(pageFile), name)
       return {
         file: beside !== null && fs.existsSync(beside) ? beside : path.join(ROOT, "runtime", name),

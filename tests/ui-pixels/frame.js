@@ -9,7 +9,7 @@ import fs from "node:fs"
 import path from "node:path"
 import { spawnSync } from "node:child_process"
 import { withAllowPanics } from "../allow-panics.js"
-import { mutate } from "../gfx/checks/harness.js"
+import { mutate } from "./mutate.js"
 
 const MOST_DRAWS = 3
 const WARM = 100
