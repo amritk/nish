@@ -1991,7 +1991,7 @@ gfx](gfx-shaders.md#all-of-it-in-one-scene) goes through its passes and flags.
 
 `examples/gfx/demos/ballpark.ts` is a small ballpark that loads no model and no
 picture. A click, a tap or the space key hits the ball over the fence, and the
-scoreboard counts the home run when it lands.
+scoreboard counts the home run when it lands, up to 99.
 
 The program makes its own models: the fence, the stands, the trees, a slide and
 the curve the ball flies along. [Models made in code](gfx-models.md) shows how

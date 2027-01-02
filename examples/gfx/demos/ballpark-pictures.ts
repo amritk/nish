@@ -43,6 +43,7 @@ const METRE: f64 = SIDE / BALLPARK_FIELD_WIDE
 const HOME_X: f64 = BALLPARK_FIELD_WIDE * 0.5 * METRE
 const HOME_Y: f64 = (BALLPARK_FIELD_WIDE - BALLPARK_FIELD_FRONT) * METRE
 
+/** One more than the image of each picture, so that 0 is a picture not made. */
 const IMAGES = new Int32Array(4)
 
 /**
@@ -103,7 +104,8 @@ const mown = (to: GfxDrawing): boolean => {
  * clip, so neither needs an outline of its own.
  */
 const field = (to: GfxDrawing): boolean => {
-  to.clear(0x00000000)
+  // Clear dirt rather than clear black, so that an edge blends to its own colour.
+  to.clear(0x00a9714a)
   // The dirt: the warning track round the outfield, then the infield's.
   to.color(0xffa9714a)
   fan(to, 0.0, BALLPARK_FENCE_FAR, 0.05)
@@ -235,17 +237,18 @@ const show = (slot: i32, drawing: GfxDrawing, width: i32, height: i32): boolean 
   const desc = new GfxImageDesc(width, height)
   desc.mips = true
   const made: i32 = gfxImage(desc)
-  if (slot >= 0 && slot < IMAGES.length) {
-    IMAGES[slot] = made
+  if (made >= 0 && made < 65536 && slot >= 0 && slot < IMAGES.length) {
+    IMAGES[slot] = made + 1
   }
   return made >= 0 && gfxImageWrite(made, 0, drawing.pixels)
 }
 
 /**
  * Paints the board again with another count. A home run is the only thing that
- * calls it, so a frame without one costs nothing for the board's words. The font is read and the board drawn
- * afresh, and both are freed on the way out. Keeping them between repaints would
- * cost every function of the program its own such scope.
+ * calls it, so a frame without one costs nothing for the board's words. The font
+ * is read and the board drawn afresh, and both are freed on the way out. Keeping
+ * them between repaints would cost every function of the program its own such
+ * scope.
  *
  * @param runs the home runs to show, from 0 to `BALLPARK_MOST_RUNS`
  * @returns whether it was painted
@@ -256,7 +259,7 @@ export const ballparkRepaint = (runs: i32): boolean => {
     return false
   }
   const score = new GfxDrawing(512, 256)
-  return board(score, words, runs) && gfxImageWrite(IMAGES[BALLPARK_BOARD], 0, score.pixels)
+  return board(score, words, runs) && gfxImageWrite(ballparkImage(BALLPARK_BOARD), 0, score.pixels)
 }
 
 /**
@@ -283,6 +286,9 @@ export const ballparkPictures = (): boolean => {
  * The image of one of the pictures.
  *
  * @param slot `BALLPARK_FIELD`, `BALLPARK_WIRE`, `BALLPARK_SIGN` or `BALLPARK_BOARD`
- * @returns the image's id, or -1 for any other slot
+ * @returns the image's id, or -1 when it was not made or there is no such slot
  */
-export const ballparkImage = (slot: i32): i32 => (slot >= 0 && slot < IMAGES.length ? IMAGES[slot] : -1)
+export const ballparkImage = (slot: i32): i32 => {
+  const kept: i32 = slot >= 0 && slot < IMAGES.length ? IMAGES[slot] : 0
+  return kept > 0 ? kept - 1 : -1
+}

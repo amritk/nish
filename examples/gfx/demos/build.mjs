@@ -368,7 +368,7 @@ const card = ({ name, title, hue, line, threads, maxPixelRatio, fontLicense }, r
     `<span class="size" data-raw="${raw}" data-gzip="${gzip}">${sizeText(raw, gzip)}</span>`,
     ...(threads ? [`<span class="threads" data-threads="">wasm threads: shown when it runs</span>`] : []),
     "</button>",
-    `<p class="tile-links"><a class="source" href="${SOURCE}/${name}.ts">${name}.ts</a>${fontLicense === undefined ? "" : `<a class="share" href="${fontLicense}">Font licence</a>`}<a class="share" href="${name}" title="This demo's own address, to share">/${name}</a></p>`,
+    `<p class="tile-links"><a class="source" href="${SOURCE}/${name}.ts">${name}.ts</a>${fontLicense === undefined ? "" : `<a class="source" href="${fontLicense}">Font licence</a>`}<a class="share" href="${name}" title="This demo's own address, to share">/${name}</a></p>`,
     "</article>",
   ].join("\n")
 

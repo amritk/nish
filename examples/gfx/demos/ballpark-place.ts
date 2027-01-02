@@ -69,7 +69,7 @@ const BASE = new Float32Array(16)
 const MOVE = new Float32Array(16)
 const TURN = new Float32Array(16)
 const PLACE = new Float32Array(16)
-/** How many shapes did not fit their mesh. */
+/** 1 once a shape did not fit its mesh. */
 const LOST = new Int32Array(1)
 /** How many equal lengths the ball's flight is kept as. */
 const HOPS: i32 = 256
@@ -187,15 +187,15 @@ const fence = (matte: GfxMerge, gloss: GfxMerge, net: GfxMerge, plaque: GfxMerge
       put(gloss, box(wide, 0.05, 0.05), 0.0, 3.34, -0.1, STEEL, STEEL)
     }
   }
-  // The sign hangs on the sixth panel.
+  // The sign hangs on the sixth panel, in the shape of its picture, which is 4 to 1.
   const turn: f64 = 1.5 * step
   onFence(turn, -turn)
-  put(plaque, flatShape(plate(5.2, 1.1)), 0.0, 0.78, 0.13, 0xffffff, 0xffffff)
+  put(plaque, flatShape(plate(4.4, 1.1)), 0.0, 0.78, 0.13, 0xffffff, 0xffffff)
 }
 
-/** One person: `sits` lowers them onto their seat. */
+/** One person: `y` is what they stand on, or with `sits` the top of their seat. */
 const person = (matte: GfxMerge, x: f64, y: f64, z: f64, shirt: i32, sits: boolean): void => {
-  const foot: f64 = sits ? y - 0.25 : y
+  const foot: f64 = sits ? y - 0.62 : y
   if (!sits) {
     put(matte, capsule(0.1, 0.55), x - 0.13, foot + 0.36, z, 0xd8d2c4, 0xe8e4d8)
     put(matte, capsule(0.1, 0.55), x + 0.13, foot + 0.36, z, 0xd8d2c4, 0xe8e4d8)
@@ -220,8 +220,8 @@ const seats = (matte: GfxMerge, gloss: GfxMerge, wide: f64, rows: i32, seed: i32
       const shirt: i32 = (dice >> 2) % 8
       if (dice % 5 !== 0 && shirt >= 0 && shirt < SHIRTS.length) {
         const x: f64 = (toF64(i) - (toF64(places) - 1.0) * 0.5) * 0.95 + toF64(dice % 7) * 0.03
-        const lift: f64 = toF64(dice % 11) * 0.02
-        person(matte, x, high + 0.1 + lift, back - 0.15, SHIRTS[shirt], dice % 9 !== 0)
+        const sunk: f64 = toF64(dice % 11) * 0.01
+        person(matte, x, high + 0.35 - sunk, back - 0.15, SHIRTS[shirt], dice % 9 !== 0)
       }
     }
   }
@@ -261,7 +261,7 @@ const stall = (matte: GfxMerge, gloss: GfxMerge): void => {
   stand(12.0, 0.0, -36.5, -0.3)
   for (let i: i32 = 0; i < 6; i = i + 1) {
     const turn: f64 = (toF64(i) * Math.PI) / 3.0
-    put(gloss, post(0.07, 3.6), Math.cos(turn) * 1.7, 1.8, Math.sin(turn) * 1.7, 0xd8d2c4, 0xf4efe2)
+    put(gloss, post(0.07, 3.95), Math.cos(turn) * 1.7, 1.975, Math.sin(turn) * 1.7, 0xd8d2c4, 0xf4efe2)
   }
   put(matte, openCylinderShape(toF32(1.5), toF32(1.5), toF32(1.1), 20), 0.0, 0.55, 0.0, 0x7a3b2c, 0xa9523a)
   put(matte, cylinderShape(toF32(1.65), toF32(1.65), toF32(0.1), 20), 0.0, 1.15, 0.0, 0xd8c49a, 0xe8d8b2)
@@ -293,7 +293,7 @@ const playground = (matte: GfxMerge, gloss: GfxMerge): void => {
     put(gloss, post(0.08, 5.6), x, 2.8, z, 0x2d6fae, 0x4c93d4)
   }
   put(matte, openCylinderShape(toF32(0.05), toF32(1.7), toF32(1.0), 4), 18.2, 6.1, -41.2, 0x2d6fae, 0x4c93d4)
-  put(gloss, post(0.07, 2.4), 23.6, 1.0, -36.6, 0x2d6fae, 0x4c93d4)
+  put(gloss, post(0.07, 1.5), 23.6, 0.75, -36.6, 0x2d6fae, 0x4c93d4)
   // biome-ignore format: a point to a line reads as the path it is.
   const archPoints: f64[] = [
     -1.5, -0.2, -40.0,
@@ -310,7 +310,7 @@ const playground = (matte: GfxMerge, gloss: GfxMerge): void => {
 const players = (matte: GfxMerge, gloss: GfxMerge): void => {
   const spots: f64[] = [0.0, -8.5, 7.2, -11.0, -7.2, -11.0, 3.6, -16.4, -12.0, -22.0, 0.5, -25.0, 12.5, -21.5]
   for (let i: i32 = 0; i < spots.length - 1; i = i + 2) {
-    stand(spots[i], i === 0 ? 0.12 : 0.0, spots[i + 1], 0.0)
+    stand(spots[i], 0.0, spots[i + 1], 0.0)
     person(matte, 0.0, 0.0, 0.0, 0x35506e, false)
     lean(matte, capsule(0.07, 0.5), -0.34, 1.05, 0.05, 0.0, -0.5, 0x35506e)
     lean(matte, capsule(0.07, 0.5), 0.34, 1.05, 0.05, 0.0, 0.5, 0x35506e)
@@ -324,8 +324,8 @@ const players = (matte: GfxMerge, gloss: GfxMerge): void => {
   const bat: f64[] = [
     0.0, 0.0, 0.05, 0.0, 0.05, 0.04, 0.028, 0.08, 0.03, 0.4, 0.062, 0.8, 0.06, 1.1, 0.0, 1.14,
   ]
-  lean(matte, latheShape(bat, 10), 0.3, 1.3, 0.5, -0.5, -0.6, 0xd9a860)
-  // Home plate lies face up, its point toward the batter's back.
+  lean(matte, latheShape(bat, 10), -0.1, 1.3, 0.5, -0.5, 0.6, 0xd9a860)
+  // Home plate lies face up, its point toward the catcher.
   stand(0.0, 0.0, 0.0, 0.0)
   const home: f64[] = [-0.32, 0.3, 0.32, 0.3, 0.32, -0.05, 0.0, -0.36, -0.32, -0.05]
   lean(matte, flatShape(home), 0.0, 0.02, 0.0, -0.5 * Math.PI, 0.0, 0xffffff)
@@ -441,7 +441,8 @@ export const ballparkPlace = (): boolean => {
     60.0, 0.0, -38.0,
   ]
   const walk = curveThrough(walkPoints, false)
-  put(lawn, ribbonShape(walk, toF32(2.6), 60), 0.0, 0.0, 0.0, 0xc9b184, 0xc9b184)
+  // It lies between the lawn and the field, which covers its near edge.
+  put(lawn, ribbonShape(walk, toF32(2.6), 60), 0.0, -0.02, 0.0, 0xc9b184, 0xc9b184)
   const field = planeShape(toF32(BALLPARK_FIELD_WIDE), toF32(BALLPARK_FIELD_WIDE), 1, 1)
   put(ground, field, 0.0, 0.0, BALLPARK_FIELD_FRONT - BALLPARK_FIELD_WIDE * 0.5, 0x4a7a38, 0x4a7a38)
   fence(matte, gloss, net, plaque)

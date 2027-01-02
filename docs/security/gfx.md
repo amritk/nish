@@ -1980,7 +1980,7 @@ It loads no file beside the program: its models and pictures are made by the
 module at the start, and its font is a string in the source. "gfx: the ballpark
 names no model, picture or font file" holds the sources to that, and
 "gfx-demos: the ballpark fills a page the size of a phone's and asks for its own
-module and loader, and no picture" holds the page.
+module and loader, and no other file of its own" holds the page.
 
 The input it reads is the harness's flags, its own `--play`, `--frame-ms`,
 `--scale`, `--held`, `--held-each`, `--grid` and `--rgba`, and the window's
@@ -2016,10 +2016,12 @@ These are read from the code and have no mutant that fails a check:
 
 The frame itself is checked, not trusted. "gfx: the ballpark's first frame is
 the one in tests/gfx/grids/ballpark.txt" holds it on a grid, and the browser's
-frame is held to the native one before the hit and after it. Three copies show
-that the checks of the hit can fail: one that does not paint the scoreboard
-again, one that forgets how far the ball has flown, and one whose ball speeds up
-along its curve.
+frame is held to the native one before the hit and after it. The scoreboard is
+read as well: it says 01 once the ball lands. Five copies show that the checks
+of the hit can fail: one that does not paint the scoreboard again, one that
+paints the wrong number, one that forgets how far the ball has flown, one whose
+ball speeds up along its curve, and one hit by another button and by letting go
+of a key.
 
 ## Findings
 

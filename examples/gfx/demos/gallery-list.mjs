@@ -57,7 +57,7 @@ export const DEMOS = [
     name: "ballpark",
     title: "Ballpark",
     hue: "#1f4a33",
-    line: "A small ballpark at dusk made of nothing but code: it loads no model and no picture. The stands, the crowd, the slide and the trees are shapes built as it starts, the mown grass, the chalk, the wire fence and the signs are pictures it paints itself. Click, tap or press space to hit the ball over the fence, and the scoreboard is painted again with one more home run.",
+    line: "A small ballpark at dusk made of nothing but code: it loads no model and no picture. The stands, the crowd, the slide and the trees are shapes built as it starts, the mown grass, the chalk, the wire fence and the signs are pictures it paints itself. Click, tap or press space to hit the ball over the fence, and the scoreboard is painted again with one more home run, up to 99.",
     fontLicense: "LICENSE-roboto.txt",
   },
 ]

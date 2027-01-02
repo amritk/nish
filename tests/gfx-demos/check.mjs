@@ -997,10 +997,18 @@ if (adapter) {
   for (let hit = 0; hit < 5; hit += 1) { await tap(); await pass(35); }
   bytes.push(memory?.buffer.byteLength);
   const more = sofar();
-  // The tab goes away for a minute with the ball in the air: one long frame,
-  // which is one short step to the ball, and then it flies on and lands.
+  // The tab goes away for a minute with the ball in the air and comes back: one
+  // long frame, which is one short step to the ball, and then it flies on and
+  // lands.
+  const show = (visibilityState) => {
+    Object.defineProperty(document, "visibilityState", { value: visibilityState, configurable: true });
+    Object.defineProperty(document, "hidden", { value: visibilityState === "hidden", configurable: true });
+    document.dispatchEvent(new Event("visibilitychange", { bubbles: true }));
+  };
   await tap();
+  show("hidden");
   clock.step = 60000;
+  show("visible");
   await presented(1);
   await pass(3);
   const away = sofar();
@@ -1024,13 +1032,15 @@ if (adapter) {
   const parkDetail = JSON.stringify({ ...park, value: { ...park.value, pixels: park.value?.pixels?.length } })
   const BOARD_SIZE = "512x256"
   const isOnly = (writes, count) => writes?.length === count && writes.every((size) => size === BOARD_SIZE)
+  // The gallery's own page, what every demo loads through it, and the ballpark's two.
+  const PARK_ASKS = /^\/(?:|gallery\.mjs|mark\.svg|favicon\.ico|nish\/page[\w-]*\.mjs|shots\/\w+\.jpg|ballpark\.(?:wasm|mjs))$/
   check(
-    "gfx-demos: the ballpark fills a page the size of a phone's and asks for its own module and loader, and no picture",
+    "gfx-demos: the ballpark fills a page the size of a phone's and asks for its own module and loader, and no other file of its own",
     parkRan &&
       JSON.stringify(parked.page) === "[390,844]" &&
       JSON.stringify(parked.box) === "[390,844]" &&
       ["/ballpark.wasm", "/ballpark.mjs"].every((file) => park.requested.includes(file)) &&
-      !park.requested.some((file) => /\.(png|jpe?g|webp|glb|gltf|obj|hdr|ttf|otf|woff2?)$/.test(file) && !file.startsWith("/shots/")),
+      park.requested.every((file) => PARK_ASKS.test(file)),
     parkDetail
   )
   check(

@@ -48,6 +48,7 @@ import {
   ballparkRunPlay,
   ballparkRunScene,
   ballparkRunSetup,
+  ballparkRunSound,
   ballparkRunUpdate,
 } from "./ballpark-run.ts"
 
@@ -185,6 +186,10 @@ export const main = (): i32 => {
   demoReport("ballpark")
   if (held) {
     console.log(ballparkRunHeldLine())
+  }
+  if (!ballparkRunSound()) {
+    console.error("the ballpark was not made, or its scoreboard not painted again")
+    return 1
   }
   if (grid && app.offscreen) {
     console.log(gridOf(app.pixels, toF64(app.width), toF64(app.height)))

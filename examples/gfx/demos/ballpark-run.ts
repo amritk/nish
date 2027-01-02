@@ -23,6 +23,7 @@ import {
   ballparkGameDraw,
   ballparkGameHeld,
   ballparkGameSetup,
+  ballparkGameSound,
   ballparkGameStep,
   ballparkHit,
 } from "./ballpark-game.ts"
@@ -202,3 +203,10 @@ export const ballparkRunFrame = (alpha: f64): void => {
  * @returns one line of JSON
  */
 export const ballparkRunHeldLine = (): string => ballparkGameHeld()
+
+/**
+ * Whether the picture can be trusted.
+ *
+ * @returns false when the scene was not made, or a home run is not on the board
+ */
+export const ballparkRunSound = (): boolean => ballparkGameSound()

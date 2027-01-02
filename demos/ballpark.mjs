@@ -233,7 +233,7 @@ function exportsOf(instance, state) {
     STATE: { at: raw["nish_storage_13_STATE.data"].value, length: 3, stride: 8 },
     PLAY: { at: raw["nish_storage_13_PLAY.data"].value, length: 80, stride: 8 },
     PLAYED: { at: raw["nish_storage_13_PLAYED.data"].value, length: 1, stride: 4 },
-    GAME: { at: raw["nish_storage_15_GAME.data"].value, length: 5, stride: 8 },
+    GAME: { at: raw["nish_storage_15_GAME.data"].value, length: 6, stride: 8 },
     BALL: { at: raw["nish_storage_15_BALL.data"].value, length: 3, stride: 4 },
     EYE: { at: raw["nish_storage_15_EYE.data"].value, length: 3, stride: 8 },
     AT: { at: raw["nish_storage_15_AT.data"].value, length: 3, stride: 8 },
@@ -326,7 +326,7 @@ function exportsOf(instance, state) {
         STATE: new Float64Array(buffer, layout.STATE.at, 3),
         PLAY: new Float64Array(buffer, layout.PLAY.at, 80),
         PLAYED: new Int32Array(buffer, layout.PLAYED.at, 1),
-        GAME: new Float64Array(buffer, layout.GAME.at, 5),
+        GAME: new Float64Array(buffer, layout.GAME.at, 6),
         BALL: new Float32Array(buffer, layout.BALL.at, 3),
         EYE: new Float64Array(buffer, layout.EYE.at, 3),
         AT: new Float64Array(buffer, layout.AT.at, 3),
@@ -465,6 +465,8 @@ function exportsOf(instance, state) {
     ballparkRunHeldLine: () => guarded(() => {
       return stringOut(raw.ballparkRunHeldLine());
     }),
+    /** examples/gfx/demos/ballpark-run.ts: ballparkRunSound(): boolean */
+    ballparkRunSound: () => guarded(() => raw.ballparkRunSound()),
     /** examples/gfx/demos/ballpark-game.ts: ballparkGameSetup(): void */
     ballparkGameSetup: () => guarded(() => raw.ballparkGameSetup()),
     /** examples/gfx/demos/ballpark-game.ts: ballparkHit(): void */
@@ -473,6 +475,8 @@ function exportsOf(instance, state) {
     ballparkGameStep: (seconds) => guarded(() => raw.ballparkGameStep(typedIn(seconds, "number", "ballparkGameStep: argument 1 (seconds)"))),
     /** examples/gfx/demos/ballpark-game.ts: ballparkGameDraw(time: number, width: number, height: number): void */
     ballparkGameDraw: (time, width, height) => guarded(() => raw.ballparkGameDraw(typedIn(time, "number", "ballparkGameDraw: argument 1 (time)"), typedIn(width, "number", "ballparkGameDraw: argument 2 (width)"), typedIn(height, "number", "ballparkGameDraw: argument 3 (height)"))),
+    /** examples/gfx/demos/ballpark-game.ts: ballparkGameSound(): boolean */
+    ballparkGameSound: () => guarded(() => raw.ballparkGameSound()),
     /** examples/gfx/demos/ballpark-game.ts: ballparkGameHeld(): string */
     ballparkGameHeld: () => guarded(() => {
       return stringOut(raw.ballparkGameHeld());

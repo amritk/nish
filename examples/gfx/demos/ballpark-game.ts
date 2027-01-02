@@ -27,7 +27,7 @@ const SWING: f64 = 0.3
 /** How quickly it swings: there and back takes about a minute. */
 const PACE: f64 = 0.1
 
-const GAME = new Float64Array(5)
+const GAME = new Float64Array(6)
 /** Whether the scene was made. */
 const READY: i32 = 0
 /** What the ball is doing: TEE, FLYING or DOWN. */
@@ -38,6 +38,8 @@ const FLOWN: i32 = 2
 const LAIN: i32 = 3
 /** The home runs on the board. */
 const RUNS: i32 = 4
+/** 1 once the scoreboard could not be painted again. */
+const STALE: i32 = 5
 
 const TEE: f64 = 0.0
 const FLYING: f64 = 1.0
@@ -60,6 +62,7 @@ export const ballparkGameSetup = (): void => {
   GAME[FLOWN] = 0.0
   GAME[LAIN] = 0.0
   GAME[RUNS] = 0.0
+  GAME[STALE] = 0.0
   moved()
 }
 
@@ -76,7 +79,9 @@ const landed = (): void => {
   GAME[LAIN] = 0.0
   if (GAME[RUNS] < toF64(BALLPARK_MOST_RUNS)) {
     GAME[RUNS] = GAME[RUNS] + 1.0
-    ballparkRepaint(toI32(GAME[RUNS]))
+    if (!ballparkRepaint(toI32(GAME[RUNS]))) {
+      GAME[STALE] = 1.0
+    }
   }
 }
 
@@ -120,11 +125,14 @@ export const ballparkGameDraw = (time: f64, width: f64, height: f64): void => {
   AT[0] = 0.0
   AT[1] = LOOK
   AT[2] = MIDDLE
-  // A tall window opens the lens, so that a phone always sees the scoreboard
-  // and the infield. The fence's ends are outside it for most of the swing.
+  // A tall window opens the lens, so that a phone keeps the scoreboard in
+  // view for most of the swing. The fence's ends are mostly outside it.
   const tall: f64 = Math.max(height / Math.max(width, 1.0), 1.0)
   ballparkDraw(EYE, AT, Math.min(2.0 * Math.atan2(0.44 * tall, 1.0), 1.9))
 }
+
+/** Whether the scene was made and the scoreboard shows every home run there was. */
+export const ballparkGameSound = (): boolean => GAME[READY] !== 0.0 && GAME[STALE] === 0.0
 
 /**
  * The game as the `--held` line has it.

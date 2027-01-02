@@ -1,9 +1,9 @@
 // The ballpark (examples/gfx/demos/ballpark.ts, WP117 S5), drawn natively and
 // in a page. Its frame is held against the grid in tests/gfx/grids/ballpark.txt
 // before the ball is hit, and again once it has landed, when the scoreboard
-// reads one home run and nothing else has changed. Copies of the demo without
-// one thing (the ball's distance, the repaint) are drawn too, and each has to
-// be seen missing it. The first checks read the sources: every shape the demo
+// reads one home run and nothing else has changed. Copies of the demo with one
+// thing wrong (the ball's distance, the repaint, the count it paints) are drawn
+// too, and each has to be seen to have it wrong. The first checks read the sources: every shape the demo
 // promises to build is built by it.
 //
 // The frames are `--time 0`, which keeps the camera still, and `--frame-ms
@@ -44,6 +44,27 @@ const FAR_SHARE = 0.02
 const DIGIT = [122, 57, 135, 74]
 // The digit turning from 0 to 1 changes 99 of them.
 const DIGIT_LEAST = 50
+
+// The scoreboard's two digits once it reads 01, from DIGITS's pixel on: `#` is
+// one lit amber, whose red is over LIT where the board behind is near black.
+const DIGITS = [113, 60]
+const LIT = 150
+const READS_ONE = [
+  "...#####.......##.....",
+  "..#######....#####....",
+  "..########..######....",
+  ".#########..######....",
+  ".####.####...#####....",
+  ".####.####.....###....",
+  ".####.####.....###....",
+  ".####.####.....###....",
+  ".#########.....####...",
+  "..########.....####...",
+  "..#######......###....",
+  "...######......###....",
+]
+// A few pixels on a digit's edge may fall the other way on another device.
+const MISREAD_MOST = 12
 
 // The speed the ball keeps, in metres a second, as ballpark-game.ts has it.
 const SPEED = 21
@@ -160,6 +181,18 @@ const distance = (a, b) => {
     }
   }
   return { mean: sum / ((a.length / 4) * 3), far: (inside + outside) / (a.length / 4), inside, outside }
+}
+
+/** How many pixels of the 320x180 frame `pixels` read otherwise than the scoreboard's 01 does. */
+const misread = (pixels) => {
+  const wrong = READS_ONE.map(
+    (row, y) =>
+      [...row].filter((lit, x) => {
+        const at = ((DIGITS[1] + y) * 320 + DIGITS[0] + x) * 4
+        return pixels[at] > LIT !== (lit === "#")
+      }).length
+  )
+  return wrong.reduce((a, b) => a + b, 0)
 }
 
 const close = (apart) => apart.mean <= MEAN_MOST && apart.far <= FAR_SHARE
@@ -299,9 +332,13 @@ const browserChecks = (helpers, kit, first, landed) => {
   const since = distance(after.pixels, landed)
   const changed = distance(before.pixels, after.pixels)
   check(
-    "gfx: the browser's ballpark after the hit is the native frame, and its scoreboard has changed to 1",
-    after.held?.runs === 1 && wrong === null && close(since) && changed.inside >= DIGIT_LEAST,
-    JSON.stringify({ held: after.held, wrong, since, changed })
+    "gfx: the browser's ballpark after the hit is the native frame, and its scoreboard reads 01",
+    after.held?.runs === 1 &&
+      wrong === null &&
+      close(since) &&
+      changed.inside >= DIGIT_LEAST &&
+      misread(after.pixels) <= MISREAD_MOST,
+    JSON.stringify({ held: after.held, wrong, since, changed, misread: misread(after.pixels) })
   )
 }
 
@@ -359,6 +396,34 @@ const gameChecks = ({ check }, kit, exe, env) => {
     JSON.stringify(still)
   )
 
+  // What the flags cannot press: the right button, and the space key let go of.
+  const others = kit.mutant(
+    "others",
+    {
+      from: DEMOS,
+      program: "ballpark.ts",
+      target: "ballpark-run.ts",
+      edits: [
+        ["tap(EVENT_MOUSE, MOUSE_LEFT, x, y)", "tap(EVENT_MOUSE, 3, x, y)"],
+        ["tap(EVENT_KEY, KEY_SPACE, 0, 0)", "gfxPushInput(EVENT_KEY, KEY_SPACE, 0, 0, ACTION_RELEASE, 0, 0)"],
+      ],
+    },
+    env
+  )
+  for (const [kind, what] of [
+    [0, "the right button"],
+    [2, "letting go of the space key"],
+  ]) {
+    const after = held(
+      runCopy(kit, others, [...SMALL, "--frame-ms", "100", "--play", `1,${kind}`, "--frames", "24", "--held"])
+    )
+    check(
+      `gfx: ${what} does not hit the ballpark's ball`,
+      after?.runs === 0 && after.flown === 0,
+      others.why || JSON.stringify(after)
+    )
+  }
+
   // Pressed again while it flies and while it lies there, and then on the tee.
   const play = [
     "--frame-ms",
@@ -413,16 +478,37 @@ const pictureChecks = ({ check, shown }, kit, exe, env, first) => {
     held(landed)?.runs === 1 && held(back)?.runs === 1 && since.inside >= DIGIT_LEAST && since.outside === 0,
     JSON.stringify({ held: held(back), since, ran: landed.status === 0 ? "" : shown(landed) })
   )
+  const read = [landed, back].map((ran) => misread(rgbaOf(ran)))
+  check(
+    "gfx: the ballpark's scoreboard reads 01 when the ball lands and after it",
+    read.every((n) => n <= MISREAD_MOST),
+    JSON.stringify(read)
+  )
 
   const mutant = (name, edits) =>
     kit.mutant(name, { from: DEMOS, program: "ballpark.ts", target: "ballpark-game.ts", edits }, env)
-  const unpainted = mutant("unpainted", [["    ballparkRepaint(toI32(GAME[RUNS]))\n", ""]])
+  const unpainted = mutant("unpainted", [
+    ["    if (!ballparkRepaint(toI32(GAME[RUNS]))) {", "    if (GAME[RUNS] < 0.0) {"],
+  ])
   const stale = runCopy(kit, unpainted, BACK)
   const missed = distance(first, rgbaOf(stale))
   check(
     "gfx: a copy of the ballpark that does not repaint is seen: it counts the home run and shows none",
     held(stale)?.runs === 1 && missed.inside === 0,
     unpainted.why || JSON.stringify(missed)
+  )
+
+  const miscounted = mutant("miscounted", [
+    ["ballparkRepaint(toI32(GAME[RUNS]))", "ballparkRepaint(toI32(GAME[RUNS]) + 6)"],
+  ])
+  const seven = runCopy(kit, miscounted, BACK)
+  const other = misread(rgbaOf(seven))
+  check(
+    "gfx: a copy of the ballpark that paints 7 for its first home run is seen not to read 01",
+    held(seven)?.runs === 1 &&
+      distance(first, rgbaOf(seven)).inside >= DIGIT_LEAST &&
+      other > 2 * MISREAD_MOST,
+    miscounted.why || JSON.stringify(other)
   )
 
   const unmoved = mutant("unmoved", [["  ballparkFlown(GAME[FLOWN], BALL)", "  ballparkFlown(0.0, BALL)"]])
@@ -475,12 +561,28 @@ const filesIn = (text) =>
     /["'`][^"'`\n]*\.(?:png|jpe?g|webp|glb|gltf|obj|hdr|ttf|otf|woff2?)["'`]|\b(?:read(?:File|Bytes)|fileOpen|gfxLoad)\w*\(/g
   ) ?? []
 
+/** The text of each of the ballpark's own modules that `entry` reaches by its imports, itself the first. */
+const reached = (root, entry) => {
+  const files = [path.join(root, entry)]
+  const texts = []
+  for (const file of files) {
+    const text = fs.readFileSync(file, "utf8")
+    texts.push(text)
+    for (const [, from] of text.matchAll(
+      /^(?:import|export|\}) .*?"(\.{1,2}\/(?:[^"]*\/)?ballpark[^"/]*\.ts)"/gm
+    )) {
+      const next = path.join(path.dirname(file), from)
+      if (!files.includes(next)) {
+        files.push(next)
+      }
+    }
+  }
+  return texts
+}
+
 /** The ballpark's sources use what they promise, and name no file of a model or a picture. */
 const sourceChecks = ({ check, root }) => {
-  const sources = fs
-    .readdirSync(path.join(root, DEMOS))
-    .filter((f) => /^ballpark.*\.ts$/.test(f))
-    .map((f) => fs.readFileSync(path.join(root, DEMOS, f), "utf8"))
+  const sources = reached(root, DEMO)
   const unused = unusedIn(sources)
   check(
     "gfx: the ballpark uses each of the six modules that make models and pictures in code",
@@ -498,8 +600,8 @@ const sourceChecks = ({ check, root }) => {
     unseen.length === 0,
     unseen.join("; ")
   )
-  const page = fs.readFileSync(path.join(root, DEMOS, "web/ballpark.ts"), "utf8")
-  const files = [...sources, page].flatMap(filesIn)
+  const pages = [PAGE, `${DEMOS}/web/ballpark.ts`].flatMap((entry) => reached(root, entry))
+  const files = [...sources, ...pages].flatMap(filesIn)
   check(
     "gfx: a ballpark that names a picture, a font or a file to read is seen to",
     [
