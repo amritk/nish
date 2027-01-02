@@ -51137,6 +51137,7 @@
         "tests/link/net_tls_common/secrets.ts",
         "tests/link/net_tls_common/server.ts",
         "tests/link/net_webtransport/peer.ts",
+        "tests/section-reads.json",
         "tests/speed-link.txt"
       ],
       "lists": [
