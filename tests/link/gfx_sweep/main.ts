@@ -104,12 +104,12 @@ const facesOut = (shape: GfxShape): boolean => {
   return trianglesOf(shape) > 0
 }
 
-/** Whether every normal has length 1 and every picture coordinate is from 0 to `right` across and to 1 down. */
-const isLit = (shape: GfxShape, right: f64): boolean => {
+/** Whether every normal has length 1 and every picture coordinate is from 0 to 1. */
+const isLit = (shape: GfxShape): boolean => {
   for (let vertex = 0; vertex < verticesOf(shape); vertex++) {
     const u = float(shape, vertex, 6)
     const v = float(shape, vertex, 7)
-    if (!near(lengthOf(normalOf(shape, vertex)), 1.0) || !(u >= 0.0 && u <= right && v >= 0.0 && v <= 1.0)) {
+    if (!near(lengthOf(normalOf(shape, vertex)), 1.0) || !(u >= 0.0 && u <= 1.0 && v >= 0.0 && v <= 1.0)) {
       return false
     }
   }
@@ -190,7 +190,7 @@ const areaOf = (shape: GfxShape): f64 => {
 const checkShape = (name: string, shape: GfxShape, vertices: i32, indices: i32): void => {
   verdict(`${name}: has ${vertices} vertices and ${indices} indices`, countsAre(shape, vertices, indices))
   verdict(`${name}: every triangle faces as its normals do`, facesOut(shape))
-  verdict(`${name}: every normal has length 1, every picture coordinate is in range`, isLit(shape, 1.0))
+  verdict(`${name}: every normal has length 1, every picture coordinate is in range`, isLit(shape))
   verdict(`${name}: every vertex is used`, allUsed(shape))
 }
 
@@ -216,9 +216,15 @@ const wayOf = (curve: GfxCurve, row: i32, along: i32): V3 => {
 /** Five units towards -z. */
 const straight = (): GfxCurve => curveLine([0.0, 2.0, 0.0, 0.0, 2.0, -5.0])
 
-/** A bend that climbs, falls and turns both ways. */
-const climbing = (): GfxCurve =>
-  curveThrough([0.0, 0.0, 0.0, 4.0, 3.0, -8.0, -2.0, 7.0, -16.0, 1.0, 5.0, -24.0], false)
+/** A bend that climbs, falls and turns both ways, moved by `away` along each axis. */
+const climbing = (away: f64): GfxCurve => {
+  const points: f64[] = [0.0, 0.0, 0.0, 4.0, 3.0, -8.0, -2.0, 7.0, -16.0, 1.0, 5.0, -24.0]
+  const moved: f64[] = []
+  for (const point of points) {
+    moved.push(point + away)
+  }
+  return curveThrough(moved, false)
+}
 
 /** A closed curve that does not lie in a plane, so that a side carried round it comes back turned. */
 const wavy = (): GfxCurve =>
@@ -273,11 +279,11 @@ const surrounds = (shape: GfxShape, curve: GfxCurve, rows: i32, columns: i32, ra
   return rows > 0
 }
 
-/** Whether vertices `first` and `second` of every ring of `columns` are in one place, to the bit. */
-const meetsItself = (shape: GfxShape, rows: i32, columns: i32, first: i32, second: i32): boolean => {
-  for (let row: i32 = 0; row <= rows && row < 1000 && columns < 1000; row++) {
+/** Whether the first and the last vertex of every ring of `columns` are in one place, to the bit. */
+const meetsItself = (shape: GfxShape, rows: i32, columns: i32): boolean => {
+  for (let row: i32 = 0; row <= rows && row < 1000 && columns > 0 && columns < 1000; row++) {
     const from = row * columns
-    if (!isSame(placeOf(shape, from + first % 1000), placeOf(shape, from + second % 1000))) {
+    if (!isSame(placeOf(shape, from), placeOf(shape, from + columns - 1))) {
       return false
     }
   }
@@ -321,12 +327,12 @@ const checkTube = (): void => {
   }
   verdict("tube on a line: its two ends are flat and hold the whole picture", endsFace)
 
-  const bend = climbing()
+  const bend = climbing(0.0)
   const bent = tubeShape(bend, 0.5, 24, 6)
   checkShape("tube on a bend", bent, 27 * 7, 6 * 6 * 25)
   verdict("tube on a bend: is round the curve", surrounds(bent, bend, 24, 6, 0.5, 1.0))
   verdict("tube on a bend: has no hole", edgesMeet(bent, 0) && volumeOf(bent) > 0.0)
-  verdict("tube on a bend: the last column is the first, to the bit", meetsItself(bent, 24, 7, 0, 6))
+  verdict("tube on a bend: the last column is the first, to the bit", meetsItself(bent, 24, 7))
 
   const up = tubeShape(curveLine([1.0, 0.0, 0.0, 1.0, 3.0, 0.0]), 1.0, 3, 8)
   checkShape("tube straight up", up, 6 * 9, 6 * 8 * 4)
@@ -348,7 +354,7 @@ const mostTurned = (shape: GfxShape, curve: GfxCurve, rows: i32, columns: i32, f
 
 /** A few rings carry a side as far as many do, or the rings of a coarse tube would twist. */
 const checkCarried = (): void => {
-  const bend = climbing()
+  const bend = climbing(0.0)
   const coarse = normalOf(tubeShape(bend, 0.5, 24, 4), 24 * 5)
   const fine = normalOf(tubeShape(bend, 0.5, 4000, 4), 4000 * 5)
   verdict("tube on a bend: 24 rings turn a side as 4000 do", dot(coarse, fine) > 0.99999)
@@ -370,13 +376,7 @@ const isCalm = (shape: GfxShape, rows: i32, columns: i32, column: i32): boolean 
 
 /** Far from the middle an `f32` has no room for a short step, and two rings in a row are in one place. */
 const checkFar = (): void => {
-  const away: f64 = 1000000.0
-  const points: f64[] = [0.0, 0.0, 0.0, 4.0, 3.0, -8.0, -2.0, 7.0, -16.0, 1.0, 5.0, -24.0]
-  const far: f64[] = []
-  for (const point of points) {
-    far.push(point + away)
-  }
-  const tube = tubeShape(curveThrough(far, false), 0.5, 2000, 4)
+  const tube = tubeShape(climbing(1000000.0), 0.5, 2000, 4)
   verdict("tube far from the middle: rings in one place do not turn it over", isCalm(tube, 2000, 4, 0))
 }
 
@@ -475,7 +475,7 @@ const checkRibbon = (): void => {
   verdict("ribbon on a line: faces up, its picture from right to left and along", isFlat)
   verdict("ribbon on a line: covers its width by its length", isAbout(areaOf(flat), 15.0))
 
-  const bend = climbing()
+  const bend = climbing(0.0)
   const road = ribbonShape(bend, 2.0, 40)
   checkShape("ribbon on a climbing bend", road, 82, 240)
   verdict("ribbon on a climbing bend: is level from side to side", isLevel(road, bend, 40, 1, 2.0))
@@ -581,7 +581,7 @@ const checkTrough = (): void => {
       isAboutAt(placeOf(gutter, 8), new V3(-2.0, 2.0, 0.0))
   )
 
-  const bend = climbing()
+  const bend = climbing(0.0)
   const slide = troughShape(bend, 1.0, 40, 6)
   checkShape("trough on a climbing bend", slide, 41 * 7, 6 * 40 * 6)
   verdict("trough on a climbing bend: faces the curve", surrounds(slide, bend, 40, 6, 1.0, -1.0))

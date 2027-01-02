@@ -221,8 +221,9 @@ export const curveCubic = (points: f64[]): GfxCurve => {
  * @returns whether the three numbers were written: `false` when `out` has no room for them at `at`, and is left alone
  */
 export const curveAt = (curve: GfxCurve, distance: f64, out: Float32Array, at: i32): boolean => {
-  const step = stepAt(curve, distance)
-  const share = shareOf(curve, step, distance)
+  const wanted = held(curve, distance)
+  const step = stepAt(curve, wanted)
+  const share = shareOf(curve, step, wanted)
   return put(
     out,
     at,
@@ -245,9 +246,10 @@ export const curveAt = (curve: GfxCurve, distance: f64, out: Float32Array, at: i
  * @returns whether the three numbers were written: `false` when `out` has no room for them at `at`, and is left alone
  */
 export const curveAlong = (curve: GfxCurve, distance: f64, out: Float32Array, at: i32): boolean => {
-  const step = stepAt(curve, distance)
+  const wanted = held(curve, distance)
+  const step = stepAt(curve, wanted)
   const piece = step / STEPS
-  const t = (toF64(step % STEPS) + shareOf(curve, step, distance)) / toF64(STEPS)
+  const t = (toF64(step % STEPS) + shareOf(curve, step, wanted)) / toF64(STEPS)
   let x = slopeAt(curve, piece, t, 0)
   let y = slopeAt(curve, piece, t, 1)
   let z = slopeAt(curve, piece, t, 2)
@@ -302,9 +304,8 @@ const held = (curve: GfxCurve, distance: f64): f64 => {
   return 0.0
 }
 
-/** The step that `distance` is in: the last one that starts at or before it. */
-const stepAt = (curve: GfxCurve, distance: f64): Step => {
-  const wanted = held(curve, distance)
+/** The step that a distance `held` to the curve is in: the last one that starts at or before it. */
+const stepAt = (curve: GfxCurve, wanted: f64): Step => {
   const steps = toI32(curve.starts.length) - 1
   let low: Step = 0
   // Always within it: `measured` made the array.
@@ -320,9 +321,8 @@ const stepAt = (curve: GfxCurve, distance: f64): Step => {
   return low
 }
 
-/** How much of `step` is behind `distance`, 0 to 1. */
-const shareOf = (curve: GfxCurve, step: Step, distance: f64): f64 => {
-  const wanted = held(curve, distance)
+/** How much of `step` is behind a distance `held` to the curve, 0 to 1. */
+const shareOf = (curve: GfxCurve, step: Step, wanted: f64): f64 => {
   // The end is the end of the last step, even when that is too short to measure.
   if (wanted >= curve.length) {
     return 1.0
@@ -475,35 +475,48 @@ const handle = (hull: f64[], places: f64[], other: i32, at: i32, next: i32): voi
   }
 }
 
+/** What a maker gives for what cannot be a curve. */
+const noCurve = (): GfxCurve => {
+  const hull: f64[] = []
+  return new GfxCurve(0.0, false, hull, new Float64Array(0))
+}
+
 /** Measure the pieces of `hull`. No pieces, or none that go anywhere, give a curve of length 0. */
 const measured = (hull: f64[], isClosed: boolean): GfxCurve => {
-  const none: f64[] = []
   const found = (toI32(hull.length) - 3) / 9
   if (found < 1 || found > POINTS) {
-    return new GfxCurve(0.0, false, none, new Float64Array(0))
+    return noCurve()
   }
   const pieces: Count = found
   // A Bézier piece stays among its control points, so these hold for all of it.
   for (const number of hull) {
     if (!(Math.abs(number) <= LARGEST)) {
-      return new GfxCurve(0.0, false, none, new Float64Array(0))
+      return noCurve()
     }
   }
   const marks = pieces * STEPS + 1
   // Never true: it proves the length.
   if (marks < 0) {
-    return new GfxCurve(0.0, false, none, new Float64Array(0))
+    return noCurve()
   }
   const starts = new Float64Array(marks)
   let length: f64 = 0.0
   for (let piece: i32 = 0; piece < pieces; piece++) {
+    let fromX = bezier(hull, piece, 0.0, 0)
+    let fromY = bezier(hull, piece, 0.0, 1)
+    let fromZ = bezier(hull, piece, 0.0, 2)
     for (let step: i32 = 0; step < STEPS; step++) {
-      const from = toF64(step) / toF64(STEPS)
-      const to = toF64(step + 1) / toF64(STEPS)
-      const x = bezier(hull, piece, to, 0) - bezier(hull, piece, from, 0)
-      const y = bezier(hull, piece, to, 1) - bezier(hull, piece, from, 1)
-      const z = bezier(hull, piece, to, 2) - bezier(hull, piece, from, 2)
+      const t = toF64(step + 1) / toF64(STEPS)
+      const toX = bezier(hull, piece, t, 0)
+      const toY = bezier(hull, piece, t, 1)
+      const toZ = bezier(hull, piece, t, 2)
+      const x = toX - fromX
+      const y = toY - fromY
+      const z = toZ - fromZ
       length += Math.sqrt(x * x + y * y + z * z)
+      fromX = toX
+      fromY = toY
+      fromZ = toZ
       const end = piece * STEPS + step + 1
       // Always true: it proves the index.
       if (end < toI32(starts.length)) {
@@ -511,7 +524,5 @@ const measured = (hull: f64[], isClosed: boolean): GfxCurve => {
       }
     }
   }
-  return length > 0.0
-    ? new GfxCurve(length, isClosed, hull, starts)
-    : new GfxCurve(0.0, false, none, new Float64Array(0))
+  return length > 0.0 ? new GfxCurve(length, isClosed, hull, starts) : noCurve()
 }

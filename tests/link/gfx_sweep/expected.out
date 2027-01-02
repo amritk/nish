@@ -72,7 +72,7 @@ PASS ribbon that turns straight back on its back: stays on its back
 PASS ribbon that leaves a climb to the side: stays on its back
 PASS ribbon a hair from straight up: keeps the side it had
 PASS ribbon that starts a hair from straight up: has the side of the first level part
-FAIL ribbon that climbs steeply: is level across its own way
+PASS ribbon that climbs steeply: is level across its own way
 PASS trough round a loop: does not flip
 PASS trough on a line: has 54 vertices and 240 indices
 PASS trough on a line: every triangle faces as its normals do
@@ -114,4 +114,4 @@ PASS the largest: a ribbon of 200000 vertices, and none of 200002
 PASS the largest: a trough of 199998 triangles, and none of 200004
 PASS the most columns: 256 round a tube and a trough
 PASS the fewest steps: one along a ribbon
-1 checks failed
+all checks passed

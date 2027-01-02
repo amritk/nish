@@ -81,20 +81,23 @@ const unevenness = (curve: GfxCurve): f64 => {
   return most / least
 }
 
+/** Put in `OUT` what no call here writes. */
+const spoil = (): void => {
+  OUT[0] = 7.0
+  OUT[1] = 7.0
+  OUT[2] = 7.0
+}
+
 /** Whether a list was refused: length 0, and zeros from both calls. */
 const isRefused = (curve: GfxCurve): boolean => {
   if (curve.length !== 0.0 || curve.isClosed || toI32(curve.outline(8).length) !== 0) {
     return false
   }
-  OUT[0] = 7.0
-  OUT[1] = 7.0
-  OUT[2] = 7.0
+  spoil()
   if (!isAt(curve, 1.0, 0.0, 0.0, 0.0)) {
     return false
   }
-  OUT[0] = 7.0
-  OUT[1] = 7.0
-  OUT[2] = 7.0
+  spoil()
   return curveAlong(curve, 1.0, OUT, 0) && isOut(0.0, 0.0, 0.0)
 }
 

@@ -267,9 +267,9 @@ const rim = (
   u: f64,
   v: f64
 ): void => {
-  const x = numberOf(rings, row, SIDE, 0) * right + aboveOf(rings, row, 0) * up
-  const y = numberOf(rings, row, SIDE, 1) * right + aboveOf(rings, row, 1) * up
-  const z = numberOf(rings, row, SIDE, 2) * right + aboveOf(rings, row, 2) * up
+  const x = spokeOf(rings, row, right, up, 0)
+  const y = spokeOf(rings, row, right, up, 1)
+  const z = spokeOf(rings, row, right, up, 2)
   vertex(
     shape,
     index,
@@ -319,9 +319,9 @@ const disc = (
     vertex(
       shape,
       here,
-      x + (numberOf(rings, row, SIDE, 0) * right + aboveOf(rings, row, 0) * up) * radius,
-      y + (numberOf(rings, row, SIDE, 1) * right + aboveOf(rings, row, 1) * up) * radius,
-      z + (numberOf(rings, row, SIDE, 2) * right + aboveOf(rings, row, 2) * up) * radius,
+      x + spokeOf(rings, row, right, up, 0) * radius,
+      y + spokeOf(rings, row, right, up, 1) * radius,
+      z + spokeOf(rings, row, right, up, 2) * radius,
       nx,
       ny,
       nz,
@@ -361,6 +361,18 @@ const write = (rings: Float64Array, row: i32, what: i32, x: f64, y: f64, z: f64)
   }
 }
 
+/** Write the three numbers that ring `from` has to ring `row`. */
+const copyOf = (rings: Float64Array, row: i32, what: i32, from: i32): void => {
+  write(
+    rings,
+    row,
+    what,
+    numberOf(rings, from, what, 0),
+    numberOf(rings, from, what, 1),
+    numberOf(rings, from, what, 2)
+  )
+}
+
 /** One number of what is above ring `row`: its side crossed with its way, both of length 1. */
 const aboveOf = (rings: Float64Array, row: i32, axis: Axis): f64 => {
   let next: Axis = 0
@@ -377,6 +389,10 @@ const aboveOf = (rings: Float64Array, row: i32, axis: Axis): f64 => {
     numberOf(rings, row, SIDE, last) * numberOf(rings, row, WAY, next)
   )
 }
+
+/** One number of what is `right` of the way to the side of ring `row` and `up` of the way above it. */
+const spokeOf = (rings: Float64Array, row: i32, right: f64, up: f64, axis: Axis): f64 =>
+  numberOf(rings, row, SIDE, axis) * right + aboveOf(rings, row, axis) * up
 
 /**
  * The `along + 1` rings of a shape: where each is, the way the curve goes there and
@@ -423,15 +439,8 @@ const ringsOf = (curve: GfxCurve, along: i32, reach: f64, isLevel: boolean): Flo
     }
     // The last ring is the first again. Its own way, the one the curve comes home by, is not the
     // first's where the two meet in a corner.
-    write(rings, along, WAY, numberOf(rings, 0, WAY, 0), numberOf(rings, 0, WAY, 1), numberOf(rings, 0, WAY, 2))
-    write(
-      rings,
-      along,
-      SIDE,
-      numberOf(rings, 0, SIDE, 0),
-      numberOf(rings, 0, SIDE, 1),
-      numberOf(rings, 0, SIDE, 2)
-    )
+    copyOf(rings, along, WAY, 0)
+    copyOf(rings, along, SIDE, 0)
   }
   return rings
 }
@@ -520,14 +529,7 @@ const level = (rings: Float64Array, row: i32, upright: f64): f64 => {
   const z = numberOf(rings, row, WAY, 0)
   const size = Math.sqrt(x * x + z * z)
   if (size <= LEVEL) {
-    write(
-      rings,
-      row,
-      SIDE,
-      numberOf(rings, before, SIDE, 0),
-      numberOf(rings, before, SIDE, 1),
-      numberOf(rings, before, SIDE, 2)
-    )
+    copyOf(rings, row, SIDE, before)
     return upright
   }
   const alike = (numberOf(rings, row, SIDE, 0) * x + numberOf(rings, row, SIDE, 2) * z) / size
@@ -563,9 +565,9 @@ const untwist = (rings: Float64Array, along: i32): void => {
     square(
       rings,
       row,
-      numberOf(rings, row, SIDE, 0) * c + aboveOf(rings, row, 0) * s,
-      numberOf(rings, row, SIDE, 1) * c + aboveOf(rings, row, 1) * s,
-      numberOf(rings, row, SIDE, 2) * c + aboveOf(rings, row, 2) * s
+      spokeOf(rings, row, c, s, 0),
+      spokeOf(rings, row, c, s, 1),
+      spokeOf(rings, row, c, s, 2)
     )
   }
 }
