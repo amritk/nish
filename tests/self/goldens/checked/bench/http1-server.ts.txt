@@ -12436,6 +12436,7 @@ import WS_OP_PONG from "nish/net/websocket" -> const WS_OP_PONG
 import WS_PING from "nish/net/websocket" -> const WS_PING
 import WsDecoder from "nish/net/websocket" -> struct WsDecoder
 import websocketClosePayload from "nish/net/websocket" -> function @nish.websocketClosePayload
+import websocketIsSendableCode from "nish/net/websocket" -> function @nish.websocketIsSendableCode
 import websocketFrameSize from "nish/net/websocket" -> function @nish.websocketFrameSize
 import WsAcceptKey from "nish/net/websocket" -> struct WsAcceptKey
 import websocketRequestKeyField from "nish/net/websocket" -> function @nish.websocketRequestKeyField
@@ -13037,8 +13038,8 @@ function Http1Connection.restart(this: Http1Connection): void -> @nish.Http1Conn
   callee +5:5 Http1Parser.restart -> @nish.Http1Parser.restart
   local +6:11 ws: WsDecoder | null (const)
   callee +8:7 WsDecoder.reset -> @nish.WsDecoder.reset
-  callee +44:5 Http1Connection.release -> @nish.Http1Connection.release
-  callee +45:5 Http1Connection.park -> @nish.Http1Connection.park
+  callee +46:5 Http1Connection.release -> @nish.Http1Connection.release
+  callee +47:5 Http1Connection.park -> @nish.Http1Connection.park
 function Http1Connection.lendParsed(this: Http1Connection, head: u8[], spans: i32[]): void -> @nish.Http1Connection.lendParsed [exported method]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
@@ -13281,9 +13282,9 @@ function Http1Connection.decoder(this: Http1Connection): WsDecoder -> @nish.Http
   calls: nish.WsDecoder.constructor nish_alloc_struct
   pointer this: size=320 writesThrough=true captured=false
   stackSites=0 stackLocals=0
-  local -5:11 ws: WsDecoder | null (const)
-  local -1:11 made: WsDecoder (const)
-  callee -1:29 new WsDecoder -> @nish.WsDecoder.constructor
+  local -8:11 ws: WsDecoder | null (const)
+  local -4:11 made: WsDecoder (const)
+  callee -4:29 new WsDecoder -> @nish.WsDecoder.constructor
 function Http1Connection.nextFrame(this: Http1Connection): i32 -> @nish.Http1Connection.nextFrame [exported method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:9
@@ -13312,10 +13313,11 @@ function Http1Connection.sendClose(this: Http1Connection, code: i32): void -> @n
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
   escaping: code
-  calls: nish.Http1Connection.room nish.websocketClosePayload nish.websocketWriteFrame
+  calls: nish.Http1Connection.room nish.websocketClosePayload nish.websocketWriteFrame nish_arena_release
   pointer this: size=320 writesThrough=true captured=false passedTo=nish.Http1Connection.room#0
   stackSites=0 stackLocals=0
-  callee -17:5 Http1Connection.room -> @nish.Http1Connection.room
+  callee -20:5 Http1Connection.room -> @nish.Http1Connection.room
+  local -17:11 _scope: i64 (const)
   local -16:11 payload: u8[] | null (const)
   callee -16:34 websocketClosePayload -> @nish.websocketClosePayload
   local -13:11 body: u8[] (const)
@@ -13571,8 +13573,8 @@ function Http1Connection.acceptWebSocket(this: Http1Connection, protocol: string
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
   escaping: protocol
-  calls: nish.Http1Connection.acceptStorage nish.Http1Connection.answerable nish.Http1Connection.bodyRoom nish.WsAcceptKey.compute nish.http1ServerSub nish.websocketRequestKeyField nish.websocketWriteUpgradeResponse
-  pointer this: size=320 writesThrough=true captured=false passedTo=nish.Http1Connection.answerable#0 nish.Http1Connection.acceptStorage#0 nish.Http1Connection.bodyRoom#0
+  calls: nish.Http1Connection.acceptStorage nish.Http1Connection.answerable nish.Http1Connection.bodyRoom nish.Http1Connection.decoder nish.WsAcceptKey.compute nish.http1ServerSub nish.websocketRequestKeyField nish.websocketWriteUpgradeResponse
+  pointer this: size=320 writesThrough=true captured=false passedTo=nish.Http1Connection.answerable#0 nish.Http1Connection.acceptStorage#0 nish.Http1Connection.bodyRoom#0 nish.Http1Connection.decoder#0
   stackSites=0 stackLocals=0
   callee -23:10 Http1Connection.answerable -> @nish.Http1Connection.answerable
   local -20:11 p: Http1Parser (const)
@@ -13588,6 +13590,7 @@ function Http1Connection.acceptWebSocket(this: Http1Connection, protocol: string
   local -5:11 end: i32 (const)
   callee -5:22 websocketWriteUpgradeResponse -> @nish.websocketWriteUpgradeResponse
   callee -1:20 http1ServerSub -> @nish.http1ServerSub
+  callee +9:5 Http1Connection.decoder -> @nish.Http1Connection.decoder
 function Http1Connection.acceptStorage(this: Http1Connection): WsAcceptKey -> @nish.Http1Connection.acceptStorage [exported method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=32
   sharedWrite: +0:5
@@ -13613,10 +13616,10 @@ function Http1Connection.closeWebSocket(this: Http1Connection, code: i32): i32 -
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
   escaping: code
-  calls: nish.Http1Connection.sendClose nish.websocketClosePayload
+  calls: nish.Http1Connection.sendClose nish.websocketIsSendableCode
   pointer this: size=320 writesThrough=true captured=false passedTo=nish.Http1Connection.sendClose#0
   stackSites=0 stackLocals=0
-  callee -4:9 websocketClosePayload -> @nish.websocketClosePayload
+  callee -4:10 websocketIsSendableCode -> @nish.websocketIsSendableCode
   callee -1:5 Http1Connection.sendClose -> @nish.Http1Connection.sendClose
 function Http1Connection.isWebSocket(this: Http1Connection): boolean -> @nish.Http1Connection.isWebSocket [exported method]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
@@ -18268,6 +18271,7 @@ struct WsDecoder (class) size=96 align=8 exported
   field messageLen: i32 index=14 offset=80 initialized
   field frameChecked: i32 index=15 offset=84 initialized
   field expectMasked: boolean index=16 offset=88 initialized
+  field keepCloseReason: boolean index=17 offset=89 initialized
   constructor -> @nish.WsDecoder.constructor
   method feed -> @nish.WsDecoder.feed
   method next -> @nish.WsDecoder.next
@@ -18346,7 +18350,7 @@ function websocketIsUtf8(buf: u8[], off: i32, len: i32): boolean -> @nish.websoc
   pointer buf: size=0 writesThrough=false captured=false passedTo=nish.websocketUtf8Whole#0
   stackSites=0 stackLocals=0
   callee +0:10 websocketUtf8Whole -> @nish.websocketUtf8Whole
-function websocketIsSendableCode(code: i32): boolean -> @nish.websocketIsSendableCode
+function websocketIsSendableCode(code: i32): boolean -> @nish.websocketIsSendableCode [exported]
   facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   stackSites=0 stackLocals=0
 function WsDecoder.constructor(this: WsDecoder, expectMasked: boolean, maxMessage: i32): void -> @nish.WsDecoder.constructor [exported constructor]
@@ -18452,11 +18456,11 @@ function websocketMessageRoom(d: WsDecoder, need: i32): void -> @nish.websocketM
   callee +0:15 growBytes -> @nish.growBytes
   callee +0:70 growToFit -> @nish.growToFit
 function websocketReadClose(d: WsDecoder, len: i32): i32 -> @nish.websocketReadClose
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:5
-  calls: nish.websocketFail nish.websocketIsSendableCode nish.websocketUtf8Whole nish_alloc_struct nish_array_grow nish_str_new
+  calls: nish.websocketFail nish.websocketIsSendableCode nish.websocketUtf8Whole nish_panic_slice nish_str_new
   pointer d: size=96 writesThrough=true captured=false passedTo=nish.websocketFail#0 nish.websocketFail#0 nish.websocketFail#0 nish.websocketFail#0
-  stackSites=1 stackLocals=1
+  stackSites=0 stackLocals=0
   local -2:9 payload: u8[] (const)
   callee +6:12 websocketFail -> @nish.websocketFail
   callee +12:12 websocketFail -> @nish.websocketFail
@@ -18466,8 +18470,6 @@ function websocketReadClose(d: WsDecoder, len: i32): i32 -> @nish.websocketReadC
   local +18:9 reasonStart: i32 (const)
   callee +19:8 websocketUtf8Whole -> @nish.websocketUtf8Whole
   callee +20:12 websocketFail -> @nish.websocketFail
-  local +22:9 parts: string[] (const)
-  local +23:12 k: i32 (let)
 function websocketFrameEvent(d: WsDecoder): i32 -> @nish.websocketFrameEvent
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7

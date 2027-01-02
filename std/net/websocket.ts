@@ -341,8 +341,9 @@ export const websocketIsUtf8 = (buf: u8[], off: i32, len: i32): boolean => {
  * (§7.4): the codes RFC 6455 defines for the wire, 1012 to 1014 as IANA has
  * since registered them, and 3000 to 4999 for libraries and applications.
  * 1004, 1005, 1006 and 1015 are reserved or report-only.
+ * @internal `nish/net/http1-server` checks a close code with it.
  */
-const websocketIsSendableCode = (code: i32): boolean =>
+export const websocketIsSendableCode = (code: i32): boolean =>
   (code >= 1000 && code <= 1003) || (code >= 1007 && code <= 1014) || (code >= 3000 && code <= 4999)
 
 /**
@@ -354,7 +355,11 @@ export class WsDecoder {
   // References first, then numbers, then flags: no padding in the struct.
   /** The last event's payload is `data[0 .. dataLen)`, valid until the next `next()`. */
   data: u8[]
-  /** The peer's close reason after `WS_CLOSE`, or what was wrong after `WS_ERROR`. */
+  /**
+   * The peer's close reason after `WS_CLOSE`, or what was wrong after
+   * `WS_ERROR`. While `keepCloseReason` is false, as it is in the decoder of
+   * an `Http1Connection`, it is "" after `WS_CLOSE` whatever the peer sent.
+   */
   closeReason: string = ""
   /** The bytes fed and not yet consumed are `buf[start .. end)`. @internal */
   buf: u8[]
@@ -388,6 +393,16 @@ export class WsDecoder {
 
   /** Whether every frame must be masked, as a server requires of a client. */
   expectMasked: boolean = false
+  /**
+   * Whether `closeReason` is set after `WS_CLOSE`: one string for each close
+   * that gives a reason, up to 123 bytes the peer chose, which lives as long as
+   * the arena it was made in. Set it to false in a decoder that serves many
+   * connections through `reset()` and never reads the reason: `closeReason` is
+   * then "" after `WS_CLOSE`, the close allocates nothing, and the reason's
+   * bytes are still at `data[2 .. dataLen)` until the next `next()`. `reset()`
+   * leaves it as it is.
+   */
+  keepCloseReason: boolean = true
 
   /**
    * A decoder with nothing fed yet.
@@ -655,12 +670,11 @@ const websocketReadClose = (d: WsDecoder, len: i32): i32 => {
   if (!websocketUtf8Whole(payload, reasonStart, len - 2)) {
     return websocketFail(d, WS_CLOSE_INVALID_DATA, "a close reason that is not UTF-8")
   }
-  const parts: string[] = []
-  for (let k: i32 = 2; k < len && k < toI32(payload.length); k += 1) {
-    parts.push(String.fromCharCode(toI32(payload[k])))
-  }
   d.closeCode = code
-  d.closeReason = parts.join("")
+  // One string a close and nothing else, and not even that for a caller that
+  // never reads it: the peer chooses how often this runs.
+  d.closeReason =
+    d.keepCloseReason && len > 2 && len <= toI32(payload.length) ? String.fromBytes(payload, 2, len) : ""
   d.state = WsState.Closed
   return WS_CLOSE
 }

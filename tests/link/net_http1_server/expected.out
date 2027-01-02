@@ -242,6 +242,46 @@ PASS  closeWebSocket sends the close
 PASS  and the connection is done once it is sent
 PASS  H1-3: a thousand WebSocket accepts after a slot's first each answer the same 101 with RFC 6455's accept key
 PASS  H1-3: and none of them moves the arena
+PASS  H1-11: a close with no status is answered the same a thousand times
+PASS  H1-11: a close with no status keeps nothing of any of them
+PASS  H1-11: a close with no reason is answered the same a thousand times
+PASS  H1-11: a close with no reason keeps nothing of any of them
+PASS  H1-11: a close with a 1-byte reason is answered the same a thousand times
+PASS  H1-11: a close with a 1-byte reason keeps nothing of any of them
+PASS  H1-11: a close with a 123-byte reason is answered the same a thousand times
+PASS  H1-11: a close with a 123-byte reason keeps nothing of any of them
+PASS  H1-11: a close with a 124-byte reason is answered the same a thousand times
+PASS  H1-11: a close with a 124-byte reason keeps nothing of any of them
+PASS  H1-11: a close whose reason is not UTF-8 is answered the same a thousand times
+PASS  H1-11: a close whose reason is not UTF-8 keeps nothing of any of them
+PASS  H1-11: a close with a 1-byte payload is answered the same a thousand times
+PASS  H1-11: a close with a 1-byte payload keeps nothing of any of them
+PASS  H1-11: a close with a code that may not be sent is answered the same a thousand times
+PASS  H1-11: a close with a code that may not be sent keeps nothing of any of them
+PASS  H1-11: a fragmented close is answered the same a thousand times
+PASS  H1-11: a fragmented close keeps nothing of any of them
+PASS  H1-11: a reserved bit is answered the same a thousand times
+PASS  H1-11: a reserved bit keeps nothing of any of them
+PASS  H1-11: a text message that is not UTF-8 is answered the same a thousand times
+PASS  H1-11: a text message that is not UTF-8 keeps nothing of any of them
+PASS  H1-11: a ping, a pong, a message in two frames, then a close is answered the same a thousand times
+PASS  H1-11: a ping, a pong, a message in two frames, then a close keeps nothing of any of them
+PASS  H1-11: closeWebSocket is answered the same a thousand times
+PASS  H1-11: closeWebSocket keeps nothing of any of them
+PASS  H1-11: the client's stream ending is answered the same a thousand times
+PASS  H1-11: the client's stream ending keeps nothing of any of them
+PASS  H1-11: nor does a refused accept
+PASS  H1-11: a close with the handshake gives no reason by default
+PASS  H1-11: a close with the handshake gives its reason to a program that asked
+PASS  H1-11: a close with the handshake gives no reason by default
+PASS  H1-11: a close after the switch gives no reason by default
+PASS  H1-11: a close after the switch gives its reason to a program that asked
+PASS  H1-11: a close after the switch gives no reason by default
+PASS  H1-11: a request that is no opening handshake makes no decoder
+PASS  H1-11: nor does a subprotocol that is no token
+PASS  H1-11: nor does an accept whose 101 has no room yet
+PASS  H1-11: a thousand clients gone between the accept and the switch are each accepted
+PASS  H1-11: and keep nothing after the slot's first
 PASS  a WebSocket whose stream ends is done
 PASS  a close with no status is H1_WS_CLOSE with 1005, answered with an empty close
 PASS  the largest maxMessage and maxTarget + maxHeaderBytes are accepted
@@ -258,7 +298,7 @@ PASS  so do they while a byte of the next request is unread
 PASS  which is read whole
 PASS  and once nothing is open or unread both go back
 PASS  the next byte takes them again, making none
-http1 server: 260 passed, 0 failed, 0 skipped
+http1 server: 300 passed, 0 failed, 0 skipped
 PASS  a pooled connection reads a request holding no output buffer
 PASS  its response borrows one
 PASS  which it keeps while bytes wait to be sent

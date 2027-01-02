@@ -244,6 +244,227 @@ const acceptsFlat = (t: Suite, config: Http1Config, handshake: string): void => 
   t.eqI32("H1-3: and none of them moves the arena", moved, ZERO);
 };
 
+/** A masked frame whose first byte is `first`, whatever a decoder thinks of it: `payload` is 65535 bytes at most. */
+const rawFrame = (first: i32, payload: u8[]): u8[] => {
+  const n: i32 = toI32(payload.length);
+  const out: u8[] = [toU8(first)];
+  if (n < 126) {
+    out.push(toU8(128 + n));
+  } else {
+    out.push(toU8(254));
+    out.push(toU8(n >> 8));
+    out.push(toU8(n & 255));
+  }
+  for (let k: i32 = 1; k < 5; k++) {
+    out.push(toU8(k));
+  }
+  for (let k: i32 = 0; k < n; k++) {
+    out.push(toU8(toI32(payload[k]) ^ ((k & 3) + 1)));
+  }
+  return out;
+};
+
+/** A close payload: `code`, then `n` bytes of `fill`. */
+const closeBytes = (code: i32, n: i32, fill: i32): u8[] => {
+  const out: u8[] = [toU8(code >> 8), toU8(code & 255)];
+  for (let k: i32 = 0; k < n; k++) {
+    out.push(toU8(fill));
+  }
+  return out;
+};
+
+/** One way a WebSocket ends, and what the server must answer. */
+class Ending {
+  name: string;
+  frames: u8[];
+  /** The code the server closes with itself, or 0 when the client's frames end it. */
+  own: i32;
+  event: i32;
+  status: i32;
+  answer: string;
+  constructor(name: string, frames: u8[], own: i32, event: i32, status: i32, answer: string) {
+    this.name = name;
+    this.frames = frames;
+    this.own = own;
+    this.event = event;
+    this.status = status;
+    this.answer = answer;
+  }
+}
+
+/**
+ * A connection's decoder drops a close's reason unless the program asks for it
+ * after the accept, and its choice ends with the connection: the slot's next
+ * one drops it again. The close is fed with the handshake, the earliest it can
+ * come, and then after the switch.
+ */
+const reasonOptIn = (t: Suite, config: Http1Config, handshake: string): void => {
+  const conn = new Http1Connection(config);
+  conn.date.pin(PINNED_MS);
+  const opening: u8[] = ascii(handshake);
+  const close: u8[] = clientFrame(WS_OP_CLOSE, join([closeBytes(toI32(1000), ZERO, ZERO), ascii("bye")]));
+  const both: u8[] = join([opening, close]);
+  for (const early of [true, false]) {
+    const when: string = early ? "with the handshake" : "after the switch";
+    for (const keep of [false, true, false]) {
+      conn.restart();
+      conn.feed(early ? both : opening, ZERO, toI32(early ? both.length : opening.length));
+      conn.next();
+      conn.acceptWebSocket("chat");
+      const ws: WsDecoder | null = conn.ws;
+      if (ws === null) {
+        t.ok("an accepted WebSocket has its decoder", false);
+        return;
+      }
+      const started: boolean = ws.keepCloseReason;
+      if (keep) {
+        ws.keepCloseReason = true;
+      }
+      conn.next();
+      if (!early) {
+        conn.next();
+        conn.feed(close, ZERO, toI32(close.length));
+      }
+      const event: i32 = conn.next();
+      t.ok(
+        `H1-11: a close ${when} ${keep ? "gives its reason to a program that asked" : "gives no reason by default"}`,
+        !started && event === H1_WS_CLOSE && conn.status === 1000 && ws.closeReason === (keep ? "bye" : "")
+      );
+    }
+  }
+};
+
+/**
+ * The decoder is made at the accept, so a client that asks for a WebSocket and
+ * goes away before the switch has one made for it: the slot keeps that one, and
+ * a thousand such connections after the first keep nothing. An accept that is
+ * refused or has no room makes none.
+ */
+const abandonedAccepts = (t: Suite, config: Http1Config, handshake: string): void => {
+  const none: u8[][] = [];
+  const conn = new Http1Connection(config);
+  conn.date.pin(PINNED_MS);
+  const opening: u8[] = ascii(handshake);
+  const plain: u8[] = ascii("GET / HTTP/1.1\r\nHost: a\r\n\r\n");
+  conn.feed(plain, ZERO, toI32(plain.length));
+  conn.next();
+  const notOne: i32 = conn.acceptWebSocket("chat");
+  t.ok("H1-11: a request that is no opening handshake makes no decoder", notOne === H1_INVALID && conn.ws === null);
+  conn.restart();
+  conn.feed(opening, ZERO, toI32(opening.length));
+  conn.next();
+  const badName: i32 = conn.acceptWebSocket("not a token");
+  t.ok("H1-11: nor does a subprotocol that is no token", badName === H1_INVALID && conn.ws === null);
+  // Interim responses nobody reads fill the output until the 101 has no room.
+  let filled: i32 = 0;
+  while (filled < 1000 && conn.respond(toI32(103), none, none, HTTP1_NO_BODY) === 0) {
+    filled += 1;
+  }
+  const noRoom: i32 = conn.acceptWebSocket("chat");
+  t.ok("H1-11: nor does an accept whose 101 has no room yet", filled > 0 && noRoom === H1_AGAIN && conn.ws === null);
+
+  let moved: i32 = 0;
+  let accepted: i32 = 0;
+  for (let k: i32 = 0; k <= 1000; k++) {
+    const before: i64 = Arena.mark();
+    conn.restart();
+    conn.feed(opening, ZERO, toI32(opening.length));
+    conn.next();
+    if (conn.acceptWebSocket("chat") === 0) {
+      accepted += 1;
+    }
+    // Every other client stops reading with the 101 unsent; the rest end their stream as well.
+    if (k % 2 !== 0) {
+      conn.endInput();
+      conn.next();
+    }
+    if (k > 1 && Arena.mark() !== before) {
+      moved += 1;
+    }
+  }
+  t.eqI32("H1-11: a thousand clients gone between the accept and the switch are each accepted", accepted, toI32(1001));
+  t.eqI32("H1-11: and keep nothing after the slot's first", moved, ZERO);
+};
+
+/**
+ * A client chooses how a WebSocket ends and may reconnect for as long as it
+ * likes, so an ending keeps nothing: a thousand connections on one slot, each
+ * accepted and ended the same way, leave `Arena.mark()` where the first few put
+ * it. The mark is read around every connection, so one 16-byte block is seen.
+ */
+const endsFlat = (t: Suite, config: Http1Config, handshake: string): void => {
+  const close: i32 = 136;
+  const none: u8[] = [];
+  const two: u8[] = closeBytes(toI32(1000), ZERO, ZERO);
+  const endings: Ending[] = [
+    new Ending("a close with no status", rawFrame(close, none), ZERO, H1_WS_CLOSE, toI32(1005), "8800"),
+    new Ending("a close with no reason", rawFrame(close, two), ZERO, H1_WS_CLOSE, toI32(1000), "880203e8"),
+    new Ending("a close with a 1-byte reason", rawFrame(close, closeBytes(toI32(1000), toI32(1), toI32(97))), ZERO, H1_WS_CLOSE, toI32(1000), "880203e8"),
+    new Ending("a close with a 123-byte reason", rawFrame(close, closeBytes(toI32(4999), toI32(123), toI32(97))), ZERO, H1_WS_CLOSE, toI32(4999), "88021387"),
+    new Ending("a close with a 124-byte reason", rawFrame(close, closeBytes(toI32(1000), toI32(124), toI32(97))), ZERO, H1_ERROR, toI32(1002), "880203ea"),
+    new Ending("a close whose reason is not UTF-8", rawFrame(close, closeBytes(toI32(1000), toI32(9), toI32(255))), ZERO, H1_ERROR, toI32(1007), "880203ef"),
+    new Ending("a close with a 1-byte payload", rawFrame(close, ascii("x")), ZERO, H1_ERROR, toI32(1002), "880203ea"),
+    new Ending("a close with a code that may not be sent", rawFrame(close, closeBytes(toI32(1006), ZERO, ZERO)), ZERO, H1_ERROR, toI32(1002), "880203ea"),
+    new Ending("a fragmented close", rawFrame(toI32(8), two), ZERO, H1_ERROR, toI32(1002), "880203ea"),
+    new Ending("a reserved bit", rawFrame(toI32(193), ascii("x")), ZERO, H1_ERROR, toI32(1002), "880203ea"),
+    new Ending("a text message that is not UTF-8", rawFrame(toI32(129), closeBytes(toI32(65535), ZERO, ZERO)), ZERO, H1_ERROR, toI32(1007), "880203ef"),
+    new Ending("a ping, a pong, a message in two frames, then a close", join([rawFrame(toI32(137), ascii("hi")), rawFrame(toI32(138), ascii("hi")), rawFrame(toI32(1), ascii("yo")), rawFrame(toI32(128), ascii("yo")), rawFrame(close, two)]), ZERO, H1_WS_CLOSE, toI32(1000), "8a026869880203e8"),
+    new Ending("closeWebSocket", none, toI32(1001), H1_NEED_MORE, ZERO, "880203e9"),
+    new Ending("the client's stream ending", none, ZERO, H1_NEED_MORE, ZERO, ""),
+  ];
+  const conn = new Http1Connection(config);
+  conn.date.pin(PINNED_MS);
+  const opening: u8[] = ascii(handshake);
+  for (const ending of endings) {
+    let moved: i32 = 0;
+    let wrong: i32 = 0;
+    for (let k: i32 = 0; k < 1000; k++) {
+      const before: i64 = Arena.mark();
+      conn.restart();
+      conn.feed(opening, ZERO, toI32(opening.length));
+      conn.next();
+      conn.acceptWebSocket("chat");
+      conn.next();
+      conn.next();
+      conn.consume(conn.outputEnd - conn.outputStart);
+      if (toI32(ending.frames.length) > 0) {
+        conn.feed(ending.frames, ZERO, toI32(ending.frames.length));
+      } else if (ending.own > 0) {
+        conn.closeWebSocket(toI32(1005));
+        conn.closeWebSocket(ending.own);
+      } else {
+        conn.endInput();
+      }
+      let event: i32 = conn.next();
+      while (event === H1_WS_MESSAGE) {
+        event = conn.next();
+      }
+      // The first few grow the buffers the connection keeps.
+      if (k > 2 && Arena.mark() !== before) {
+        moved += 1;
+      }
+      const status: i32 = event === H1_NEED_MORE ? ZERO : conn.status;
+      if (event !== ending.event || status !== ending.status || sentHex(conn) !== ending.answer || !conn.isDone()) {
+        wrong += 1;
+      }
+    }
+    t.eqI32(`H1-11: ${ending.name} is answered the same a thousand times`, wrong, ZERO);
+    t.eqI32(`H1-11: ${ending.name} keeps nothing of any of them`, moved, ZERO);
+  }
+  let moved: i32 = 0;
+  for (let k: i32 = 0; k < 1000; k++) {
+    conn.restart();
+    conn.feed(opening, ZERO, toI32(opening.length));
+    conn.next();
+    const before: i64 = Arena.mark();
+    conn.acceptWebSocket("a b");
+    if (Arena.mark() !== before) {
+      moved += 1;
+    }
+  }
+  t.eqI32("H1-11: nor does a refused accept", moved, ZERO);
+};
+
 /** The suite every TLS client here offers. */
 const SUITE: i32 = TLS_CHACHA20_POLY1305_SHA256;
 
@@ -1536,6 +1757,9 @@ export const serverChecks = (): i32 => {
   t.eqI32("closeWebSocket sends the close", ws.conn.closeWebSocket(toI32(1001)), ZERO);
   t.ok("and the connection is done once it is sent", sentHex(ws.conn) === "880203e9" && ws.conn.isDone() && ws.conn.next() === H1_NEED_MORE);
   acceptsFlat(t, config, handshake);
+  endsFlat(t, config, handshake);
+  reasonOptIn(t, config, handshake);
+  abandonedAccepts(t, config, handshake);
 
   const wsEnd = new Driven(config, handshake);
   wsEnd.conn.acceptWebSocket("");

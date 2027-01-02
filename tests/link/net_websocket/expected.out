@@ -210,6 +210,13 @@ PASS  with 1009
 PASS  an error is reported
 PASS  with its reason
 PASS  and is final
+PASS  a decoder keeps the reason unless told not to
+PASS  a close with a reason in UTF-8
+PASS  gives it as text
+PASS  the longest reason is given whole
+PASS  and the reason before it, which the program stored, is as it was
+PASS  told not to, it gives the code, no text, and the reason's bytes in data, a thousand times
+PASS  and keeps nothing of any of them
 PASS  UTF-8 of one to four bytes, NUL and the largest code point
 PASS  a window ending inside a character is not
 PASS  the empty window is
@@ -236,4 +243,4 @@ PASS  WS_MAX_CONTROL is 125 (§5.5)
 PASS  WS_OP_CLOSE is 8 (§5.2)
 PASS  WS_MESSAGE follows WS_NEED_MORE
 PASS  WS_CLOSE_TOO_BIG is 1009 (§7.4.1)
-websocket: 238 passed, 0 failed, 0 skipped
+websocket: 245 passed, 0 failed, 0 skipped
