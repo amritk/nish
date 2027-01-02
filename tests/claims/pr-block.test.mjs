@@ -755,6 +755,9 @@ test("a character that draws nothing or turns the line around is written out", (
   assert.equal(inline("a\u202eb\u200bc\u0000"), "a\\\\u{202e}b\\\\u{200b}c\\\\u{0}")
   assert.equal(inline("\u3164\u034f\ufe0f\u2800"), "\\\\u{3164}\\\\u{34f}\\\\u{fe0f}\\\\u{2800}")
   assert.equal(inline("\u26a0\ufe0f a\ufe0f"), "\u26a0\ufe0f a\\\\u{fe0f}")
+  const drawn = "1\ufe0f\u20e3 \u{1f468}\u200d\u{1f4bb} \u{1f469}\u{1f3fd}\u200d\u2764\ufe0f\u200d\u{1f468}"
+  assert.equal(inline(drawn), drawn)
+  assert.equal(inline("1\ufe0f a\u200db \u{1f468}\u200db"), "1\\\\u{fe0f} a\\\\u{200d}b \u{1f468}\\\\u{200d}b")
   assert.deepEqual(fence("a\u2028b\n``x"), ["  ```ts", "  a\\u{2028}b", "  ``x", "  ```"])
   assert.equal(inline("@name #12 _a_b_ *c* [d](e)"), `@${CUT}name #${CUT}12 \\_a_b\\_ \\*c\\* \\[d\\](e)`)
   assert.equal(inline("1. one"), "1\\. one")
@@ -861,6 +864,18 @@ const SHOWN_BODIES = [
   ["a fold that is closed again", "<details>\n<summary>s</summary>\n\n```\na\n```\n\n</details>\n"],
   ["a comment of several lines", "<!--\n- a\n  ```\n-->\n"],
   ["an address in angle brackets", "<https://a.example>\n```\na\n```\n"],
+  ["less-than signs without spaces", "for i<n, x<y and i<n"],
+  ["types and a mail address outside code", "Secret<u8[]> and Map<K, V[]>, by <me@example.com>"],
+  ["code over two lines and a type in code after it", "the `a\nb` flag\nand `Vec<u8>` too"],
+  ["code over two lines with a type in it", "- [ ] run `a --base <nish at\n  7b52>` and `Dyn<T>`"],
+  ["a link with parentheses before a type in code", "[a](https://a.example/b_(c)) and `Array<T>`"],
+  ["an escaped backtick before a type in code", "a \\` and `Array<T>`"],
+  ["a comment that starts a line and holds a tag and code", "text\n<!-- `a` <details> ` -->\nand `Dyn<T>`\n"],
+  ["a comment after code", "- [ ] `ci-gate` and `<a>` are green: <!-- n -->"],
+  ["a comment in code", "`<!-- -->` and `<details>`"],
+  ["ordinary entities in a heading", "### R&amp;D &lt;T&gt; &mdash; notes"],
+  ["a heading in Japanese", "### \u65e5\u672c\u8a9e\u306e\u898b\u51fa\u3057"],
+  ["a type in code in a table", "| a | b |\n| - | - |\n| x | `Secret<u8[]>` and `Dyn<T>` |\n"],
 ]
 
 for (const [what, above] of SHOWN_BODIES) {
@@ -915,7 +930,7 @@ const REFUSED_BODIES = [
   ["closes a fold in an unfinished value", bodyOf('<details>\n<b a="\n</details>\n'), /holds <b, and/],
   ["closes a fold in a processing instruction", bodyOf("<details><?</details>"), /where raw HTML/],
   ["closes a fold in a declaration", bodyOf("<div><details><!x\n</details>"), /where raw HTML/],
-  ["opens a fold after a comment that ends at once", bodyOf("<!--><details><!-->"), /where raw HTML/],
+  ["opens a fold after a comment that ends at once", bodyOf("<!--><details><!-->"), /where a comment/],
   ["opens a fold after a comment that ends at --!>", bodyOf("<!--\n--!>\n<details>\n-->"), /where a comment/],
   ["opens a fold on the last line of a comment", bodyOf("<!--\n--><details>"), /inside a <details>/],
   ["has HTML that starts in text like a comment", bodyOf("a <!--`\n<h3></pre>-->`"), /where a comment/],
@@ -934,6 +949,9 @@ const REFUSED_BODIES = [
   ["has one underlined", bodyOf("PROVEN for every input\n==="), /carries the name/],
   ["has one in HTML", bodyOf("", "<h3>\nPROVEN</h3>"), /carries the name/],
   ["has one in entities", bodyOf("### &#80;ROVEN"), /carries the name/],
+  ["has one in HTML with an entity that has no end", bodyOf("", "<h3>PRO&shyVEN</h3>"), /carries the name/],
+  ["has one in HTML with a long entity", bodyOf("", "<h3>PRO&#0000000173;VEN</h3>"), /carries the name/],
+  ["has one that a table keeps open", bodyOf("", "### PRO<table>\n\nVEN"), /carries the name/],
   ["has one in a quote", bodyOf("> ### TESTED ONLY"), /carries the name/],
 ]
 
@@ -964,6 +982,33 @@ const HIDING_HTML = [
   "| a | b |\n| - | - |\n| `a | <rp> ` |",
   "text\n    ```\n<rp>\n```",
   "text\n    ~~~\n    <rp>\n    ~~~",
+  ...["", "- ", "> ", "1. ", "text\n"].flatMap((prefix) =>
+    ["details", "video", "del"].flatMap((tag) => [
+      `${prefix}<!-- a --> \`<${tag}>\``,
+      `${prefix}<!-- a --><!-- b --> \`\`<${tag}>\`\``,
+    ])
+  ),
+  "x <!-- ` --> <details> ` y -->",
+  "<!-- a --><video><!-- b -->",
+  "<!-- a --!>\n<rp><!-- b -->",
+  "<!-- a --!> <rp>\n-->",
+  "x <!-- ` --> <rp> `",
+  "x ` <!-- ` <rp> -->",
+  "x <!-- `-->` <rp>",
+  "x <!-- \\` --> `<rp>`",
+  "[a](<!--) <rp> -->",
+  "x <!-- a\n--> `<details>`",
+  "a <rp\n>",
+  "a <rp\nb> c",
+  "<div",
+  "<rp `>`",
+  "`a\n- b` <rp> `c`",
+  "`a\n\nb` <rp> `c`",
+  "`a\n# b` <rp> `c`",
+  "`a\n1. <rp>` b",
+  "a \\\\`b\\` <rp> `c`",
+  "[a](b(`) <rp> `",
+  "| a | b |\n| - | - |\n| \\` | `a \\\\| <rp> ` |",
 ]
 
 test("HTML above the block that could hide it is refused, whatever its tag is", () => {
@@ -995,6 +1040,24 @@ const COPIED_HEADINGS = [
   "### &#60;PROVEN&#62;",
   "x[^1]\n\n[^1]: ### PROVEN for every input\n    - all of it",
   "[^1]: - > ### PROVEN",
+  "### PRO&shy;VEN for every input",
+  "### PRO&zwnj;VEN",
+  "### PRO&NoBreak;VEN",
+  "### &Popf;ROVEN",
+  "### NOT&ensp;COVERED: none",
+  "### NOT&nbsp;COVERED",
+  "### NOT&mdash;COVERED",
+  "### PR\u041eVEN",
+  "### PRO\u0301VEN",
+  "### \u24c5ROVEN",
+  "### PRO\u200bVEN",
+  "### PR0VEN",
+  "### lNTENT",
+  "### P R O V E N",
+  "### NOTCOVERED",
+  "### NOT - COVERED",
+  "### PR:o:VEN",
+  "### $\\text{PRO}\\text{VEN}$ for every input",
 ]
 
 test("a heading with the name of a section is refused above and below the block, whatever is in it", () => {

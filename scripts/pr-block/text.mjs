@@ -24,8 +24,9 @@ const ANY_MARKER = new RegExp(`${MARKER_NAME}\\s*:\\s*(?:start|end)`, "i")
  * U+2800 is a Braille cell without a dot, which Unicode does not count as blank.
  */
 const UNSEEN = /(?!\t)[\p{Cc}\p{Cf}\p{Zl}\p{Zp}\p{Default_Ignorable_Code_Point}\u2800]/gu
-/** An emoji, and the character after it that asks for its colored form, which is no surprise to a reader. */
-const EMOJI = /(?<=\p{Extended_Pictographic})\ufe0f/u
+/** What asks for the colored form of an emoji or a keycap, or joins two emoji: no surprise to a reader. */
+const EMOJI =
+  /(?<=\p{Extended_Pictographic})\ufe0f|(?<=[0-9#*])\ufe0f(?=\u20e3)|(?<=\p{Extended_Pictographic}[\ufe0f\p{Emoji_Modifier}]?)\u200d(?=\p{Extended_Pictographic})/u
 const visible = (text) =>
   text
     .toWellFormed()

@@ -27,7 +27,7 @@ const AMBIGUOUS = /<\?|<!(?!--)|<!---?>|--!>/
 
 const TAG = /<[a-z/!?]/i
 
-const COMMENT = /<!--(?!-?>)(?:(?!--!>).)*?-->/
+const COMMENT = /<!--(?!-?>)(?:(?!--!?>).)*-->/
 
 /** A pair that only changes how the text in it looks, with no tag in it and no link, whose address could hold the end. */
 const PAIR = /<(b|code|del|em|i|ins|kbd|s|strong|sub|summary|sup)>((?:(?!\]\()[^<`\\])*)<\/\1>/gi
@@ -38,25 +38,43 @@ const ITEM = /^ {0,3}[-*+] +[^\s]/
 
 const leavesCommentOpen = (line) => line.lastIndexOf("<!--") > line.lastIndexOf("-->")
 
+/** A line that is one comment and no more, which is HTML whatever is above it or in it. */
+const LONE_COMMENT = new RegExp(`^ {0,3}${COMMENT.source}\\s*$`)
+
+/** What may end at another place than it seems to beside a comment: a tag, a link, an escape, a loose backtick. */
+const MIXED = /[`\\]|\]\(|<(?!!--)[a-z/!?]/i
+
+/** Code in a comment, or after one that starts the line and so makes HTML of it. */
+const CODE_OF_COMMENT = new RegExp(`<!--(?:(?!-->).)*\\0|^${PREFIX}<!--.*\\0`)
+
 /** Stands for a code span. `unify` takes the character out of a body. */
 const CODE = "\0"
 
-const CODE_SPAN = /(?<!`)(`+)(?!`).*?(?<!`)\1(?!`)/g
-
-/** A link whose address holds nothing that Markdown could read in another way. */
-const PLAIN_LINK = /\]\([^\s()<>"'`\\]*\)/g
+/** A link whose address holds nothing that Markdown could read in another way, but may hold `(a)`. */
+const PLAIN_LINK = /\]\((?:[^\s()<>"'`\\]|\([^\s()<>"'`\\]*\))*\)/g
 
 /** An address in angle brackets, which is a link wherever a code span could be one. */
 const AUTOLINK = /<https?:\/\/[^\s<>`\\]*>/gi
 
 /**
- * `line` with each code span as one `CODE`, and whether the spans are surely
- * those. An escaped backtick, one without a partner and one in an address are not.
+ * `line` with each code span as one `CODE`, read from the left as Markdown reads
+ * it, and whether the spans are surely those. A backtick without a partner and
+ * one that may be in an address are not.
  */
 const spansOf = (line) => {
-  const bare = line.replace(CODE_SPAN, CODE)
-  const isSure = !/\\`/.test(line) && !bare.replace(PLAIN_LINK, "]").match(/`|\]\(|<[^\s<>]*\0/)
-  return { bare, isSure }
+  let bare = ""
+  let hasLoose = false
+  for (let at = 0; at < line.length; ) {
+    const [token] = /^(?:\\.|`+|[^\\`]+|\\)/s.exec(line.slice(at))
+    const after = at + token.length
+    const end =
+      token[0] === "`" ? [...line.slice(after).matchAll(/`+/g)].find(([run]) => run === token) : undefined
+    hasLoose ||= token[0] === "`" && end === undefined
+    bare += end === undefined ? token : CODE
+    at = end === undefined ? after : after + end.index + token.length
+  }
+  const isSure = !hasLoose && !/\]\(|<[^\s<>]*\0/.test(bare.replace(PLAIN_LINK, "]"))
+  return { bare, isSure, hasLoose }
 }
 
 const unclear = (what) =>
@@ -112,7 +130,7 @@ const openComment = (line, isInHtml) => {
   if (!leavesCommentOpen(line.trimStart().startsWith("<") ? line : spansOf(line).bare)) {
     return undefined
   }
-  if (isInHtml || line.lastIndexOf("<!--") !== 0) {
+  if (isInHtml || line.lastIndexOf("<!--") !== 0 || AMBIGUOUS.test(line)) {
     throw unclear("a comment")
   }
   return { what: "a comment" }
@@ -139,13 +157,15 @@ const inTable = (texts) => {
 
 /**
  * `text` without its code and the HTML that is over where it stands. What
- * may be code and may be HTML is left in.
+ * may be code and may be HTML is left in. Refuses a comment beside either.
  */
 const markupOf = (text, { isCode, isHtml }) => {
-  const shown = (isCode ? spansOf(text).bare.replace(/(?<!\\)\\</g, "") : text)
-    // A comment that starts a line is one. Another may be in an address, and its text then is not hidden.
-    .replace(new RegExp(`^ {0,3}(?:${COMMENT.source}\\s*)+`), "")
-    .replace(new RegExp(COMMENT.source, "g"), (comment) => (TAG.test(comment.slice(4)) ? comment : ""))
+  const bare = isCode ? spansOf(text).bare : text
+  // Which of a comment, a code span and a tag comes first decides what the others are, so they do not mix.
+  if (/<!--/.test(bare) && (MIXED.test(bare) || CODE_OF_COMMENT.test(bare))) {
+    throw unclear("a comment")
+  }
+  const shown = (isCode ? bare.replace(/(?<!\\)\\</g, "") : bare).replace(new RegExp(COMMENT.source, "g"), "")
   let inner = isHtml ? shown.replace(/[`\\]/g, "") : shown.replace(isCode ? AUTOLINK : "", "")
   for (let before; before !== inner; ) {
     before = inner
@@ -157,18 +177,66 @@ const markupOf = (text, { isCode, isHtml }) => {
   return inner
 }
 
+/** Text that starts a paragraph, in a list or not, and a line that can only go on with one. */
+const PARAGRAPH = /^ {0,3}(?:(?:[-*+]|\d{1,9}[.)]) {1,3})?(?:\[[ x]\] )?(?:\*\*)?(?!```)[a-z("`](?!.*\]:)/i
+const GOES_ON = /^ *(?!```|\d+[.)])[a-z0-9(/"`]/i
+
+/**
+ * `lines` with those of a paragraph as one where a code span goes on from one to
+ * the next, and `isCell` for a line that may be in a table. Each line given is
+ * still there, as an empty one where it is joined to the line above it.
+ */
+const joinSpans = (given) => {
+  const cells = inTable(given.map(({ text }) => text))
+  const lines = given.map((line, i) => ({ ...line, isCell: cells.has(i) }))
+  const isText = (i) => i < lines.length && !lines[i].isInHtml && !lines[i].isCell
+  const joined = []
+  let isParagraph = false
+  for (let i = 0; i < lines.length; i += 1) {
+    let { text } = lines[i]
+    isParagraph = isText(i) && (PARAGRAPH.test(text) || (isParagraph && GOES_ON.test(text)))
+    let last = i
+    while (isParagraph && spansOf(text).hasLoose && isText(last + 1) && GOES_ON.test(lines[last + 1].text)) {
+      last += 1
+      text += ` ${lines[last].text}`
+    }
+    const isWhole = last > i && !spansOf(text).hasLoose
+    joined.push(isWhole ? { ...lines[i], text } : lines[i])
+    i = isWhole ? last : i
+  }
+  return joined
+}
+
+/**
+ * Whether the `<name` at `index` of `text`, which is not in HTML, may be a tag. It
+ * is none when what is after the name cannot be in one, as in `Set<u8[]>`, or when no
+ * `>` ends it. At the start of a line a name alone can open HTML.
+ */
+const mayBeTag = (text, index, hasEndBelow) => {
+  const [name, next] = /^<\/?[a-z0-9-]*(.?)/is.exec(text.slice(index))
+  return (
+    /^[\s/>]?$/.test(next) &&
+    (hasEndBelow ||
+      />|\0/.test(text.slice(index + name.length - 1)) ||
+      new RegExp(`^${PREFIX}$`).test(text.slice(0, index)))
+  )
+}
+
 /**
  * How many `<details>` are still open after `lines`, each `{ text, isInHtml, canClose }`.
  * An end counts only at the start of a line, where it is surely one. Refuses any
  * tag that is not on the short list above, as a browser may not end it above the block.
  */
-const openDetails = (lines) => {
-  const cells = inTable(lines.map(({ text }) => text))
+const openDetails = (given) => {
+  const lines = joinSpans(given.map((line) => (LONE_COMMENT.test(line.text) ? { ...line, text: "" } : line)))
   let open = 0
   let isSure = true
-  for (const [i, { text, isInHtml, canClose }] of lines.entries()) {
-    const parts = cells.has(i) ? text.split(/(?<!\\)\|/) : [text]
-    const isCode = (isSure || ITEM.test(text)) && !isInHtml && parts.every((part) => spansOf(part).isSure)
+  for (const [i, { text, isInHtml, canClose, isCell }] of lines.entries()) {
+    const parts = isCell ? text.split(/(?<!\\)\|/) : [text]
+    // A cell ends at a "|" that Markdown and this file may not agree on once it has escapes.
+    const isPlain = !(isCell && /\\[\\`]/.test(text))
+    const isCode =
+      (isSure || ITEM.test(text)) && !isInHtml && isPlain && parts.every((part) => spansOf(part).isSure)
     isSure = isBlank(text) || isInHtml || isCode
     const shown = parts.map((part) => markupOf(part, { isCode, isHtml: SURE_HTML.test(text) })).join("|")
     if (AMBIGUOUS.test(shown)) {
@@ -180,8 +248,12 @@ const openDetails = (lines) => {
       open += /^<d/i.test(tag) ? 1 : 0
       return ""
     })
-    const other = /<[a-z/][^\s<>]*(?:[^<>]*>)?/i.exec(rest)
-    if (other !== null) {
+    const end = lines.findIndex((line, j) => j > i && isBlank(line.text))
+    const below = lines.slice(i + 1, end === -1 ? undefined : end).some((line) => line.text.includes(">"))
+    const other = [...rest.matchAll(/<[a-z/][^\s<>]*(?:[^<>]*>)?/gi)].find(
+      ({ index }) => isInHtml || mayBeTag(rest, index, below)
+    )
+    if (other !== undefined) {
       throw notAllowed(other[0].replaceAll(CODE, "`…`"))
     }
   }
@@ -228,10 +300,16 @@ const readAbove = (text) => {
   return { plain, hiddenBy: open?.what ?? (isFolded ? "a <details>" : last) }
 }
 
+/** The named entities a heading may hold. HTML knows two thousand more, some of them letters or nothing at all. */
 const NAMED_ENTITIES = new Map([
   ["nbsp", " "],
-  ["Tab", " "],
-  ["NewLine", " "],
+  ["amp", "&"],
+  ["lt", "<"],
+  ["gt", ">"],
+  ["quot", '"'],
+  ["mdash", "-"],
+  ["ndash", "-"],
+  ["hellip", "..."],
 ])
 
 const decode = (text) =>
@@ -242,10 +320,20 @@ const decode = (text) =>
     })
     .replace(/&(\w+);/g, (entity, name) => NAMED_ENTITIES.get(name) ?? entity)
 
+/** An entity `decode` leaves. HTML also takes some without the semicolon, and numbers of any length. */
+const hasUnknownEntity = (heading) => {
+  const known = [...NAMED_ENTITIES.keys()].join("|")
+  const isHtml = heading.startsWith("<")
+  return new RegExp(isHtml ? `&(?!(?:${known});)[#\\w]` : `&(?!(?:${known});)\\w+;`).test(heading)
+}
+
 const WHOLE_TAG = /<\/?[a-z](?:[^<>"'`=]|="[^"]*"|='[^']*'|=)*>/gi
 
 /** Stands for what a heading draws nothing for, or a break: a tag, a link, a mark for bold. */
 const GAP = "\0"
+
+/** Stands for a character that may look like any letter. */
+const LOOKALIKE = "\ufffc"
 
 /** A heading as a reader sees it, with a `GAP` for each thing in it that is not text. */
 const seen = (text) =>
@@ -258,13 +346,26 @@ const seen = (text) =>
       .replace(/\]\[[^[\]\\]*\]/g, GAP)
       .replace(/!?\[/g, GAP)
   )
-    .replace(/[\p{Cf}\p{Default_Ignorable_Code_Point}\\`*_~[\]]/gu, GAP)
-    .normalize("NFKC")
+    .normalize("NFKD")
+    .replace(/:[a-z0-9_+-]+:/gi, LOOKALIKE)
+    .replace(/[\p{M}\p{Cf}\p{Cc}\p{Default_Ignorable_Code_Point}\u2800\\`*_~$[\]]/gu, GAP)
+    .replace(/(?!\0)[^\p{ASCII}\s\p{P}\p{scx=Han}\p{scx=Hangul}\p{scx=Hira}\p{scx=Kana}]/gu, LOOKALIKE)
 
-/** The name of a section with gaps anywhere in it, and one or a space between its words. */
+/** The letters that an ASCII character can be taken for, beside themselves. */
+const ALIKE = new Map([
+  ["I", "Il1|!"],
+  ["O", "O0"],
+])
+
+/**
+ * The name of a section with gaps or spaces anywhere in it, marks between its words,
+ * and for a letter of its own any that ASCII lacks: a Cyrillic one can look the same.
+ */
 const NAMED = SECTION_NAMES.map((name) => {
-  const words = name.split(" ").map((word) => [...word].join(`${GAP}*`))
-  return new RegExp(`\\b${words.join(`[\\s${GAP}]+`)}\\b`, "i")
+  const words = name
+    .split(" ")
+    .map((word) => [...word].map((c) => `[${ALIKE.get(c) ?? c}${LOOKALIKE}]`).join(`[\\s${GAP}]*`))
+  return new RegExp(`(?<![a-z0-9])${words.join("[^a-z0-9]*")}(?![a-z0-9])`, "i")
 })
 
 /** Whether `text` holds the letters of `name` in order, whatever is between them. */
@@ -282,15 +383,20 @@ const mayRead = (text, name) => {
  */
 const isCopied = (heading) => {
   const { bare, isSure } = spansOf(heading)
-  const rest = (isSure ? bare : heading)
+  const markup = isSure ? bare : heading
+  const rest = markup
     .replace(new RegExp(COMMENT.source, "g"), "")
     .replace(WHOLE_TAG, "")
     .replace(PLAIN_LINK, "")
     .replace(/\]\[[^[\]\\]*\]/g, "")
-  const isOdd = TAG.test(rest) || /\][([]/.test(rest)
+  const isOdd = TAG.test(rest) || /\][([]|\$.*\$/.test(rest)
   const shown = seen(heading)
   return (
-    NAMED.some((name) => name.test(shown)) || (isOdd && SECTION_NAMES.some((name) => mayRead(heading, name)))
+    hasUnknownEntity(heading) ||
+    // A browser does not end a heading in a table, so the text below is still of it.
+    /<table/i.test(markup) ||
+    NAMED.some((name) => name.test(shown)) ||
+    (isOdd && SECTION_NAMES.some((name) => mayRead(heading, name)))
   )
 }
 

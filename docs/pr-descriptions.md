@@ -80,7 +80,7 @@ first line that differs and the command that fixes it.
 | the body has no block | Run the script; it adds the block at the end. |
 | the body needs one block, and its markers … once each | Delete every copy of the block and every marker, and run the script again. |
 | the body needs one line that starts "Intent:" | Write that line above the block, and only one. |
-| the block is inside a comment, a code fence or a `<details>` | Close what the text above the block opens. |
+| the block is inside a comment, a code fence, raw HTML or a `<details>` | Close what the text above the block opens, and leave a blank line after HTML. |
 | cannot tell where a code fence, a comment or HTML above the block ends | Start and end it at the left margin, with a blank line around it. |
 | the text above the block holds `<tag>`, and HTML like that can hide the block | Remove the tag, or put it in code: a code span on one line, or a fence at the left margin. |
 | a heading outside the block carries the name of one of its sections, or may | Rename your heading, so that nobody takes it for a checked one. |
