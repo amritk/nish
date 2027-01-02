@@ -173,7 +173,9 @@ const writeZ3 = (dir) => {
 const PROOFS_AT_ONCE = os.availableParallelism()
 
 const spawnVector = (args, z3) => {
-  const env = { ...process.env, VECTOR_Z3: z3 }
+  // No colour in what nish says, which proveFile reads. Node warns on stderr when both variables are set.
+  const env = { ...process.env, VECTOR_Z3: z3, NO_COLOR: "1" }
+  delete env.FORCE_COLOR
   return runChild(VECTOR, args, { env, timeout: PROVE_TIMEOUT_MS, encoding: "utf8" })
 }
 

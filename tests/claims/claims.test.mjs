@@ -216,6 +216,16 @@ test("a type error and a syntax error are refusals of nish, not failures of the 
   }
 })
 
+test("a refusal is read when the environment forces colour", () => {
+  const edit = ["std/net/http1-codec.ts", OWS_LINE, OWS_LINE.replace("c === 9", "d === 9")]
+  const tree = makeTree({ "a.ts": OWS_CLAIM }, [edit])
+  const env = { PATH: process.env.PATH, HOME: process.env.HOME, FORCE_COLOR: "1", CLICOLOR_FORCE: "1" }
+  const args = [path.join(ROOT, "scripts/claims.mjs"), "--root", tree, "prove"]
+  const { status, stderr } = spawnSync(process.execPath, args, { encoding: "utf8", env })
+  assert.match(stderr, /^claims: vector: prove: nish refuses \S+:\n/)
+  assert.equal(status, 2)
+})
+
 test("exports: a new std/ export that its contract does not name fails", () => {
   const tree = makeTree({})
   fs.mkdirSync(path.join(tree, "contracts"))
