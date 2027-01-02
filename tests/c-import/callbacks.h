@@ -22,7 +22,6 @@ int cb_maybe(int (*_Nullable f)(void *ctx, int n), void *_Nullable ctx);
 int cb_maybe_typedef(cb_compare _Nullable compare);
 int cb_never(int (*_Nonnull f)(void *ctx, int n), void *_Nullable ctx);
 int cb_unmarked(int (*f)(void *ctx, int n));
-int cb_overridden(int (*f)(void *ctx, int n)); // `nullable` in callbacks.overrides.json
 
 // The ways C spells one: a function type is adjusted to a pointer to it.
 int cb_function(cb_fn f);

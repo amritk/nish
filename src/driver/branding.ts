@@ -52,6 +52,12 @@ export const BUILTIN_SCHEME: string = "nish:"
 export const STD_PREFIX: string = "nish/"
 
 /**
+ * The scheme a C library's generated module is imported under: `c:zlib` is the
+ * module the build generates from the header the `cImports` entry `zlib` names.
+ */
+export const C_SCHEME: string = "c:"
+
+/**
  * The `exports` condition a package declares to say that it has Nish source
  * for an Nish consumer to compile (`docs/wp21-packages.md` §2, §6). A literal,
  * like every value here, for the reason the header gives.

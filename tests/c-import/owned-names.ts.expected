@@ -86,10 +86,6 @@ export class other {
   }
 }
 
-declare class OutI32 {
-  value: i32
-}
-
 declare class SIX_macro {
   x: i32
 }
@@ -115,20 +111,20 @@ export declare function both_first(): CPtr | null
 export declare function both_free(b: CPtr): void
 // The result is owned: free it with blob_free_inline.
 export declare function blob_new(): CPtr | null
-export declare function blob_free_inline(b: CPtr | null): void
+export declare function blob_free_inline(b: CPtr): void
 export declare function one_inline_(x: i32): i32
 export declare function two_inline_(x: i32): i32
 export declare function three_inline_(x: i32): i32
 export declare function four_inline_(x: i32): i32
 // The result is owned: free it with raw_free_inline.
 export declare function raw_new(): CPtr | null
-export declare function raw_free_inline(r: CPtr | null): void
+export declare function raw_free_inline(r: CPtr): void
 // The result is owned: text_free frees it and does not take a `CPtr`, so declare it again by hand.
 export declare function text_new(): CPtr | null
 export declare function text_free(t: string): void
-// The result is owned: count_free frees it and does not take a `CPtr`, so declare it again by hand.
+// The result is owned: free it with count_free.
 export declare function count_new(): CPtr | null
-declare function count_free(c: OutI32): void
+export declare function count_free(c: CPtr): void
 export declare function FIVE_macro_(arg0: i32): i32
 export declare function SIX_macro_(arg0: i32): i32
 

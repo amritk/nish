@@ -1,7 +1,4 @@
 {
-  "functions": {
-    "store_put": { "from": { "buffer": "from_len" } }
-  },
   "macros": {
     "store_flush": "int(struct store *)"
   }

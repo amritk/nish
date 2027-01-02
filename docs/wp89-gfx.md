@@ -120,13 +120,12 @@ included header unless `allow` names it, and binds a struct from one as a
 ([c-import](guide/using-nish/c-import.md#what-is-not-bound)), so the shim
 declares its own opaque types, `typedef struct NishGfxDevice NishGfxDevice;`
 and one per WebGPU object, and each binds as its own handle class. The header
-ships with `nish-gfx.overrides.json`: `"allow": ["nishgfx_*"]`, and
-`"buffer"` on each data and message pointer, naming the `size_t` length
-straight after it so the binding keeps the plain `(data: u8[], len: u64)`
-form ([c-import, the overrides file](guide/using-nish/c-import.md#overrides-what-the-header-cannot-say)).
-c-import takes a `"buffer"` override only on a `void *` or `char *`
-(`src/tools/c-import/c-import.ts:2705`), so every byte buffer in the header is declared
-`void *`, or `const void *` for one C only reads (which binds as a
+ships with `nish-gfx.overrides.json`, `"allow": ["nishgfx_*"]`, and marks each
+data and message pointer with `NISHGFX_SIZE(len)` or `NISHGFX_COUNT(n)`, the
+`nish:size` and `nish:count` annotations, naming the length straight after it
+so the binding keeps the plain `(data: u8[], len: u64)` form
+([c-import, annotations](guide/using-nish/c-import.md#annotations-what-a-type-does-not-say)).
+Every byte buffer in the header is declared `void *`, or `const void *` for one C only reads (which binds as a
 `readonly u8[]`), never `uint8_t *`.
 
 webgpu.h itself breaks every one of those rules: `wgpuAdapterRequestDevice`

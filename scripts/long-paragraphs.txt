@@ -36,7 +36,7 @@ docs/guide/language/unions.md 1
 docs/guide/using-nish/agent-skills.md 3
 docs/guide/using-nish/api-server.md 2
 docs/guide/using-nish/browser-games.md 3
-docs/guide/using-nish/c-import.md 4
+docs/guide/using-nish/c-import.md 2
 docs/guide/using-nish/cli.md 8
 docs/guide/using-nish/compat.md 2
 docs/guide/using-nish/compression.md 2

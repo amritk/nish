@@ -667,16 +667,7 @@ const checkIntoNish = async ({ work, nish, root, check, shown }) => {
   // The copy's own would answer for an import that wrote nothing.
   fs.rmSync(path.join(dir, "ring.ts"))
   const imported = await nish(
-    [
-      "c-import",
-      "ring.h",
-      "--overrides",
-      "ring.json",
-      "--target",
-      "x86_64-unknown-linux-gnu",
-      "-o",
-      "ring.ts",
-    ],
+    ["c-import", "ring.h", "--target", "x86_64-unknown-linux-gnu", "-o", "ring.ts"],
     dir
   )
   check(

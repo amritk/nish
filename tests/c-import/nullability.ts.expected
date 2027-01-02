@@ -9,7 +9,7 @@ export declare function nn_one(): CPtr
 export declare function may_name(): CPtr | null
 export declare function must_name(): CPtr
 export declare function grid(): CPtr
-export declare function first_int(values: CPtr | null): CPtr | null
+export declare function first_int(values: CPtr): CPtr | null
 export declare function weights(w: CPtr): CPtr | null
 export declare function later_rn(): CPtr
 export declare function later_nn(): CPtr | null

@@ -75,6 +75,7 @@ import {
   optInCapabilities,
 } from "./capabilities/capabilities"
 import { compatFeatureNames, compatHasFeature, compatKnownText } from "./features/compat/compat"
+import { CImportUse } from "./driver/c-modules"
 import { addOnce, beneathAny, Compilation, EmittedModule } from "./driver/compilation"
 import { NUMBER_MODE_F64, NUMBER_MODE_I32 } from "./checker/context"
 import { checkedText } from "./dump/dump"
@@ -95,6 +96,7 @@ import { generateWasmLoader, wasmLoaderPath } from "./interop/wasm"
 import { unsafeModule } from "./checker/nish-modules"
 import { buildsPageModule, linksPageModule } from "./checker/visibility"
 import {
+  C_IMPORT_ENTRY,
   LINK_ENTRY,
   LINK_SHAPE,
   LINK_UNGRANTED,
@@ -123,6 +125,7 @@ import {
 } from "./support/ice"
 import { isAndroidTriple, resolveTarget, supportedTargets, WINDOWS_TRIPLE } from "./codegen/target"
 import { cImport } from "./tools/c-import/c-import"
+import { cImportSync } from "./tools/c-import/sync"
 import { protoCommand } from "./tools/proto/cli"
 import { schemaCommand } from "./tools/schema/cli"
 import {
@@ -132,7 +135,7 @@ import {
   startNoticeCheck,
   updateNotice,
 } from "./driver/upgrade"
-import { isObjectFile, isStaticLibrary, pkgConfigFlags } from "./driver/link-inputs"
+import { askPkgConfig, isObjectFile, isStaticLibrary } from "./driver/link-inputs"
 import { WATCH_SUPERVISOR_SOURCE, watchedModules, watchState } from "./driver/watch"
 import { moduleCacheKey, moduleCacheRoot } from "./driver/build-cache"
 import {
@@ -910,7 +913,9 @@ const commandMain = (): i32 => {
   }
   // `nish c-import` writes a module from a C header (src/tools/c-import/c-import.ts).
   if (process.argv[1] === "c-import") {
-    return cImport(process.argv)
+    return process.argv.length > 2 && process.argv[2] === "--sync"
+      ? cImportSync(process.argv, privateCacheRoot(), diagnosticStyle())
+      : cImport(process.argv)
   }
   // `nish proto` writes message classes from a .proto file (src/tools/proto/cli.ts).
   if (process.argv[1] === "proto") {
@@ -1999,6 +2004,7 @@ const commandMain = (): i32 => {
   // The tree is printed from what parsed and validated, so pass 1's refusals
   // do not stop the load — stage0 records them and reaches its dump first.
   compilation.dumpOnly = emitAst
+  compilation.cRecordRoot = namesCImports(compilation, roots) ? privateCacheRoot() : ""
   const loaded = compilation.loadAll(roots, false)
   // A watch needs the modules even of a build that fails, so that fixing an
   // imported one rebuilds; the build that succeeds writes its binary over this.
@@ -2485,7 +2491,8 @@ const addLibraryFiles = (out: string[], links: LinkSet, names: string[], at: i32
 
 /**
  * What a library is built from, for a build that watches it: the program's
- * modules, manifests and capability lock, and what `links` compiles and links.
+ * modules, manifests, capability lock and the headers it imports, and what
+ * `links` compiles and links.
  * An installed compiler's own library changes only with its `package.json`. A
  * list of headers that could not be had becomes a path that never exists, which
  * cargo takes as always changed.
@@ -2514,6 +2521,10 @@ const linkedFiles = (compilation: Compilation, links: LinkSet, checkout: boolean
     links.sources.map((source): string => source.path)
   )
   pushAll(out, links.includes)
+  // A header with no C file beside its module is in no source's list.
+  for (const use of compilation.cUses) {
+    pushAll(out, use.files)
+  }
   pushAll(out, links.prebuilt)
   addLibraryFiles(out, links, libraryFileNames(links), 0)
   if (links.includesUnlisted) {
@@ -2962,10 +2973,15 @@ const readLinkSet = (compilation: Compilation, place: LinkPlace, links: LinkSet)
       granted.granteeDirs = granted.grantees.map((grantee) => compilation.rootPackageDirFor(grantee))
       reportLinkProblems(compilation, root, granted)
       const site = new LinkSite(compilation, root, rootDir, realRoot, place)
-      addLinkRequest(site, granted.own, granted.own, links)
+      addLinkRequest(site, granted.own, granted.own, LINK_ENTRY, links)
     }
+    // A table no module imports from yet is still refused where it is wrong.
+    compilation.rootCImports(rootDir.length === 0 ? "." : rootDir)
   }
   readDependencyLinks(compilation, place, linkPackages(compilation), 0, granted, skip, links)
+  for (const use of compilation.cUses) {
+    addCImport(compilation, place, use, links)
+  }
   return !compilation.sink.hasErrors()
 }
 
@@ -3010,7 +3026,7 @@ const readDependencyLinks = (
         refuseUngranted(compilation, source, label, kind, asked.own, grant)
       }
       const site = new LinkSite(compilation, source, dependency.dir, real, place)
-      addLinkRequest(site, asked.own, grant, links)
+      addLinkRequest(site, asked.own, grant, LINK_ENTRY, links)
     }
   }
   readDependencyLinks(compilation, place, packages, at + 1, granted, skip, links)
@@ -3226,7 +3242,13 @@ class LinkSite {
  * words. What each source's compile reads then keys the run cache
  * (`readLinkIncludes`).
  */
-const addLinkRequest = (site: LinkSite, asked: LinkRequest, grant: LinkRequest, links: LinkSet): void => {
+const addLinkRequest = (
+  site: LinkSite,
+  asked: LinkRequest,
+  grant: LinkRequest,
+  tail: string,
+  links: LinkSet
+): void => {
   const flags: string[] = []
   for (const kind of linkKeys()) {
     const list = asked.list(kind)
@@ -3238,17 +3260,45 @@ const addLinkRequest = (site: LinkSite, asked: LinkRequest, grant: LinkRequest, 
         if (granted.entries.indexOf(entry) >= 0) {
           const problem = linkEntry(site, kind, entry, flags, links)
           if (problem.length > 0) {
-            site.compilation.sink.report(
-              site.source,
-              list.offsets[i],
-              list.ends[i],
-              `${problem}${LINK_ENTRY}`
-            )
+            site.compilation.sink.report(site.source, list.offsets[i], list.ends[i], `${problem}${tail}`)
           }
         }
         i = i + 1
       }
     }
+  }
+}
+
+/**
+ * What the link needs for one `c:` module (WP99 S12), into `links`: the
+ * libraries its `nish.cImports` entry names, or the ones pkg-config answers
+ * when it names none, and the C file that goes with the module. The loader
+ * checked the root's grant before it wrote the module, so all of it is granted.
+ */
+const addCImport = (compilation: Compilation, place: LinkPlace, use: CImportUse, links: LinkSet): void => {
+  const site = new LinkSite(compilation, use.site.source, use.site.dir, use.site.realDir, place)
+  const asked = use.entry.asked
+  const answered = new LinkSet()
+  addLinkRequest(site, asked, asked, C_IMPORT_ENTRY, answered)
+  for (const dir of answered.libraryDirs) {
+    addOnce(links.libraryDirs, dir)
+  }
+  const own = asked.list("libraries")
+  const libraries = use.entry.linkGiven && own !== null ? own.entries : answered.libraries
+  for (const library of libraries) {
+    addOnce(links.libraries, library)
+  }
+  if (use.companion.length > 0) {
+    const flags: string[] = []
+    pushFlagValues(flags, "--link-include", use.includeDirs)
+    pushFlagValues(flags, "--link-define", use.defines)
+    if (use.std.length > 0) {
+      pushFlagValue(flags, "--link-std", use.std)
+    }
+    const companion = realPath(use.companion) ?? use.companion
+    // The header's host imports are the page's own, as a hand-written source's are not.
+    pushFlagValue(flags, "--link-host-imports", companion)
+    links.addSource(companion, flags)
   }
 }
 
@@ -3404,20 +3454,9 @@ const addPkgConfig = (place: LinkPlace, name: string, flags: string[], links: Li
   if (scratch.length === 0) {
     return `pkg-config was not asked for \`${name}\`: there is no private directory for its answer (set HOME or XDG_CACHE_HOME)`
   }
-  const ask: string[] = ["pkg-config", "--cflags", "--libs", name]
-  const status = spawnSyncTo(ask, scratch, "")
-  const read = readFileSync(scratch)
-  const forget: string[] = ["rm", "-f", "--", scratch]
-  spawnSync(forget)
-  if (status < 0 || status === 127) {
-    return `pkg-config could not be started for \`${name}\`; install it`
-  }
-  if (status !== 0 || read.isErr()) {
-    return `\`pkg-config --cflags --libs ${name}\` failed (exit ${status})`
-  }
-  const answer = pkgConfigFlags(read.value)
+  const answer = askPkgConfig(name, scratch)
   if (answer.problem.length > 0) {
-    return `pkg-config answers \`${name}\` with ${answer.problem}`
+    return answer.problem
   }
   for (const dir of answer.includeDirs) {
     if (isDirectorySync(dir)) {
@@ -3442,11 +3481,36 @@ const pkgConfigRoot = (place: LinkPlace): string => {
   if (known !== null) {
     return known
   }
-  const root = runCacheRoot()
-  const usable = root.length > 0 && distrustOf(root, false, true).length === 0 && quietPrivateRoot(root)
-  const made = usable ? root : ""
+  const made = privateCacheRoot()
   place.scratchRoot = made
   return made
+}
+
+/**
+ * Whether the root package's manifest says `cImports` at all, so that only a
+ * program with one makes the cache directory before it is loaded. The root's
+ * grants say it too, so a dependency's import is never missed.
+ */
+const namesCImports = (compilation: Compilation, roots: string[]): boolean => {
+  for (const root of roots) {
+    const dir = compilation.manifestDirAbove(root)
+    if (dir !== null) {
+      const manifest = joinPath([dir, "package.json"])
+      using _text = arena()
+      const read = readFileSync(manifest)
+      if (read.isOk() && read.value.indexOf('"cImports"') >= 0) {
+        return true
+      }
+    }
+  }
+  return false
+}
+
+/** The run cache's root when it can be made this user's alone, or `""`. */
+const privateCacheRoot = (): string => {
+  const root = runCacheRoot()
+  const usable = root.length > 0 && distrustOf(root, false, true).length === 0 && quietPrivateRoot(root)
+  return usable ? root : ""
 }
 
 /** Push `flag` and its value onto `argv`. */

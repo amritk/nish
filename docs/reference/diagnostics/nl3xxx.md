@@ -2,7 +2,7 @@
 
 # NL3xxx\: modules and the driver
 
-The 73 codes of band 3. [Diagnostics](../diagnostics.md) says what a code promises and how a rule's fragment is matched.
+The 78 codes of band 3. [Diagnostics](../diagnostics.md) says what a code promises and how a rule's fragment is matched.
 
 ## NL3001
 
@@ -976,4 +976,44 @@ The message of an error contains:
 
 ```log
 …; a page's module has one symbol of a name, so rename the host module's function
+```
+
+## NL3075
+
+The message of an error contains:
+
+```log
+…: `nish.cImports` is an object that names each C import once, and each is an object with a `header` and any of `include`, `includeDirs`, `defines`, `std`, `pkgConfig`, `overrides`, `link` and `lang`
+```
+
+## NL3076
+
+The message of an error contains:
+
+```log
+…: each `nish.cImports` value is checked before clang or `pkg-config` sees it, and one this build cannot take is refused, not skipped
+```
+
+## NL3077
+
+The message of an error contains:
+
+```log
+…, which the root package does not grant it: a dependency's `nish.cImports` takes effect only once `cImports` in the root's grant of it names the import
+```
+
+## NL3078
+
+The message of an error contains:
+
+```log
+…: `c:<name>` imports the C module the build writes for a name in `nish.cImports` of the importing package's package.json
+```
+
+## NL3079
+
+The message of an error contains:
+
+```log
+…: the build writes a `c:` module from the header `nish.cImports` names, and this one it could not write
 ```

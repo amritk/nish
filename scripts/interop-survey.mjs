@@ -22,7 +22,9 @@
 // - typed: the bound functions with no `CPtr` and no `OutPtr` anywhere in
 //   their signature, so the checker knows what every pointer they take or
 //   give points at. Untyped positions counts each parameter and result that
-//   is one of those.
+//   is one of those. The functions that are not typed are listed as bound
+//   opaque: an annotation in the header (`ownership_returns`, `nish:count(n)`)
+//   is what gives such a pointer a type.
 // - at C's cost: the bound functions whose call compiles, in the no-panic
 //   scope, to the call C itself would make. The survey appends one caller
 //   per bound function to the module, compiles it, and reads the caller's IR:
@@ -475,6 +477,7 @@ const survey = (label, file, flags) => {
     bound: mod.functions.length,
     typed: mod.functions.filter((fn) => untypedPositions(fn) === 0).length,
     untypedPositions: mod.functions.reduce((n, fn) => n + untypedPositions(fn), 0),
+    boundOpaque: mod.functions.filter((fn) => untypedPositions(fn) > 0).map((fn) => fn.name),
     atCost: atCost.length,
     atCostNames: atCost,
     costs,
@@ -525,6 +528,10 @@ if (json) {
       console.log(
         `- ${names.length} ${cost}: ${names.slice(0, 4).join(", ")}${names.length > 4 ? ", ..." : ""}`
       )
+    }
+    console.log(`\nBound opaque: needs annotation (${r.boundOpaque.length}):`)
+    if (r.boundOpaque.length > 0) {
+      console.log(`- ${r.boundOpaque.join(", ")}`)
     }
     console.log(`\nNot bound (${r.notBound}):`)
     for (const g of r.notBoundGroups) {

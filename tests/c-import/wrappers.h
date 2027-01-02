@@ -48,7 +48,7 @@ int twice_inline(int x);
 static inline int shadowed(int x) { return x + 1; }
 #define shadowed(x) (-1)
 
-static inline const char *label(void) { return "pool"; }
+static inline __attribute__((annotate("nish:string"))) const char *label(void) { return "pool"; }
 static inline _Bool both(_Bool a, _Bool b) { return a && b; }
 
 /* Left out, each for its own reason. */

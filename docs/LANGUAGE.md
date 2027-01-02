@@ -8870,10 +8870,10 @@ declare function compress(
 ): i32
 ```
 
-- **The spelling is on the buffer, because that is where C and the WP66
-  override file write it.** Clang spells the same fact `__counted_by(n)` on
-  the pointer, and the override JSON `nish c-import` reads writes it as
-  `"dest": {"buffer": "destLen"}`. `CountedBy<T, N>` is a type alias for `T`
+- **The spelling is on the buffer, because that is where a header writes
+  it.** Clang spells the same fact `__counted_by(n)` on the pointer, and a
+  header says it to `nish c-import` as `annotate("nish:size(destLen)")`, or
+  `nish:count` for elements, on the pointer. `CountedBy<T, N>` is a type alias for `T`
   to TypeScript, so a declaration still type-checks under `tsc` once a
   `.d.ts` only `tsc` reads declares `type CountedBy<T, N extends string> = T`
   (Nish refuses a generic type alias in its own source). A count-side spelling,
@@ -8923,8 +8923,8 @@ declare function compress(
   form, and elsewhere it is refused as above.
 - **`runtime/nish.d.ts` does not declare `CountedBy` yet:** a module that
   uses it under `tsc` declares the alias itself. `nish c-import` writes it on
-  a buffer whose override names a count that is not a `u64` straight after
-  it.
+  a buffer whose annotation names a count that is not a `u64` straight after
+  it. An overrides file cannot name a count: a `"buffer"` in one is refused.
 
 #### A handle class: a class that owns a `CPtr`
 
@@ -10274,7 +10274,7 @@ real libc, and the attribute assertions.
 **A page's module calls C.** A build with `--target wasm32`, or with
 `--emit-dts` and no `--target`, takes a `declare function` and a `declare class`
 as a native build does. Their C is linked into the module, so the page imports
-nothing for it. A C variable and `cErrno` are refused there: a C function that
+nothing for it but what a `c:` import's header declares as a host import. A C variable and `cErrno` are refused there: a C function that
 answers the value stands in for each.
 
 - **`--emit-link <file>` writes what to link**: the entries of the root's
@@ -10298,6 +10298,65 @@ answers the value stands in for each.
 - **C constructors run once**, before any export is called: the loader calls the
   module's `_initialize` when the program links anything.
 - **A refused program writes no link file.**
+
+#### `c:` imports: a C header named in `package.json`
+
+**`import { f } from "c:<name>"` imports the module the build writes from the
+header that `"nish": { "cImports": { "<name>": {...} } }` names** in the
+nearest `package.json` of the importing file's own package
+(`tests/link/c_import_build`). The module holds what `nish c-import` writes
+from that header for the build's target, and its types are checked as any
+module's are. `cImports` is one more key of the `"nish"` field, written once.
+
+- **An entry's keys** are `header`, which is required, and `include`,
+  `includeDirs`, `defines`, `std`, `lang`, `pkgConfig`, `link` and
+  `overrides`. Another key, or a value of the wrong shape, is NL3075; a value
+  the build cannot take is NL3076. A broken entry of the root package is
+  refused whether or not the program imports it (`tests/link/c_import_unused`).
+- **A `c:` name that the package's `cImports` does not have is NL3078**
+  (`tests/link/c_import_unnamed`).
+- **A header that cannot be bound is NL3079**, at the import, with the
+  reason (`tests/link/c_import_refused`).
+- **Memory facts come from the header alone.** An overrides file that states
+  one, or that gives a declared function a signature, is refused
+  (`tests/link/c_import_memory_override`, `c_import_abi_override`). A memory
+  annotation in a header of the package counts only for a function that one of
+  its `nish.link` `sources` defines, with the flags of a debug build and with
+  those of an optimized one
+  (`tests/link/c_import_note_elsewhere`, `c_import_note_optimized`).
+- **A memory annotation in a header outside the package counts** when `clang`
+  finds that header in its system directories or `pkg-config` names it, unless
+  the entry reads it with a file of the package, or a define whose value is not
+  a whole number
+  (`c_import_note_system`, `c_import_note_define`). One found through the
+  entry's own `includeDirs` is held to the rule for a header of the package
+  (`tests/c-import/build.js`). The tag of a union is such a
+  fact for a function that reaches its struct (`c_import_note_tag`).
+- **Every header is read with the `defines` of the package's `nish.link`** as
+  well as the entry's own (`tests/link/c_import_link_define`), and the C file
+  beside the module is compiled with the entry's `std`
+  (`tests/link/c_import_build`).
+- **A dependency's `c:` import needs the root's grant of its name** (NL3077):
+  `"nish": { "link": { "dependencies": { "<package>": { "cImports": ["<name>"] } } } }`.
+  What the entry links, its `pkgConfig`, and a directory outside the package
+  are granted beside it as for `nish.link`, and refused without (NL3061). The
+  entry's `defines` come with the name, and when the
+  binding needs a C file beside the module, that file is compiled with the
+  header in it, so a constructor there can run before `main`
+  (`tests/c-import/build.js`). The grants are in `tests/link/c_import_dep`,
+  `c_import_dep_ungranted`, `c_import_dep_outside` and `c_import_dep_library`.
+- **The module is written to `.nish/c/<target>/<name>.ts`** in the root
+  package, `host` standing for no `--target`, and a C file beside it when the
+  header needs one, which the build compiles and links. Both are written again
+  when the header, a file it includes, a flag or `clang` changed, or when the
+  file is not what the build last wrote (`tests/c-import/build.js`).
+
+- **A header's wasm host import is bound through that C file.** For a `wasm32`
+  target, a function with both `import_module` and `import_name` is
+  `<name>_import`, and the module imports it under the header's two names. One
+  with a single attribute, or with a `...`, is not bound
+  (`tests/c-import/host-wasm32.h`). C that `nish.link` `sources` names may
+  still ask the page for nothing (`tests/c-import/build.js`).
 
 #### Host modules: the functions a page supplies
 

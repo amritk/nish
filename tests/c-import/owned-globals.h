@@ -11,7 +11,7 @@ short meter_add(struct meter *m, signed char by, short more);
 signed char meter_low(const struct meter *m);
 _Bool meter_above(const struct meter *m, short than, _Bool or_equal);
 char meter_letter(const struct meter *m, char base);
-int meter_read(const struct meter *m, short *level);
+int meter_read(const struct meter *m, short *level __attribute__((annotate("nish:out"))));
 static inline short meter_twice(const struct meter *m) { return (short)(m->level * 2); }
 #define METER_SET(m, n) ((m)->level = (n))
 

@@ -3,14 +3,6 @@
 // Data model: LP64
 // Regenerate: nish c-import basic.h --target x86_64-unknown-linux-gnu -o basic.ts
 
-declare class OutPtr {
-  value: CPtr | null
-}
-
-declare class OutI32 {
-  value: i32
-}
-
 declare class point {
   x: i32
   y: i64
@@ -43,8 +35,8 @@ export const KS: string = "hello"
 export const KL: i64 = 1099511627776
 export const KU: u32 = 3000000000
 
-declare function f1(s: string, buf: CPtr, n: u64, out: OutI32, pp: OutPtr, p: point, c: i32, e: i32): u64
-export declare function f2(): string | null
+declare function f1(s: string, buf: CPtr, n: u64, out: CPtr, pp: CPtr, p: point, c: i32, e: i32): u64
+export declare function f2(): CPtr | null
 export declare function f3(arg0: i32, ...args: CVarArg[]): i32
 declare function f5(cb: (arg0: i32) => void, b: ByValue<bits>): i32
 export declare function f6(): i64

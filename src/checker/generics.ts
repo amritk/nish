@@ -41,7 +41,7 @@ import { rejectStored } from "../features/dyn/refuse"
 import { rejectForeignPointer } from "./annotations"
 import { rejectHandleArgument } from "../features/handles/handles"
 import { CheckContext } from "./context"
-import { Edit } from "../diagnostics/diagnostics"
+import { Edit, SourceFile } from "../diagnostics/diagnostics"
 import { checkSignatureBody } from "./checker"
 import { collectFunctionSignature, fitTemplateArguments } from "./declarations"
 import { internalErrorFor } from "../support/ice"
@@ -361,6 +361,35 @@ const instanceSymbol = (table: TypeTable, base: string, args: i32[]): string => 
   return out
 }
 
+/** Whether `sig` is a free function `source` defines: no member, instantiation, import or `declare function`. */
+const definesFree = (sig: FunctionSig, source: SourceFile): boolean =>
+  sig.owner === null && sig.instance === null && !sig.foreign() && sig.definedIn(source)
+
+/**
+ * The names the modules of `peers` declare more than one free function or
+ * function template by, whatever their packages. A private name outside it
+ * clashes with nothing but the entry wrapper, so `qualifiesClashing` asks each
+ * module only about a name inside it: asking every module about every private
+ * name costs the product of the two.
+ */
+export const sharedFunctionNames = (peers: CheckContext[]): StringSet => {
+  const seen = new StringSet()
+  const shared = new StringSet()
+  for (const peer of peers) {
+    for (const sig of peer.program.functions) {
+      if (definesFree(sig, peer.source) && !seen.add(sig.sourceName)) {
+        shared.add(sig.sourceName)
+      }
+    }
+    for (const template of peer.program.templateList) {
+      if (template.owner === null && !seen.add(template.sourceName)) {
+        shared.add(template.sourceName)
+      }
+    }
+  }
+  return shared
+}
+
 /**
  * Whether the free function or function template `name` that `home` declares
  * takes a module-qualified symbol (WP57 S1, `docs/wp57-module-scoped-names.md`
@@ -389,6 +418,10 @@ export const qualifiesClashing = (
   if (home === entry && name === "main") {
     return false
   }
+  // The entry wrapper is a party to `main` that no module declares.
+  if (name !== "main" && !home.sharedNames.has(name)) {
+    return false
+  }
   const prefix = home.program.symbolPrefix
   let parties = 0
   if (name === "main" && prefix.length === 0 && entry.program.entryMain !== null) {
@@ -399,14 +432,7 @@ export const qualifiesClashing = (
       continue
     }
     const sig = peer.signature(name)
-    if (
-      sig !== null &&
-      sig.owner === null &&
-      sig.instance === null &&
-      !sig.foreign() &&
-      sig.definedIn(peer.source) &&
-      !(peer === entry && name === "main")
-    ) {
+    if (sig !== null && definesFree(sig, peer.source) && !(peer === entry && name === "main")) {
       parties = parties + 1
     }
     const template = peer.template(name)

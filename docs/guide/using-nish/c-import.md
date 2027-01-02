@@ -11,6 +11,10 @@ regenerate.
 $ nish c-import wc.h -o wc.ts
 ```
 
+To have the build write the module instead, each time the header changes, name
+the header in `package.json`:
+[Importing a C header](c-build-imports.md).
+
 The declarations it writes are the ones
 [Calling Nish from other languages](interop.md#calling-c-from-nish-declare-function)
 describes, under the rules of
@@ -36,7 +40,7 @@ struct wc_span { int64_t start; int64_t len; };
 
 counter *wc_new(enum wc_mode mode);
 int wc_feed(counter *c, const char *text);
-int64_t wc_total(counter *c, int64_t *words);
+int64_t wc_total(counter *c, int64_t *words __attribute__((annotate("nish:out"))));
 int wc_last(counter *c, struct wc_span *span);
 char *wc_report(counter *c);
 void wc_free(counter *c);
@@ -91,9 +95,9 @@ Each part of the header becomes one kind of declaration:
 | a struct the header only names (`typedef struct counter counter`) that a bound function returns | an exported opaque class, `export declare class counter {}`: a pointer to it is a `counter` |
 | an enum constant, an integer `#define` | an `export const` of `i32`, `u32`, `i64` or `u64`, by the C type of the constant or of its enum |
 | a string `#define` of printable ASCII | an `export const` of `string` |
-| a pointer to a number a function writes into (`int64_t *`) | an out class, `OutI64`, with one `value` field |
+| a pointer to a number or to a pointer, marked `nish:out` (`int64_t *`) | an [out class](#annotations-what-a-type-does-not-say), `OutI64`, with one `value` field |
 | a result marked `ownership_returns` | a [handle class](#handle-classes-a-result-the-caller-owns), which `using` closes |
-| a `static` function with its body in the header, a function-like macro the overrides file types | a function of a [companion C file](#macros-and-static-inline-functions-the-companion-c-file) |
+| a `static` function with its body in the header, a function-like macro the overrides file types, for wasm a [host import](#functions-the-page-supplies) | a function of a [companion C file](#macros-and-static-inline-functions-the-companion-c-file) |
 | a `/** … */` comment just before a function, struct, enum constant or `#define` | the same comment, on the declaration it writes |
 
 The C integer types become the Nish width of the same size and sign on the
@@ -104,15 +108,22 @@ on a 64-bit target and `u32` on wasm32. `short` is `i16` and `signed char` is
 `f64`. A `_Bool` parameter or result is `boolean`; a struct with a `_Bool`
 field and a pointer to `_Bool` are not bound.
 
-The defaults for pointers are the safe ones:
+A pointer is bound by what its type says:
 
-A `const char *` parameter is a `string`, which is never null; a
-`const char *` result is `string | null`. Where the C function accepts
-`NULL`, say so with `"nullable": true` (below).
+A `const char *` parameter is a `string`, which is never null. A function that
+takes a length beside it reads as many bytes as you pass, so never pass more
+than the string holds. Where the C
+function accepts `NULL`, the header says so with `_Nullable` (below).
+
+A `const char *` result is a `CPtr | null`, because its type does not say that
+the text ends in a NUL. Read it with `readCString` from `nish:unsafe` after a
+null check (importing it warns), or mark the function
+[`nish:string`](#annotations-what-a-type-does-not-say) to get a
+`string | null`.
 
 A pointer to a struct the header defines, and the command binds, is the
-struct's class as a parameter, never null unless the overrides file says
-`"nullable": true`. As a result it is a `CPtr | null`. A defined struct the
+struct's class as a parameter, never null unless the header marks it
+`_Nullable`. As a result it is a `CPtr | null`. A defined struct the
 command does not bind (one with an array it cannot hold, say) stays a `CPtr`
 both ways. So does a struct that has a
 [handle class](#handle-classes-a-result-the-caller-owns), with fields or
@@ -124,7 +135,7 @@ A function the command cannot bind that way is left out, and the comment at the
 end of the module gives the reason.
 
 A pointer to an opaque struct (below) is its class both ways: never null
-as a parameter unless the overrides file says `"nullable": true`, and
+as a parameter unless the header marks it `_Nullable`, and
 nullable as a result (`counter | null`).
 
 A struct the header only names is an opaque class of its own, so a
@@ -133,28 +144,26 @@ A struct the header only names is an opaque class of its own, so a
 comment at the end of the module says which. For example: no bound
 function returns it
 (no value of the class could exist), a function takes a pointer to a
-pointer to it (`counter **`, which only an `OutPtr` holds), a result is
-`"owned"` (below), a struct's field points to it, or its name is taken by
+pointer to it (`counter **`), a result is
+marked as owned (below), a struct's field points to it, or its name is taken by
 another declaration (or is not a name Nish can write).
 
 Any other `char *` result is a `CPtr | null`: the module cannot know
 whether you must free it.
 
-A `void *` or `unsigned char *` parameter is a `CPtr | null`, or a `CPtr`
-when the header marks it `_Nonnull`.
+A `void *` or `unsigned char *` parameter is a `CPtr`, or a `CPtr | null`
+when the header marks it `_Nullable`.
 
-A `const` pointer to a number (`const int64_t *`) is a `CPtr | null`, not an
-out class: C reads it and does not write it. A pointer to a `const` pointer
-(`char *const *`) is a `CPtr | null` for the same reason.
-
-A non-`const` pointer to a number (`int64_t *`) or to a pointer is an out
-class, such as `OutI64` or `OutPtr`, which C writes into. An array
-parameter (`int64_t counts[4]`) is a pointer in C, so it is an out class
-too.
+A pointer to a number (`int64_t *`) or to a pointer (`counter **`) is a
+`CPtr`: C may write one element through it, or a hundred, and the type does
+not say which. An array parameter (`int64_t counts[4]`) is a pointer in C, so
+it is a `CPtr` too. Where C writes exactly one element, mark the parameter
+[`nish:out`](#annotations-what-a-type-does-not-say): it is then an out class,
+such as `OutI64` or `OutPtr`.
 
 Clang's `_Nonnull` and `_Nullable` on the outermost pointer of a parameter
 or result set its nullability (a `_Nullable` parameter is `string | null`
-or `CPtr | null`, with no override needed); on an inner pointer
+or `CPtr | null`); on an inner pointer
 (`const char * _Nonnull *`) they change nothing.
 
 A module that uses an out class or a struct declares it itself. Two generated
@@ -406,8 +415,8 @@ void sort(void *base, size_t count, size_t size,
 ```
 
 ```ts
-export declare function each(visit: ((arg0: CPtr | null, arg1: i32) => i32) | null, ctx: CPtr | null): i32
-export declare function sort(base: CPtr | null, count: u64, size: u64, compare: (arg0: CPtr | null, arg1: CPtr | null) => i32): void
+export declare function each(visit: ((arg0: CPtr | null, arg1: i32) => i32) | null, ctx: CPtr): i32
+export declare function sort(base: CPtr, count: u64, size: u64, compare: (arg0: CPtr | null, arg1: CPtr | null) => i32): void
 ```
 
 Every pointer C hands the callback is a `CPtr | null`, a `char *` and one the
@@ -418,8 +427,8 @@ functions those are, and the module does not mark them.
 
 A callback the header marks `_Nullable` also takes `null`. An unmarked one does
 not: when the library's documentation says `NULL` is allowed, as SQLite's does
-for `sqlite3_exec`, set `"nullable": true` on that parameter in the
-[overrides file](#overrides-what-the-header-cannot-say).
+for `sqlite3_exec`, the parameter needs that
+[mark in a header](#annotations-what-a-type-does-not-say).
 
 ## What is not bound
 
@@ -430,7 +439,8 @@ bind today:
 - a function that takes a `va_list` (`vprintf`), one that returns
   a function pointer, and one that takes a pointer to one spelled in place
   (`int (**slot)(int)`). Through a typedef (`handler *slot`), that parameter is
-  an [`OutPtr`](interop.md#calling-c-from-nish-declare-function);
+  a `CPtr`, or an [`OutPtr`](interop.md#calling-c-from-nish-declare-function)
+  where the header marks it `nish:out`;
 - `syscall`, and a function of the header's own that takes the name of a
   variadic C library function (`void warn(const char *)`) with other parameters;
 - a function whose [callback](#callbacks) takes or returns a struct by value,
@@ -441,6 +451,7 @@ bind today:
   list does not leave out is bound through
   [the companion](#macros-and-static-inline-functions-the-companion-c-file);
 - a function that takes or returns by value a struct the command does not bind;
+- a [host import](#functions-the-page-supplies) that takes a `...`, or that has only one of `import_module` and `import_name`;
 - a function-like macro `macros` gives no signature, a macro whose value is not an integer or a string,
   an integer macro wider than 8 bytes (`((__int128)1)`), and a string macro
   with an escape, two pieces or a byte that is not printable ASCII (`"café"`);
@@ -489,21 +500,82 @@ bind today:
 
 Write those by hand, beside the generated module, in a file of your own.
 
-## Overrides: what the header cannot say
+## Annotations: what a type does not say
 
-Most headers do not say whether a pointer may be `NULL`, whether a result must
-be freed, or which parameter is a buffer's length, and none gives a macro a
-type. An overrides file, in JSON, says so; pass it with `--overrides`:
+A C type does not say whether a pointer may be `NULL`, which parameter is a
+buffer's length, or who frees a result. A wrong answer there is a buffer
+overrun or a double free, so the command reads those facts from the header
+alone, where the library's author states them beside the code they describe:
+
+```c words.h
+#include <stddef.h>
+#include <stdint.h>
+
+#define SIZE(n) __attribute__((annotate("nish:size(" #n ")")))
+#define COUNT(n) __attribute__((annotate("nish:count(" #n ")")))
+#define ENDS_IN_NUL __attribute__((annotate("nish:string")))
+
+int words_feed(const void *text SIZE(len), size_t len);
+int words_weigh(const float *weights COUNT(n), uint32_t n);
+int words_name(const char *_Nullable name);
+char *words_language(void) ENDS_IN_NUL;
+char *words_report(void) __attribute__((ownership_returns(report)));
+void words_free_report(char *report) __attribute__((ownership_takes(report, 1)));
+```
+
+```ts
+declare function words_feed(text: readonly u8[], len: u64): i32;
+declare function words_weigh(weights: CountedBy<readonly f32[], "n">, n: u32): i32;
+declare function words_name(name: string | null): i32;
+declare function words_language(): string | null;
+```
+
+| In the header | What it says |
+| --- | --- |
+| `_Nullable` on a parameter | C takes `NULL` there. Without it a parameter is never null |
+| `_Nonnull` on a result, or `returns_nonnull` | C never returns `NULL`. Without it a pointer result is `T \| null` |
+| `ownership_returns(T)` and `ownership_takes(T, n)` | the caller owns the result, and the second function's `n`th parameter [frees it](#handle-classes-a-result-the-caller-owns) |
+| `nish:size(n)` on a pointer to bytes | the buffer holds `n` bytes: a `u8[]`, `readonly` when C only reads it |
+| `nish:count(n)` on a pointer | the buffer holds `n` elements: a `u8[]`, `u16[]`, `u32[]`, `i32[]` or `f32[]` |
+| `nish:string` on a function | its `char *` or `const char *` result ends in a NUL and stays C's: a `string \| null`, copied |
+| `nish:string(n)` on a `const char *` | text passed with its length: a `readonly u8[]`, which needs no NUL |
+| `nish:out` on a parameter | C writes one element through it: an out class, which the command checks it can be |
+
+The `nish:` words are `__attribute__((annotate("...")))` strings, written
+after a parameter's name or after a function's parameters. Other compilers
+ignore them, and annotations that do not start with `nish:` are left alone.
+`n` is another parameter of the same function: an unsigned integer, or a
+pointer to one that C writes the length through. It is the name in the
+declaration that carries the annotation, when a header declares the function
+twice. On a 64-bit target a `size_t` straight after its buffer keeps the plain
+form, `(data: u8[], len: u64)`. Any other length, and a `size_t` on `wasm32`,
+is named on the buffer with `CountedBy`. Either way the call checks the length
+against the array before C runs.
+
+A `nish:` word the command does not know, one on a declaration it cannot
+describe, and one that names no parameter are refused, and no module is
+written. So is a count on a pointer marked `_Nullable`, and one on a pointer
+the function takes or keeps.
+
+Clang 18 loses a `_Nonnull` or `_Nullable` that an attribute macro follows.
+The command refuses such a parameter and says so; put the macro first:
+`SIZE(len) const void *_Nonnull data`.
+
+The command never guesses a length from a parameter's name. Without an
+annotation the pointer stays a `CPtr`, which a program can pass on but not
+read. Clang 18 also drops a `counted_by` the header puts on a parameter, so
+that one is not read.
+
+## The overrides file
+
+What is a choice of yours, and not a fact about the C code, goes in a JSON
+file you pass with `--overrides`:
 
 ```json wc.overrides.json
 {
   "header": "wc.h",
   "allow": ["wc_*"],
-  "functions": {
-    "wc_new": { "return": "nonnull" },
-    "wc_report": { "return": { "owned": "wc_free_report" } },
-    "wc_feed": { "text": { "nullable": true } }
-  }
+  "macros": { "wc_reset": "void(counter *)" }
 }
 ```
 
@@ -522,56 +594,19 @@ headers `--include` covers, and a macro `macros` types is bound whether or not
 `"store_flush": "int(struct store *)"`: see
 [the companion C file](#macros-and-static-inline-functions-the-companion-c-file).
 
-`functions` sets a function's return and its parameters, by function name.
+The file cannot change what a function takes or gives. A `functions` key that
+states a buffer, a null or an owner is refused, and the message says which
+annotation the header needs; any other is refused with the header's own
+declaration:
 
-`"return": "nonnull"` is for a pointer result C never returns as `NULL`.
-`"return": "nullable"` is always refused: a pointer result is already
-nullable unless the header marks it `_Nonnull` or `returns_nonnull`, and
-the overrides file cannot overrule the header.
+```text
+c-import: overrides: "buffer" of `wc_feed` is a fact about memory, which only the header states: annotate the parameter with `nish:count(n)` or `nish:size(n)`
+```
 
-`"return": { "owned": "<free function>" }` records above the
-declaration which function frees the result. It writes only that comment.
-A result the header marks has its owner already, so `"return"` is refused
-on it: see [handle classes](#handle-classes-a-result-the-caller-owns). A
-function whose free a handle class keeps to itself is not bound.
-
-A parameter is set by name (an unnamed one is `arg0`, `arg1`, ... by its
-position, as the module writes it). `"nullable": true` is for a pointer the
-defaults bind as never null; only `true` changes anything.
-
-`"buffer": "<length parameter>"` binds a `void *` or `char *` and
-its length as a `u8[]` (a `readonly u8[]` when the header says
-`const void *`, so `"readonly"` is never needed and is refused), and a
-`uint16_t *`, `uint32_t *`, `int32_t *` or `float *` as a `u16[]`,
-`u32[]`, `i32[]` or `f32[]` whose length counts elements. A
-`size_t` length straight after the buffer on a 64-bit target keeps the
-plain form, `(data: u8[], len: u64)`. Any other length -- a `uint32_t`,
-`uint16_t` or `uint8_t`, one before the buffer, or a `uint32_t *` the
-function writes, bound as an out class such as `OutU32` (`OutU8` for an
-`unsigned char *`) -- is named on the buffer,
-`(len: u16, data: CountedBy<readonly u8[], "len">)`, and the call checks
-it against the buffer's length before C runs. The length must be one of
-those unsigned widths, by value or through a pointer the function writes;
-a signed one, the buffer itself, another buffer, or a name that is not a
-parameter is refused. The command never guesses a length from a parameter's name, and
-clang 18 drops the header's own `__counted_by` from a parameter, so the
-overrides file is where a pairing is said.
-
-With this file, `wc_new` returns `counter` rather than `counter | null`, `wc_report` carries the comment
-`// The result is owned: free it with wc_free_report.`, and `wc_feed` takes
-`string | null`. An override that would change nothing is refused, so a
-renamed C function cannot leave a stale override behind: one that names a
-function, a parameter, a macro or a free function the header does not have, a function
-that is not bound (`inline` but not `static`, declared with an `asm` label, outside
-`allow`, or not in the header), a file with none of `allow`, `functions` and `macros`,
-an empty `functions` or `macros`, an empty object for a function or a parameter, `"nullable": false`, `"readonly": false`, an empty
-`"buffer"`, `"nullable"` with `"buffer"`, an `allow` glob that matches no
-function and no variable, `"nullable"` on a parameter already bound as nullable or as an out
-class, as a `CFormat` or marked `_Nonnull` in the header, a `"return"` that asks for what the
-result already is, an `"owned"` free function that is not bound, or a key
-written twice in one object. Each function's override is checked once
-`allow` is read, wherever the keys sit in the file, against the declaration
-the module would write without it.
+An entry that would change nothing is refused too, so a renamed C function
+cannot leave a stale one behind: an `allow` glob that matches no function and
+no variable, a macro the header does not define, an empty `macros`, a file
+with neither `allow` nor `macros`, or a key written twice in one object.
 
 A refused override is a plain `c-import:` or `overrides:` message on stderr
 with exit code 1, like the command's other refusals; it carries no `NL` code,
@@ -584,10 +619,11 @@ A header can say that a function's result belongs to its caller, and which
 function frees it, with two attributes clang already reads:
 `ownership_returns(name)` on the function that makes the object, and
 `ownership_takes(name, n)` on the one whose `n`th parameter frees it. This
-header marks both, and also holds a `static inline` function and a macro:
+header marks both, and the count of a buffer, and also holds a `static inline` function and a macro:
 
 ```c store.h
 #include <stdint.h>
+#define COUNT(n) __attribute__((annotate("nish:count(" #n ")")))
 
 /** One open store. */
 struct store;
@@ -596,7 +632,7 @@ struct store;
 struct store *store_open(const char *path)
     __attribute__((ownership_returns(store)));
 void store_close(struct store *s) __attribute__((ownership_takes(store, 1)));
-int store_put(struct store *s, const uint8_t *from, uint32_t from_len);
+int store_put(struct store *s, const uint8_t *from COUNT(from_len), uint32_t from_len);
 
 static inline int store_put_byte(struct store *s, uint8_t b) {
   return store_put(s, &b, 1);
@@ -608,9 +644,6 @@ With these overrides:
 
 ```json store.overrides.json
 {
-  "functions": {
-    "store_put": { "from": { "buffer": "from_len" } }
-  },
   "macros": {
     "store_flush": "int(struct store *)"
   }
@@ -685,6 +718,10 @@ declare function store_close(s: CPtr): void
 declare function store_put(s: CPtr, from: CountedBy<readonly u8[], "from_len">, from_len: u32): i32
 declare function store_put_byte_inline(s: CPtr, b: u8): i32
 declare function store_flush_macro(arg0: CPtr): i32
+
+/* Not bound:
+ *   COUNT: a function-like macro
+ */
 ```
 
 A program makes the object with `new` and closes it with `using`:
@@ -725,9 +762,10 @@ export const main = (): i32 => {
   `NULL` (`returns_nonnull` or `_Nonnull`).
 - Every string C would read is checked for a NUL byte in the middle, and a
   buffer's length is filled in from the buffer.
-- Who frees an object comes only from the header. The overrides file cannot
-  add these marks; a header you do not own can be included by a small one of
-  your own that declares the functions again with them.
+- Who frees an object comes only from the header. A header you do not own can be included by a small one of
+  your own that declares the functions again with them. Only `nish c-import`
+takes such a header: a [`c:` import](c-build-imports.md#a-library-whose-header-says-nothing-about-memory)
+refuses it unless your package's C defines the functions.
 
 A marked result that is not a pointer to a struct, such as a `void *` or a
 `char *`, has no name to give a class. It is bound as a pointer, with a comment
@@ -817,6 +855,23 @@ List it with the library's own sources in the package's `package.json`, and
 
 The companion is C that runs in your program with the header's own macros and
 inline functions in it, so trust it as you do the library.
+
+### Functions the page supplies
+
+A C header for wasm can say that the program loading the module supplies a
+function, and under which names (`--lang c++` does not read this):
+
+```c page.h
+__attribute__((import_module("page"), import_name("log-it"))) int host_log(int value);
+```
+
+Imported for a `wasm32` target, `host_log` is bound as `host_log_import`
+through the companion, and the wasm module imports `log-it` from `page`. A page
+build allows that only for a header in [`nish.cImports`](c-build-imports.md), not
+for a companion you generated by hand and listed in `nish.link.sources`.
+[Calling the page from a C header](c-in-a-page.md#calling-the-page-from-a-c-header)
+shows the whole build. For any other target clang ignores the two attributes,
+with a warning, and the function is an ordinary C one you must link.
 
 ## Binding a C++ header
 
@@ -922,6 +977,10 @@ is listed as not bound when it has none.
 | `const char *` | `string`; as a result, `string \| null` |
 | `const X &`, `X &` or `const X *` parameter, for a class `X` the module binds | the handle, which must not be empty |
 | a result `X &` from a method of `X` that is not `const`, as in `box.reset().grow(1)` | nothing: call the next method on the same handle. If the method gives another object, the call returns an `Err` after it has run |
+
+The `nish:` [annotations](#annotations-what-a-type-does-not-say) are not read
+in a C++ header. A `const char *` result is text here without one, and a
+parameter marked `nish:out` is still left out.
 
 ### What a C++ import leaves out
 
@@ -1069,8 +1128,12 @@ An enumerator or a macro whose value depends on the sign, such as `'\377'` or
 the header picks with `#ifdef __CHAR_UNSIGNED__`, one it takes from `CHAR_MIN` or `CHAR_MAX`,
 and an array length or a `sizeof` of a type whose length is such an expression
 (`int a['\377' < 0 ? 1 : 2]`). Regenerate a module that holds one for each
-target yourself. A `const char *` is a `string` on every target, and a
-header that uses `char` nowhere else writes no such line.
+target yourself.
+
+A pointer to `char` is bound the same on every target, and a
+header that uses `char` nowhere else writes no such line. The exception is a
+plain `char *` marked `nish:out`: it is bound where `char` is unsigned and
+refused where it is signed.
 
 ## Exit codes
 

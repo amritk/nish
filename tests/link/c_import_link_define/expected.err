@@ -1,0 +1,1 @@
+-D ONE="1" holds a quote, a backslash, a comment delimiter or a byte that is not printable ASCII, which the module cannot carry, and the headers of `nish.cImports` are read with the `defines` of the package's `nish.link`

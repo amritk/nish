@@ -1,8 +1,10 @@
 /* Owned results: the header's ownership attributes make a handle class. */
 #include <stddef.h>
 #include <stdint.h>
+#define COUNT(n) __attribute__((annotate("nish:count(" #n ")")))
 #define OWNED(t) __attribute__((ownership_returns(t)))
 #define TAKES(t, n) __attribute__((ownership_takes(t, n)))
+#define NOTE(text) __attribute__((annotate(text)))
 #define HOLDS(t, n) __attribute__((ownership_holds(t, n)))
 
 /** One open file. */
@@ -12,18 +14,20 @@ struct file *file_open(const char *path, int flags) OWNED(file);
 /** Closes it. */
 void file_close(struct file *f) TAKES(file, 1);
 /** Reads up to a buffer's length of bytes. */
-int file_read(struct file *f, uint8_t *into, size_t into_len);
-int file_write(struct file *f, const uint8_t *from, uint32_t from_len);
-void file_label(struct file *f, const char *label);
+int file_read(struct file *f, uint8_t *into COUNT(into_len), size_t into_len);
+int file_write(struct file *f, const uint8_t *from COUNT(from_len), uint32_t from_len);
+void file_label(struct file *f, const char *_Nullable label);
 int file_tag(int kind, struct file *f, const char *tag);
 int file_copy(struct file *to, struct file *from);
-const char *file_error(const struct file *f);
+const char *file_error(const struct file *f) NOTE("nish:string");
+/* Unannotated, so a `CPtr`, which no method can give back. */
+const char *file_plain_error(const struct file *f);
 /* A parameter named like the function, and like the method's own local. */
 int file_p(struct file *f, int file_p, int p);
 /* Lent back, not owned: still a pointer. */
 struct file *file_current(void);
 /* Reached through a pointer to a pointer: an out class, not a handle. */
-int file_try(struct file **out);
+int file_try(struct file **out NOTE("nish:out"));
 
 /* Never null, and complete, so its class name was the struct's own. The free
    returns a value, which the dispose drops. */
@@ -58,7 +62,7 @@ struct arg;
 struct arg *arg_new(void *seed) OWNED(arg);
 void arg_free(struct arg *a) TAKES(arg, 1);
 struct opt;
-struct opt *opt_new(const char *name) OWNED(opt);
+struct opt *opt_new(const char *_Nullable name) OWNED(opt);
 void opt_free(struct opt *o) TAKES(opt, 1);
 /* A free with a second parameter frees nothing a dispose can. */
 struct two;
@@ -80,17 +84,17 @@ void file_adopt(struct file *f, struct file *child) TAKES(file, 2);
 void file_keep(struct file *f, struct file *child) HOLDS(file, 2);
 int ptr(struct file *f);
 int opened(struct file *f);
-void file_move(struct file *to, const uint8_t *a, const uint8_t *b, uint32_t n);
-void file_small(struct file *f, const uint8_t *a, uint8_t n);
+void file_move(struct file *to, const uint8_t *a COUNT(n), const uint8_t *b COUNT(n), uint32_t n);
+void file_small(struct file *f, const uint8_t *a COUNT(n), uint8_t n);
 void file_user(struct file *f, void *user);
 void *file_data(struct file *f);
-int file_two(struct file *f, const char *a, const char *b);
-int file_stat(struct file *f, int *size);
+int file_two(struct file *f, const char *_Nullable a, const char *_Nullable b);
+int file_stat(struct file *f, int *size NOTE("nish:out"));
 
-/* An override's owned result, freed by the function the class keeps. */
-struct file *file_dup(int fd);
-void file_finish(struct file *f);
-struct file *file_pipe(int fd);
+/* A second opener of a type, and one whose own ownership type has its own closer. */
+struct file *file_dup(int fd) OWNED(file);
+void file_finish(struct file *f) TAKES(pipe, 1);
+struct file *file_pipe(int fd) OWNED(pipe);
 /* A handle over a handle could outlive it. */
 struct view;
 struct view *view_new(struct file *f) OWNED(view);

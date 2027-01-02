@@ -113,6 +113,7 @@ declare function deflateInit_macro(arg0: CPtr, arg1: i32): i32
 
 /* Not bound:
  *   STREAM_H: an empty macro
+ *   BYTES: a function-like macro
  *   ZLIB_H: an empty macro
  *   zlib_version: not an integer constant
  *   zlibVersion: "allow" does not name it

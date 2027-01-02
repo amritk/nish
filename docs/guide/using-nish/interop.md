@@ -1536,6 +1536,8 @@ come from a [host module](#functions-the-page-supplies-host-modules) instead.
 For a whole library, `nish c-import` writes these declarations from its
 header, and `--lang c++` reads a C++ one: see
 [Binding a C library](c-import.md).
+The build can write them for you too, from a header named in `package.json`:
+[Importing a C header](c-build-imports.md).
 
 A function from the C library links with `nish run` or `--link` as it is.
 Your own C, and any other library, is named in the `nish.link` field of the
@@ -1852,7 +1854,7 @@ export const main = (): i32 => {
 ```
 
 `CountedBy` is only for a `declare function`. `nish c-import` writes it for
-a buffer the overrides file pairs with a count
+a buffer the header pairs with a count
 ([Binding a C library](c-import.md)). To check such a file with `tsc`,
 declare the alias in a `.d.ts` file that only `tsc` reads, since Nish refuses a generic type alias:
 `type CountedBy<T, N extends string> = T`.

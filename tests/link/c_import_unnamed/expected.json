@@ -1,0 +1,1 @@
+{"file":"tests/link/c_import_unnamed/main.ts","line":2,"column":21,"endLine":2,"endColumn":28,"severity":"error","code":"NL3078","doc":"docs/reference/diagnostics/nl3xxx.md#nl3078","message":"no package.json names `c:two` for this module: `c:<name>` imports the C module the build writes for a name in `nish.cImports` of the importing package's package.json"}

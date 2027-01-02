@@ -7,7 +7,7 @@ struct box *box_new(void) OWNED(box);
 /* The free is named like the local of a method. */
 void p(struct box *b) TAKES(box, 1);
 /* A method reads the pointer and then a string that may be null. */
-int box_name(struct box *b, const char *name);
+int box_name(struct box *b, const char *_Nullable name);
 int constructor(struct box *b);
 /* The module needs `misuse` from `nish:panic` under another name. */
 int misuse(void);
@@ -67,11 +67,11 @@ typedef struct box *(*box_maker)(void) OWNED(box);
 extern void (*box_ender)(struct box *b) TAKES(box, 1);
 struct box *box_copy(struct box *b, box_maker with) OWNED(box);
 
-/* What an override says is owned names the wrapper that frees it. */
-void *raw_new(void);
-static inline void raw_free(void *r) { (void)r; }
+/* An owned pointer names the wrapper of the inline function that frees it. */
+void *raw_new(void) OWNED(raw);
+static inline void TAKES(raw, 1) raw_free(void *r) { (void)r; }
 
-/* A free that takes a string or an out class cannot take the `CPtr`. */
+/* A free that takes a string cannot take the `CPtr`; one that takes an `int *` can. */
 char *text_new(void) OWNED(text);
 void text_free(const char *t) TAKES(text, 1);
 int *count_new(void) OWNED(count);

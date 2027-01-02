@@ -22,9 +22,10 @@ this repository, so neither is listed in `THIRD_PARTY_NOTICES.md`.
 
 ## The shim's rules
 
-- `nish-gfx.h` is what `nish c-import` reads, with
-  `nish-gfx.overrides.json` naming its buffers and nullable parameters. Every
-  parameter is a scalar, an opaque handle or a struct by pointer: no unions,
+- `nish-gfx.h` is what `nish c-import` reads, and `NISHGFX_SIZE`,
+  `NISHGFX_COUNT` and `NISHGFX_NULLABLE` mark its buffers and its nullable
+  parameters. `nish-gfx.overrides.json` only keeps the macros of other headers
+  out. Every parameter is a scalar, an opaque handle or a struct by pointer: no unions,
   structs by value, callbacks or variadics. It does not include `webgpu.h`.
 - Every WebGPU request that answers through a callback is made synchronous
   with a bounded `wgpuInstanceProcessEvents` loop, never `wgpuInstanceWaitAny`

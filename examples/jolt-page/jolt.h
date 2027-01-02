@@ -55,7 +55,7 @@ bool joltStep(float seconds);
 /** Whether a body still moves. Jolt puts a body to sleep once it has come to rest. */
 bool joltAwake(uint32_t id);
 
-/** Where a body's centre is: x, y and z, into the first three of `at`. */
-void joltCentre(uint32_t id, float *_Nonnull at, uint32_t count);
+/** Where a body's centre is: x, y and z, into the first three of `at`, which holds `count`. */
+void joltCentre(uint32_t id, float *at __attribute__((annotate("nish:count(count)"))), uint32_t count);
 
 #endif

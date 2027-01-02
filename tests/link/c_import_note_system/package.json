@@ -1,0 +1,19 @@
+{
+  "name": "c-import-note-system",
+  "private": true,
+  "nish": {
+    "cImports": {
+      "one": {
+        "header": "c/one.h",
+        "include": [
+          "libgen.h"
+        ]
+      }
+    },
+    "link": {
+      "sources": [
+        "c/one.c"
+      ]
+    }
+  }
+}

@@ -1386,4 +1386,7 @@ export declare function nishgfx_adapter_name(adapter: NishGfxAdapter, out: u8[],
 
 /* Not bound:
  *   NISH_GFX_H: an empty macro
+ *   NISHGFX_SIZE: a function-like macro
+ *   NISHGFX_COUNT: a function-like macro
+ *   NISHGFX_NULLABLE: not an integer constant
  */

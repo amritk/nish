@@ -1,0 +1,1 @@
+`../one.h` climbs out of the package's directory: each `nish.cImports` value is checked before clang or `pkg-config` sees it, and one this build cannot take is refused, not skipped

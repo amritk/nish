@@ -1,0 +1,19 @@
+{
+  "name": "c-import-link-define",
+  "private": true,
+  "nish": {
+    "cImports": {
+      "one": {
+        "header": "c/one.h"
+      }
+    },
+    "link": {
+      "sources": [
+        "c/one.c"
+      ],
+      "defines": [
+        "ONE=\"1\""
+      ]
+    }
+  }
+}

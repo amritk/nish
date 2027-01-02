@@ -1,0 +1,20 @@
+{
+  "name": "c-import-unannotated",
+  "private": true,
+  "nish": {
+    "cImports": {
+      "tally": {
+        "header": "vendor/tally.h"
+      },
+      "near": {
+        "header": "c/near.h"
+      }
+    },
+    "link": {
+      "sources": [
+        "vendor/tally.c",
+        "c/near.c"
+      ]
+    }
+  }
+}

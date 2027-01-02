@@ -1,0 +1,14 @@
+{
+  "name": "c-import-note-define",
+  "private": true,
+  "nish": {
+    "cImports": {
+      "one": {
+        "header": "libgen.h",
+        "defines": [
+          "dirname=__attribute__((returns_nonnull)) dirname"
+        ]
+      }
+    }
+  }
+}

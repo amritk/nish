@@ -146,11 +146,12 @@ export const runPageJoltChecks = async ({ root, nish, out, env, check, shown }) 
 
   // ---- the bindings -------------------------------------------------------------
   const fresh = path.join(out, "jolt.ts")
-  const bound = spawnSync(
-    nish,
-    ["c-import", "jolt.h", "--overrides", "jolt.overrides.json", "--target", "wasm32-wasi", "-o", fresh],
-    { cwd: example, encoding: "utf8", env, timeout: PATIENCE }
-  )
+  const bound = spawnSync(nish, ["c-import", "jolt.h", "--target", "wasm32-wasi", "-o", fresh], {
+    cwd: example,
+    encoding: "utf8",
+    env,
+    timeout: PATIENCE,
+  })
   check(
     "page-jolt: the committed bindings are what `nish c-import` writes from jolt.h",
     bound.status === 0 &&

@@ -5413,17 +5413,39 @@ export const cImportSections = () => {
         goldens.status === 0,
         shown(goldens)
       )
+      // WP99 S12: what the build does with `nish.cImports`, in a package of its own.
+      const cacheRun = spawnSync(process.execPath, [path.join(fixtures, "build.js"), "--nish", NISH], {
+        encoding: "utf8",
+        // A page's link compiles a companion against the sysroot this run found.
+        env: WASI_SYSROOT ? { ...process.env, WASI_SYSROOT } : process.env,
+        timeout: 600_000,
+      })
+      check(
+        "c-import: the build writes a `c:` module again when its header changes, and never reads one it did not write",
+        cacheRun.status === 0,
+        shown(cacheRun)
+      )
+      const tableRun = spawnSync(process.execPath, [path.join(fixtures, "refusals.js"), "--nish", NISH], {
+        encoding: "utf8",
+        timeout: 600_000,
+      })
+      check(
+        "c-import: the build refuses each value of `nish.cImports` it cannot take, and each file that is not the package's",
+        tableRun.status === 0,
+        shown(tableRun)
+      )
 
-      // The vendored amalgamation's header, bound with no override, opens a
-      // database through `sqlite3_open`'s out class and compares the library's
-      // version string with the header's `SQLITE_VERSION` macro.
+      // The vendored amalgamation's header says nothing about memory, so what
+      // `sqlite3_open` writes through and what `sqlite3_libversion` answers are
+      // addresses.
       const sqliteModule = path.join(cImportDir, "sqlite3.ts")
       const sqlite = cImport([path.join(root, "runtime", "sqlite", "sqlite3.h"), "-o", sqliteModule])
       const sqliteText = sqlite.status === 0 ? fs.readFileSync(sqliteModule, "utf8") : ""
       check(
-        "c-import: sqlite3.h binds sqlite3_open with an out class and lists what it cannot bind",
+        "c-import: sqlite3.h binds the unannotated out pointer of sqlite3_open as an address and lists what it cannot bind",
         sqlite.status === 0 &&
-          sqliteText.includes("declare function sqlite3_open(filename: string, ppDb: OutPtr): i32\n") &&
+          sqliteText.includes("declare function sqlite3_open(filename: string, ppDb: CPtr): i32\n") &&
+          sqliteText.includes("declare function sqlite3_libversion(): CPtr | null\n") &&
           sqliteText.includes("export const SQLITE_OK: i32 = 0\n") &&
           sqliteText.includes(
             "declare function sqlite3_exec(arg0: CPtr, sql: string, callback: " +
@@ -5433,10 +5455,52 @@ export const cImportSections = () => {
           sqliteText.includes(" *   SQLITE_TRANSIENT: not an integer constant\n"),
         shown(sqlite)
       )
+      // A copy of the header that states what SQLite documents: the handle and
+      // the message are written once, the version ends in a NUL, and a
+      // callback is passed whatever context it is given, null included.
+      const sqliteNotes = [
+        [
+          "  void *,                                    /* 1st argument to callback */",
+          "void *",
+          "void *_Nullable",
+        ],
+        ["  char **errmsg ", "errmsg", 'errmsg __attribute__((annotate("nish:out")))'],
+        [
+          "SQLITE_API int sqlite3_open(\n  const char *filename,   /* Database filename (UTF-8) */\n  sqlite3 **ppDb ",
+          "ppDb",
+          'ppDb __attribute__((annotate("nish:out")))',
+        ],
+        [
+          "SQLITE_API const char *sqlite3_libversion(void);",
+          "(void)",
+          '(void) __attribute__((annotate("nish:string")))',
+        ],
+      ]
+      const sqliteSays = path.join(cImportDir, "sqlite3.h")
+      fs.writeFileSync(
+        sqliteSays,
+        sqliteNotes.reduce(
+          (text, [line, from, to]) => text.replace(line, line.replace(from, to)),
+          fs.readFileSync(path.join(root, "runtime", "sqlite", "sqlite3.h"), "utf8")
+        )
+      )
+      const sqliteSaid = cImport([sqliteSays, "-o", sqliteModule])
+      const sqliteSaidText = sqliteSaid.status === 0 ? fs.readFileSync(sqliteModule, "utf8") : ""
+      check(
+        "c-import: sqlite3_exec takes a null context only where the header says it may be null",
+        sqliteText.includes("=> i32, arg3: CPtr, ") && sqliteSaidText.includes("=> i32, arg3: CPtr | null, "),
+        shown(sqliteSaid)
+      )
+      check(
+        "c-import: sqlite3_open has an out class and sqlite3_libversion a string where the header annotates them",
+        sqliteSaidText.includes("declare function sqlite3_open(filename: string, ppDb: OutPtr): i32\n") &&
+          sqliteSaidText.includes("declare function sqlite3_libversion(): string | null\n"),
+        shown(sqliteSaid)
+      )
       fs.writeFileSync(
         sqliteModule,
         `import { readCString } from "nish:unsafe"
-${sqliteText}
+${sqliteSaidText}
 const columns = (ctx: CPtr | null, n: i32, values: CPtr | null, names: CPtr | null): i32 => {
   console.log(\`\${n} columns\`)
   return 0
@@ -5500,9 +5564,12 @@ export const main = (): i32 => {
       // later is caught. S25 raised the untyped ceilings: they
       // count the functions it bound, whose callbacks and `void *` user data
       // hold a `CPtr`, and no function bound before it gained one. S7 raised
-      // SQLite's the same way, by the variadic functions it bound.
+      // SQLite's the same way, by the variadic functions it bound. S12 lowered
+      // what SQLite's header types and raised its ceiling: that header says
+      // neither that an `int *` is written nor that a `char *` ends in a NUL,
+      // so both are addresses now, and a call that answers one costs what C's does.
       const INTEROP_PINS = {
-        "runtime/sqlite/sqlite3.h": { bound: 297, typed: 73, untypedPositions: 399, atCost: 230 },
+        "runtime/sqlite/sqlite3.h": { bound: 297, typed: 61, untypedPositions: 437, atCost: 251 },
         "tests/c-import/survey.h": { bound: 33, typed: 27, untypedPositions: 8, atCost: 30 },
       }
       const surveyRun = spawnSync(
@@ -6238,60 +6305,65 @@ int main(void) { return run(); }
       )
 
       // Each mistake in an override file is a refusal naming it, never a no-op.
+      // A file states names and shapes: a key that once stated a fact about
+      // memory is refused with what the header says instead, whether or not
+      // the fact is true of the function.
+      const memoryFixes = {
+        buffer: "annotate the parameter with `nish:count(n)` or `nish:size(n)`",
+        readonly: "annotate the parameter with `nish:count(n)` or `nish:size(n)`",
+        nullable: "mark the pointer `_Nullable`",
+        nonnull: "mark the pointer `_Nonnull`",
+        owned:
+          "put `ownership_returns(T)` on the function and `ownership_takes(T, 1)` on the one that frees it",
+      }
+      const headersToSay = (key, name) =>
+        `overrides: "${key}" of \`${name}\` is a fact about memory, which only the header states: ${memoryFixes[key]}`
+      const alreadyDeclared = (name, type) =>
+        `overrides: \`${name}\` is what the header declares, \`${type}\`, and an overrides file cannot change it`
+      const notRead =
+        'overrides: "functions" is not read: what a function takes and gives is what the header declares'
       const overrideRefusals = [
         ["[]", "is not a JSON object"],
         ['{ "header": "other.h" }', 'overrides: "header" must be "buffers.h"'],
         ['{ "extra": 1 }', 'overrides: unknown key "extra"'],
         ['{ "allow": "db_*" }', 'overrides: "allow" must be an array of name globs'],
         ['{ "allow": [1] }', 'overrides: "allow" must be an array of name globs'],
-        ['{ "functions": [] }', 'overrides: "functions" must be an object'],
-        ['{ "functions": { "nope": {} } }', "overrides: `nope` is not a function the header declares"],
-        ['{ "functions": { "db_close": 1 } }', "overrides: `db_close` must be an object"],
+        ['{ "functions": [] }', notRead],
+        ['{ "functions": { "nope": {} } }', notRead],
+        ['{ "functions": { "db_close": 1 } }', alreadyDeclared("db_close", "void (db *)")],
         [
           '{ "functions": { "db_name": { "return": "maybe" } } }',
-          '`db_name` "return" must be "nonnull" or { "owned"',
+          alreadyDeclared("db_name", "const char * _Nonnull (db *)"),
         ],
-        ['{ "functions": { "db_close": { "return": "nullable" } } }', "`db_close` does not return a pointer"],
+        ['{ "functions": { "db_close": { "return": "nullable" } } }', headersToSay("nullable", "db_close")],
         [
           '{ "functions": { "db_error": { "return": { "owned": "free_it" } } } }',
-          "overrides: `db_error` is freed by `free_it`, which the header does not declare",
+          headersToSay("owned", "db_error"),
         ],
-        ['{ "functions": { "db_close": { "e": {} } } }', "overrides: `db_close` has no parameter `e`"],
-        [
-          '{ "functions": { "db_close": { "d": 1 } } }',
-          "overrides: `db_close` parameter `d` must be an object",
-        ],
-        [
-          '{ "functions": { "db_close": { "d": { "owned": true } } } }',
-          'overrides: `db_close` parameter `d`: unknown or mistyped key "owned"',
-        ],
+        ['{ "functions": { "db_close": { "e": {} } } }', alreadyDeclared("db_close", "void (db *)")],
+        ['{ "functions": { "db_close": { "d": 1 } } }', alreadyDeclared("db_close", "void (db *)")],
+        ['{ "functions": { "db_close": { "d": { "owned": true } } } }', headersToSay("owned", "db_close")],
         [
           '{ "functions": { "db_flags": { "mask": { "nullable": true } } } }',
-          "overrides: `db_flags` parameter `mask` is not a pointer, so it cannot be nullable",
+          headersToSay("nullable", "db_flags"),
         ],
-        [
-          '{ "functions": { "db_open": { "out": { "buffer": "x" } } } }',
-          "overrides: `db_open` parameter `out` is a buffer, so it must be a `void *` or `char *`",
-        ],
+        ['{ "functions": { "db_open": { "out": { "buffer": "x" } } } }', headersToSay("buffer", "db_open")],
         [
           '{ "functions": { "db_read": { "into": { "buffer": "cap", "readonly": true } } } }',
-          "overrides: `db_read` parameter `into` is readonly, but the header lets the function write it",
+          headersToSay("buffer", "db_read"),
         ],
-        [
-          '{ "functions": { "db_read": { "into": { "buffer": "d" } } } }',
-          "overrides: `db_read` parameter `into`'s count `d` must be a `u8`, `u16`, `u32` or `u64`, passed by value or through a pointer the function writes",
-        ],
+        ['{ "functions": { "db_read": { "into": { "buffer": "d" } } } }', headersToSay("buffer", "db_read")],
         [
           '{ "functions": { "db_read": { "into": { "buffer": "size" } } } }',
-          "overrides: `db_read` parameter `into`'s count `size` is not a parameter of `db_read`",
+          headersToSay("buffer", "db_read"),
         ],
         [
           '{ "functions": { "db_read": { "into": { "buffer": "into" } } } }',
-          "overrides: `db_read` parameter `into` cannot be its own count",
+          headersToSay("buffer", "db_read"),
         ],
         [
           '{ "functions": { "db_close": { "d": { "readonly": true } } } }',
-          "overrides: `db_close` parameter `d` is readonly but not a buffer",
+          headersToSay("readonly", "db_close"),
         ],
       ]
       for (const [json, message] of overrideRefusals) {
@@ -6305,16 +6377,44 @@ int main(void) { return run(); }
         )
       }
 
+      // What those keys got wrong, the header can get wrong: a fact that does
+      // not fit the function it is on is refused where it is stated. The
+      // mistakes `tests/c-import/notes.refusals.json` holds are not repeated.
+      const SIZE = (count) => `__attribute__((annotate("nish:size(${count})")))`
+      const headerRefusals = [
+        [
+          `int f(struct d *d, void *into ${SIZE("d")});`,
+          "its count `d` must be a `u8`, `u16`, `u32` or `u64`",
+        ],
+        [`int f(void *into ${SIZE("into")});`, "its count `into` must be a `u8`, `u16`, `u32` or `u64`"],
+        [`int f(void *p ${SIZE("n")}, long long n);`, "its count `n` must be a `u8`, `u16`, `u32` or `u64`"],
+        [
+          `int f(struct d **out ${SIZE("n")}, unsigned n);`,
+          "is on `f` parameter `out`, and a buffer is a `void *` or `char *`",
+        ],
+        ["int f(unsigned short _Nullable mask);", "nullability specifier '_Nullable' cannot be applied"],
+        ["int f(int *_Nonnull _Nullable p);", "nullability specifier '_Nullable' conflicts"],
+      ]
+      for (const [declaration, message] of headerRefusals) {
+        const file = path.join(cImportDir, "refused.h")
+        fs.writeFileSync(file, `struct d;\n${declaration}\n`)
+        const run = cImport([file, "-o", out])
+        check(
+          `c-import: the header's ${declaration} is refused`,
+          run.status === 1 && run.stderr.includes(message) && !fs.existsSync(out),
+          shown(run)
+        )
+      }
+
       // A count written through a plain `char *` follows the target's `char`:
       // refused where `char` is signed, the `OutU8` out class on aarch64, where
       // it is unsigned. Never a bare `CPtr` the checker would refuse.
-      fs.writeFileSync(path.join(cImportDir, "char-count.h"), "int get_c(void *into, char *got);\n")
-      const charCount = path.join(cImportDir, "char-count.overrides.json")
-      fs.writeFileSync(charCount, '{ "functions": { "get_c": { "into": { "buffer": "got" } } } }')
+      fs.writeFileSync(
+        path.join(cImportDir, "char-count.h"),
+        `int get_c(void *into ${SIZE("got")}, char *got);\n`
+      )
       const charX86 = cImport([
         path.join(cImportDir, "char-count.h"),
-        "--overrides",
-        charCount,
         "--target",
         "x86_64-unknown-linux-gnu",
         "-o",
@@ -6329,8 +6429,6 @@ int main(void) { return run(); }
       )
       const charArm = cImport([
         path.join(cImportDir, "char-count.h"),
-        "--overrides",
-        charCount,
         "--target",
         "aarch64-unknown-linux-gnu",
         "-o",
@@ -6346,11 +6444,10 @@ int main(void) { return run(); }
         shown(charArm)
       )
 
-      // An override that would change nothing the run binds is refused too: a
-      // function from an included header, one `allow` leaves out, a static,
-      // inline or variadic one given nothing, one whose type the generator
-      // cannot read, a freer that is not bound, and each key that says nothing
-      // new.
+      // An override that would change nothing the run binds is refused too:
+      // one of a function from an included header, one `allow` leaves out, a
+      // static, inline or variadic one given nothing, one whose type the
+      // generator cannot read, and each key that says nothing new.
       fs.writeFileSync(path.join(cImportDir, "refuse-inc.h"), "int inc_fn(int x);\n")
       fs.writeFileSync(
         path.join(cImportDir, "refuse.h"),
@@ -6368,31 +6465,19 @@ int main(void) { return run(); }
           'int asm_fn(int x) __asm__("real_asm");\n'
       )
       const noOpRefusals = [
-        [
-          "refuse.h",
-          '{ "functions": { "inc_fn": { "x": {} } } }',
-          "`inc_fn` is not bound (declared in another header)",
-        ],
-        [
-          "refuse.h",
-          '{ "functions": { "s_helper": {} } }',
-          "`s_helper` is an empty object, which changes nothing",
-        ],
-        [
-          "refuse.h",
-          '{ "functions": { "i_helper": {} } }',
-          "`i_helper` is an empty object, which changes nothing",
-        ],
-        ["refuse.h", '{ "functions": { "v_log": {} } }', "`v_log` is an empty object, which changes nothing"],
+        ["refuse.h", '{ "functions": { "inc_fn": { "x": {} } } }', alreadyDeclared("inc_fn", "int (int)")],
+        ["refuse.h", '{ "functions": { "s_helper": {} } }', alreadyDeclared("s_helper", "int (int)")],
+        ["refuse.h", '{ "functions": { "i_helper": {} } }', alreadyDeclared("i_helper", "int (int)")],
+        ["refuse.h", '{ "functions": { "v_log": {} } }', alreadyDeclared("v_log", "int (const char *, ...)")],
         [
           "refuse.h",
           '{ "functions": { "r_take": { "return": { "owned": "inc_fn" } } } }',
-          "`r_take` is freed by `inc_fn`, which is not bound (declared in another header)",
+          headersToSay("owned", "r_take"),
         ],
         [
           "buffers.h",
           '{ "allow": ["db_*"], "functions": { "internal_helper": {} } }',
-          '`internal_helper` is not bound ("allow" does not name it)',
+          alreadyDeclared("internal_helper", "int (int)"),
         ],
         [
           "buffers.h",
@@ -6402,94 +6487,78 @@ int main(void) { return run(); }
         [
           "buffers.h",
           '{ "functions": { "db_write": { "data": { "buffer": "" } } } }',
-          '"buffer" must name the count parameter',
+          headersToSay("buffer", "db_write"),
         ],
         [
           "buffers.h",
           '{ "functions": { "db_open": { "path": { "nullable": false } } } }',
-          '"nullable": false changes nothing; only true has an effect',
+          headersToSay("nullable", "db_open"),
         ],
         [
           "buffers.h",
           '{ "functions": { "db_open": { "out": { "nullable": true } } } }',
-          'is bound as `OutPtr` already, so "nullable" changes nothing',
+          headersToSay("nullable", "db_open"),
         ],
-        [
-          "refuse.h",
-          '{ "functions": { "t_attr": {} } }',
-          "`t_attr` is not bound (declared with an attribute the generator cannot read)",
-        ],
+        ["refuse.h", '{ "functions": { "t_attr": {} } }', "`t_attr` is what the header declares"],
         [
           "refuse.h",
           '{ "functions": { "nn_take": { "p": { "nullable": true } } } }',
-          "is `_Nonnull` in the header",
+          headersToSay("nullable", "nn_take"),
         ],
-        [
-          "buffers.h",
-          '{ "functions": { "db_close": {} } }',
-          "`db_close` is an empty object, which changes nothing",
-        ],
+        ["buffers.h", '{ "functions": { "db_close": {} } }', alreadyDeclared("db_close", "void (db *)")],
         [
           "buffers.h",
           '{ "functions": { "db_name": { "return": "nullable" } } }',
-          'returns `string | null` already, so "return" changes nothing',
+          headersToSay("nullable", "db_name"),
         ],
         [
           "buffers.h",
           '{ "functions": { "db_write": { "data": { "buffer": "len", "readonly": false } } } }',
-          '"readonly": false changes nothing; only true has an effect',
+          headersToSay("buffer", "db_write"),
         ],
         [
           "buffers.h",
           '{ "functions": { "db_write": { "data": { "buffer": "len", "nullable": true } } } }',
-          "a `u8[]` that cannot be null, so it cannot be nullable",
+          headersToSay("buffer", "db_write"),
         ],
         ["buffers.h", '{ "functions": {}, "functions": {} }', 'the file holds the key "functions" twice'],
         [
           "buffers.h",
           '{ "functions": { "db_close": { "d": { "nullable": true, "nullable": true } } } }',
-          '`db_close` parameter `d` holds the key "nullable" twice',
+          headersToSay("nullable", "db_close"),
         ],
       ]
       // A file, a "functions" object or a parameter object that says nothing,
       // and the claims a header already contradicts.
       noOpRefusals.push(
-        [
-          "buffers.h",
-          "{}",
-          'the file holds none of "allow", "functions" and "macros", so it changes nothing',
-        ],
-        ["buffers.h", '{ "functions": {} }', '"functions" is an empty object, which changes nothing'],
+        ["buffers.h", "{}", 'the file holds neither "allow" nor "macros", so it changes nothing'],
+        ["buffers.h", '{ "functions": {} }', notRead],
         [
           "buffers.h",
           '{ "functions": { "db_close": { "d": {} } } }',
-          "parameter `d` is an empty object, which changes nothing",
+          alreadyDeclared("db_close", "void (db *)"),
         ],
         [
           "buffers.h",
           '{ "functions": { "db_write": { "data": { "buffer": "len", "readonly": true } } } }',
-          'is `const` in the header, so it is bound `readonly u8[]` already and "readonly" changes nothing',
+          headersToSay("buffer", "db_write"),
         ],
         [
           "refuse.h",
           '{ "functions": { "nn_ret": { "return": "nullable" } } }',
-          "returns a `_Nonnull` or `returns_nonnull` pointer, so it cannot be nullable",
+          headersToSay("nullable", "nn_ret"),
         ],
         [
           "refuse.h",
           '{ "functions": { "i_buf": { "p": { "buffer": "n" } } } }',
-          "`i_buf` parameter `p`'s count `n` must be a `u8`, `u16`, `u32` or `u64`, passed by value or through a pointer the function writes",
+          headersToSay("buffer", "i_buf"),
         ],
         [
           "refuse.h",
           '{ "functions": { "b_pair": { "a": { "buffer": "b" }, "b": { "buffer": "n" } } } }',
-          "`b_pair` parameter `a`'s count `b` is a buffer itself, not a count",
+          headersToSay("buffer", "b_pair"),
         ],
-        [
-          "refuse.h",
-          '{ "functions": { "asm_fn": {} } }',
-          "`asm_fn` is not bound (declared with an asm label or alias",
-        ]
+        ["refuse.h", '{ "functions": { "asm_fn": {} } }', alreadyDeclared("asm_fn", "int (int)")]
       )
       for (const [header, json, message] of noOpRefusals) {
         const file = path.join(cImportDir, "refused.overrides.json")
@@ -6503,18 +6572,33 @@ int main(void) { return run(); }
         )
       }
 
-      // A variadic function is bound, so it can be the freer an override names.
-      const freerFile = path.join(cImportDir, "variadic-freer.overrides.json")
-      fs.writeFileSync(freerFile, '{ "functions": { "r_take": { "return": { "owned": "r_free_v" } } } }')
-      const freerRun = cImport([path.join(cImportDir, "refuse.h"), "--overrides", freerFile, "-o", out])
+      // A variadic function is bound, so it can be the freer the header
+      // names. One in an included header is not, and the result says so.
+      const freerFile = path.join(cImportDir, "variadic-freer.h")
+      fs.writeFileSync(
+        path.join(cImportDir, "freer-inc.h"),
+        "void s_free_inc(char *p) __attribute__((ownership_takes(elsewhere, 1)));\n"
+      )
+      fs.writeFileSync(
+        freerFile,
+        '#include "freer-inc.h"\n' +
+          "char *r_take(void) __attribute__((ownership_returns(text)));\n" +
+          "void r_free_v(char *p, ...) __attribute__((ownership_takes(text, 1)));\n" +
+          "char *s_take(void) __attribute__((ownership_returns(elsewhere)));\n"
+      )
+      const freerRun = cImport([freerFile, "-o", out])
       const freerText = freerRun.status === 0 ? fs.readFileSync(out, "utf8") : ""
       fs.rmSync(out, { force: true })
       check(
-        "c-import: an override can name a variadic freer",
+        "c-import: a header can name a variadic freer, and one it does not bind is not named",
         freerText.includes(
           "// The result is owned: free it with r_free_v.\nexport declare function r_take()"
-        ) && freerText.includes("export declare function r_free_v(p: CPtr, ...args: CVarArg[]): void\n"),
-        shown(freerRun)
+        ) &&
+          freerText.includes("export declare function r_free_v(p: CPtr, ...args: CVarArg[]): void\n") &&
+          freerText.includes(
+            "// The result is owned, and nothing the module binds is marked as freeing it.\nexport declare function s_take()"
+          ),
+        shown(freerRun) + freerText
       )
 
       // A bare `enum e;` after an included header's definition is a
@@ -6550,7 +6634,7 @@ int main(void) { return run(); }
           "void conn_close(conn *c);\n" +
           "struct digest { uint32_t h[4]; uint64_t total; uint8_t tag[3]; };\n" +
           "void digest_fill(struct digest *d);\n" +
-          "uint32_t sum_bytes(uint16_t len, const void *data);\n"
+          `uint32_t sum_bytes(uint16_t len, const void *data ${SIZE("len")});\n`
       )
       const tripC = path.join(cImportDir, "trip.c")
       fs.writeFileSync(
@@ -6567,13 +6651,8 @@ int main(void) { return run(); }
           "  const uint8_t *p = data; uint32_t s = 0;\n" +
           "  for (uint16_t i = 0; i < len; i++) s += p[i];\n  return s;\n}\n"
       )
-      const tripJson = path.join(cImportDir, "trip.overrides.json")
-      fs.writeFileSync(
-        tripJson,
-        '{ "header": "trip.h", "functions": { "sum_bytes": { "data": { "buffer": "len" } } } }'
-      )
       const tripTs = path.join(cImportDir, "trip.ts")
-      const trip = cImport([tripH, "--overrides", tripJson, "-o", tripTs])
+      const trip = cImport([tripH, "-o", tripTs])
       const tripText = trip.status === 0 ? fs.readFileSync(tripTs, "utf8") : ""
       check(
         "c-import: trip.h writes an opaque class, array fields and a named buffer pair",
@@ -6660,7 +6739,7 @@ export const main = (): i32 => {
       // the reverse of the order they were made, and one C gave no object is
       // closed without a call and refused by a method that needs its pointer.
       const ownedTs = path.join(cImportDir, "owned.ts")
-      const ownedGen = cImport(["owned.h", "--overrides", "owned.overrides.json", "-o", ownedTs])
+      const ownedGen = cImport(["owned.h", "-o", ownedTs])
       check("c-import: owned.h is imported for the host", ownedGen.status === 0, shown(ownedGen))
       const ownedRun = (flags, uses) => {
         const dir = path.join(cImportDir, `owned-${flags}`)
@@ -7050,8 +7129,8 @@ export const main = (): i32 => {
       fs.writeFileSync(
         outH,
         "#include <stdint.h>\n" +
-          "int32_t fill_u8(void *into, unsigned char *got);\n" +
-          "int32_t fill_u32(void *into, uint32_t *got);\n"
+          `int32_t fill_u8(void *into ${SIZE("got")}, unsigned char *got);\n` +
+          `int32_t fill_u32(void *into ${SIZE("got")}, uint32_t *got);\n`
       )
       const outC = path.join(cImportDir, "outcount.c")
       fs.writeFileSync(
@@ -7066,13 +7145,8 @@ export const main = (): i32 => {
           "  for (uint32_t i = 0; i < n; i++) p[i] = (uint8_t)(20 + i);\n" +
           "  *got = n; return 2;\n}\n"
       )
-      const outJson = path.join(cImportDir, "outcount.overrides.json")
-      fs.writeFileSync(
-        outJson,
-        '{ "header": "outcount.h", "functions": { "fill_u8": { "into": { "buffer": "got" } }, "fill_u32": { "into": { "buffer": "got" } } } }'
-      )
       const outTs = path.join(cImportDir, "outcount.ts")
-      const outGen = cImport([outH, "--overrides", outJson, "-o", outTs])
+      const outGen = cImport([outH, "-o", outTs])
       const outText = outGen.status === 0 ? fs.readFileSync(outTs, "utf8") : ""
       check(
         "c-import: a count written through `unsigned char *` or `uint32_t *` is an out class",

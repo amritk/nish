@@ -1,0 +1,1 @@
+`nish c-import` refuses `c/one.h` (overrides: "nonnull" of `two` is a fact about memory, which only the header states: mark the pointer `_Nonnull`)

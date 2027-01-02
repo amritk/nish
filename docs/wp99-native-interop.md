@@ -59,7 +59,7 @@ it moved that number.
 | Structs | a `declare class` laid out as C lays it out, passed by pointer; array fields `Record<integer<0,Hi>,T>`; opaque field-less classes | `src/checker/structs.ts:219`, `:1376`, `:562` |
 | Reading and writing C memory | `readCString`, `readStruct`, `readCBytes`, `writeCBytes`, `cErrno` from `nish:unsafe` | `src/checker/builtins.ts:1100` |
 | Resources | a handle class with `[Symbol.dispose]`, closed with `using` | `docs/LANGUAGE.md` |
-| Headers to Nish | `nish c-import` with an overrides file (`allow`, `nonnull`, `nullable`, `buffer`, `owned`); `--lang c++` for a C++ header (S19) | `src/tools/c-import/c-import.ts:2603` |
+| Headers to Nish | `nish c-import`, which reads the memory facts from the header's annotations (S12), with an overrides file (`allow`, `macros`); `--lang c++` for a C++ header (S19); a `c:` import the build generates from `nish.cImports` (S12) | `src/tools/c-import/c-import.ts`, `src/driver/c-modules.ts` |
 | Linking | `nish.link`: `libraries` (`-l`), `.c`, `.cpp` and `.cc` `sources`, the keys of 6.7 (S11), dependency grants NL3059 to NL3061, the `ffi` capability | `src/driver/manifest.ts:589`, `src/capabilities/capabilities.ts:39` |
 | Nish to C | `--emit-header` (`extern "C"`, `Result` as a struct, compact classes as opaque handles) | `src/interop/header.ts`, `src/interop/abi.ts:1424` |
 | Nish to JS | `--emit-napi`, `--emit-napi-async`, `--emit-dts` | `scripts/build.sh:1319` |
@@ -76,11 +76,11 @@ the most dangerous ones.
   arguments go on the stack, so the same program passes garbage. S7 refuses it
   (NL2986) for the C library's functions and for any the program also declares
   variadic, which is how a c-import module names one.
-- **`owned` in an override only writes a comment** (`src/tools/c-import/c-import.ts:3156`).
-  The generated module returns a bare `CPtr`, so a leak or a double free is
-  the user's problem (S9). The override is also unchecked: nothing compares
-  it with the library, and neither are `buffer`, `nonnull` and `nullable`
-  (D11 moves all four into the header).
+- **`owned` in an override only wrote a comment.** The generated module
+  returned a bare `CPtr`, so a leak or a double free was the user's problem
+  (S9 made it a handle class). Nothing compared the override with the library
+  either, nor `buffer`, `nonnull` and `nullable`: S12 refuses all four and
+  reads each fact from the header (D11).
 - **A host must build with the library's `NISH_THREADS` setting**
   (`runtime/nish.h:49`). `nish_init` checks that it did (S14).
 
@@ -258,12 +258,8 @@ tables above say, for two reasons:
 `tests/link/c_import_zlib_wrappers` calls `deflateInit` through the companion
 and closes a `z_stream` in a handle class with `using`.
 
-What the sections before this one say of a macro, of a `static inline`
-function and of an owned result describes the compiler before S9: §1's bullets
-that `deflateInit` is lost and that a result can only be a bare `CPtr`, and
-the `Headers to Nish` row of §2, whose overrides file now also takes `macros`.
-The `owned` override still writes its comment when the header has no mark; S12
-removes it. The user guide has
+§1's bullets that `deflateInit` is lost and that a result can only be a bare
+`CPtr` describe the compiler before S9. The user guide has
 [handle classes](guide/using-nish/c-import.md#handle-classes-a-result-the-caller-owns)
 and [the companion C file](guide/using-nish/c-import.md#macros-and-static-inline-functions-the-companion-c-file).
 
@@ -762,8 +758,8 @@ What Nish lacks for this, measured against the 0.55.0 seed:
 | Gap | Effect on the wrapper | Where it is closed |
 | --- | --- | --- |
 | a child handle opened from a lent parent may outlive it | a library whose child free reads the parent reads freed memory | S22 (D10) |
-| an overrides file states counts, ownership and nullability unchecked | a wrong entry is a buffer overrun or a double free | S12 (D11) |
-| clang 18 drops `counted_by` and `sized_by` on a parameter | a header states a count as `annotate("nish:count(n)")` | S12 (D11) |
+| an overrides file stated counts, ownership and nullability unchecked | a wrong entry was a buffer overrun or a double free | closed by S12 (D11), which refuses them |
+| clang 18 drops `counted_by` and `sized_by` on a parameter | a header states a count as `annotate("nish:count(n)")` | closed by S12 (D11) |
 | a method may not return a handle; no `static` | factories are top-level functions | not planned |
 | a user class cannot declare `[Symbol.iterator]` (NL1041) | a C iterator wraps as `next(): T \| null` | not planned |
 | no closure or function reference across the C ABI (NL2881) | a callback API is wrapped only once bound | WP93, #1997, S10 |
@@ -1064,3 +1060,47 @@ The rule is `handleTies` in `src/features/handles/ties.ts`, a pass after
   and a struct's type says nothing of whose pointer it holds. A constructor that
   leaves its own pointer in an object it is given is the same case: tying every
   argument to the handle it opens would refuse one descriptor reused by a loop.
+
+### S12: the header states the memory facts
+
+The overrides file holds `header`, `allow` and `macros`, and any `"functions"`
+key is refused. `annotations.ts` reads the facts from the header's own
+attributes.
+
+Three choices the plan left open:
+
+- **The module stays an exact mirror.** `nish:out` is checked and keeps its
+  out class, and `nish:string(n)` binds a counted `readonly u8[]`. Turning
+  the first into a result and the second into one `string` is the wrapper
+  layer's (S21), as are the `prefix` and `name` keys.
+- **Words of later stages are refused, not skipped**: `nish:strings`,
+  `nish:keeps`, `nish:owns`, `nish:apart`, `nish:size(64)` and
+  `nish:size(*n)`.
+- **A parameter with no annotation is never null**, and a result with none
+  may be, so a library that takes `NULL` needs its `_Nullable`.
+
+The survey of §3.1, run again with S12's compiler. None of the eleven library
+headers carries an annotation, so a shape whose memory the C type does not
+state is now opaque (D11): a pointer to a number or to a pointer is a `CPtr`,
+where it was an out class, and a `const char *` result is a `CPtr | null`,
+where it was a copied `string`. What the library headers
+bind and leave out does not move; typed falls and untyped positions rise. More calls are at
+C's cost, because the copy of a `const char *` result is gone until a header
+asks for it with `nish:string`. The survey now also lists the functions it
+counts as not typed, under "Bound opaque: needs annotation", and the last
+column counts them:
+
+| Header | Bound | Typed | Untyped positions | At C's cost | Not bound | Bound opaque |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| `zlib.h` | 80 | 54 | 43 | 79 | 10 | 26 |
+| `png.h` | 240 | 5 | 512 | 228 | 57 | 235 |
+| `sqlite3.h` | 288 | 58 | 424 | 244 | 22 | 230 |
+| `expat.h` | 68 | 29 | 47 | 40 | 7 | 39 |
+| `lzma.h` | 107 | 52 | 93 | 107 | 22 | 55 |
+| `pcre2.h` | 210 | 93 | 225 | 198 | 134 | 117 |
+| `yaml.h` | 48 | 31 | 27 | 46 | 21 | 17 |
+| `ncurses.h` | 452 | 356 | 120 | 446 | 211 | 96 |
+| `openssl/sha.h` | 23 | 5 | 28 | 23 | 4 | 18 |
+| `openssl/evp.h` | 734 | 8 | 1343 | 659 | 138 | 726 |
+| `sqlite/sqlite3.h` (vendored) | 297 | 61 | 437 | 251 | 22 | 236 |
+| `tests/c-import/survey.h` (fixture) | 33 | 27 | 8 | 30 | 5 | 6 |

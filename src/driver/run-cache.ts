@@ -248,7 +248,8 @@ export class LinkSource {
   path: string
   /**
    * What `scripts/build.sh` is told after the source, `--link-include <dir>`
-   * and `--link-define <define>`: its own package's, and no other source's.
+   * `--link-define <define>` and `--link-std <name>`: its own package's, and no other source's.
+   * For C that c-import wrote, `--link-host-imports <path>` too.
    */
   flags: string[]
 
@@ -483,7 +484,7 @@ const addDirectoryLines = (key: StringBuilder, links: LinkSet, at: i32): void =>
  * Recursive rather than a loop, for the reason `addUnitFingerprints` gives:
  * a call gives each file's text back when it returns (NL9011).
  */
-const addFileLines = (key: StringBuilder, tag: string, paths: string[], at: i32): void => {
+export const addFileLines = (key: StringBuilder, tag: string, paths: string[], at: i32): void => {
   if (at < 0 || at >= paths.length) {
     return
   }
@@ -647,7 +648,7 @@ export const sha256Hex = (text: string): string => {
  * hash of each stands in for its bytes; the IR, which changes with every edit,
  * is carried whole.
  */
-const fileFingerprint = (path: string): string => {
+export const fileFingerprint = (path: string): string => {
   const read = readFileSync(path)
   return read.isErr() ? "-" : sha256Hex(read.value)
 }

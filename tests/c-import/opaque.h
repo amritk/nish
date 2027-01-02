@@ -1,5 +1,7 @@
 /* Opaque structs: each one a bound function returns is its own class. */
 #include <stddef.h>
+#define OWNED(t) __attribute__((ownership_returns(t)))
+#define TAKES(t, n) __attribute__((ownership_takes(t, n)))
 struct conn;
 struct conn *conn_open(const char *host);
 int conn_send(struct conn *c, const char *msg, size_t len);
@@ -25,10 +27,10 @@ struct inner *outer_inner(struct outer *o);
 struct ghost;
 void ghost_poke(struct ghost *g);
 
-/* Returned owned (the override file says so): an owned result is a CPtr. */
+/* Returned owned (an attribute says so): an owned result is a CPtr. */
 struct blob;
-struct blob *blob_make(size_t n);
-void blob_free(struct blob *b);
+struct blob *blob_make(size_t n) OWNED(blob);
+void blob_free(struct blob *b) TAKES(blob, 1);
 
 /* Declared again later: still one struct, one class. */
 struct later;

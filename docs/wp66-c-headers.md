@@ -135,7 +135,8 @@ A prototype was written in Node (about 100 lines) and run against four
 headers. Its mapping is §6's, simplified. "Exact" means every parameter and
 the result has a precise Nish type. "Via `CPtr`" means it binds, but some
 pointer was typed `CPtr` where a better type exists (a `declare class`, a
-buffer, an out-parameter), so a person or an override (§7) should look.
+buffer, an out-parameter), so a person should look, and the header may need
+an annotation (§7).
 "Not expressible" means today's language cannot declare it.
 
 ### 4.1 Functions
@@ -203,7 +204,8 @@ A header's types do not say:
   zlib's documented entry point, and the AST has no trace of it.
 
 So a generator does the mechanical part with defaults that are never
-unsafe, and a small override file says the rest (§7).
+unsafe. The header's own annotations say the rest about memory, and a small
+override file picks what to bind and types the macros (§7).
 
 ## 5. The decision
 
@@ -264,29 +266,28 @@ is refused by a build for another (D3).
 
 ### 6.2 Pointers
 
-| C | Default | With an override (§7) |
+| C | Default | With an annotation in the header (§7) |
 | --- | --- | --- |
-| `const char *` argument | `string` (borrowed) | `string \| null` when `nullable` or `_Nullable` |
-| `char *` argument | `CPtr` | `buffer` (a `u8[]`) |
-| `const char *` result | `string \| null` (copied) | `string` when `nonnull`; `CPtr \| null` when `owned` |
-| `char *` result | `CPtr \| null` | `owned: <free function>` |
-| `const void *`, `const unsigned char *` argument | `CPtr \| null` | `buffer: <count param>` gives `readonly u8[]` |
-| `void *`, `unsigned char *` argument | `CPtr \| null` | `buffer: <count param>` gives `u8[]` |
-| `T *` to a scalar | a one-field out class (§6.3) | `in` passes a value; `inout` |
-| `T **` to a pointer | a one-field out class holding `CPtr \| null` | — |
+| `const char *` argument | `string` (borrowed) | `string \| null` with `_Nullable`; `readonly u8[]` with `nish:string(n)` |
+| `char *` argument | `CPtr` | `u8[]` with `nish:size(n)` or `nish:count(n)` |
+| `const char *`, `char *` result | `CPtr \| null` | `string \| null` with `nish:string` (copied), `string` with `_Nonnull` or `returns_nonnull` beside it; a handle class with `ownership_returns(T)` |
+| `const void *`, `const unsigned char *` argument | `CPtr` | `readonly u8[]` with `nish:size(n)` or `nish:count(n)` |
+| `void *`, `unsigned char *` argument | `CPtr` | `u8[]` with `nish:size(n)` or `nish:count(n)` |
+| `T *` to a scalar | `CPtr` | a one-field out class (§6.3) with `nish:out` |
+| `T **` to a pointer | `CPtr` | a one-field out class holding `CPtr \| null` with `nish:out` |
 | `struct S *`, `S` complete and fits | the `declare class S` | — |
 | `struct S *`, `S` opaque | `CPtr` (after S3, the opaque class `S`) | — |
-| any other result pointer | `CPtr \| null` | `nonnull` gives `CPtr` |
+| any other result pointer | `CPtr \| null` | `CPtr` with `_Nonnull`; a handle class with `ownership_returns(T)` |
 
 The defaults never claim more than the header says. A result is nullable
-unless the header or an override says otherwise, so the program narrows it
-before use. An argument is `CPtr`, so the program must have a pointer from
-C to pass. A wrong default costs a `!== null` or an override, never a
+unless the header says otherwise, so the program narrows it before use. An
+argument is a `CPtr` that is not null, so the program must have a pointer
+from C to pass. A wrong default costs a `!== null` or an annotation, never a
 wrong call.
 
 ### 6.3 Out-parameters
 
-A scalar out-parameter becomes a one-field `declare class`, named for its
+An out-parameter the header marks `nish:out` becomes a one-field `declare class`, named for its
 type and shared across the file:
 
 ```ts
@@ -328,39 +329,50 @@ the order of the header:
 So a reader learns from the file what the library offers that the binding
 does not, and S5–S6 have a measurable backlog.
 
-## 7. The override file
+## 7. Annotations and the override file
 
-An override names what a header cannot say (§4.4). It is JSON, beside the
-generated module, and it is the only hand-written input:
+What a header's types do not say (§4.4) is split by who can know it.
+
+**A fact about memory is read from the header alone** (WP99 D11), where the
+library's author states it beside the code it describes: `_Nullable` and
+`_Nonnull`, `ownership_returns(T)` with `ownership_takes(T, n)`, and the
+`annotate("nish:…")` words for a count, a size, a string and an out-parameter
+([the annotations](guide/using-nish/c-import.md#annotations-what-a-type-does-not-say)):
+
+```c
+int compress2(unsigned char *dest __attribute__((annotate("nish:size(destLen)"))),
+              unsigned long *destLen,
+              const unsigned char *source __attribute__((annotate("nish:size(sourceLen)"))),
+              unsigned long sourceLen, int level);
+const char *_Nonnull zlibVersion(void);
+```
+
+A library whose header carries none is wrapped in a header that does, with a C
+function that calls it.
+
+**What the binding's author chooses is in the override file.** It is JSON,
+beside the generated module, and it is the only hand-written input:
 
 ```json
 {
   "header": "zlib.h",
   "allow": ["compress*", "uncompress*", "crc32", "adler32", "zlibVersion"],
-  "functions": {
-    "compress2": {
-      "dest": { "buffer": "destLen" },
-      "source": { "buffer": "sourceLen", "readonly": true }
-    },
-    "zlibVersion": { "return": "nonnull" }
-  }
+  "macros": { "deflateInit": "int(z_stream *, int)" }
 }
 ```
 
 - `allow` is a list of name globs. Without it every function in the
   header's own file is bound, and none from the files it includes.
-- A role names a parameter by its C name, so an override survives a header
-  that reorders parameters. A name that is not in the header is an error,
-  not a no-op, so an override cannot rot quietly.
-- `"return": { "owned": "<free function>" }` types a result the caller
-  frees as `CPtr | null` and names the function that frees it, as for
-  `sqlite3_str_finish` and `sqlite3_free`. With S3 the generator can wrap
-  such a result in a handle class.
-- `_Nullable`, `_Nonnull` and `__attribute__((nonnull))` in the header are
-  read as if an override said them.
+- `macros` gives a function-like macro the C signature it lacks, and the macro
+  is bound through a generated C file (WP99 S9).
+- Any other key is refused. One that states a buffer, a null or an owner is
+  refused with the annotation to write instead.
+- A name or a glob that matches nothing in the header is an error, not a
+  no-op, so an override cannot rot quietly.
 
-An override never reaches past the header: it narrows a default or names a
-pairing; it cannot declare a function or a type the header lacks.
+An override never reaches past the header: it picks from what the header
+declares and types what the header leaves untyped; it cannot declare a function
+or a type the header lacks, or change what one takes.
 
 ## 8. What the language needs, in order of what it unlocks
 
@@ -587,10 +599,11 @@ and a callback C may keep after the registering call returns (S6's rule 2).
   to run a program. Under the rule for code that decides what a package may
   grant, S7 treats every key it does not know as a grant, and asks the root
   package before a dependency's `link` takes effect.
-- **A wrong override is a wrong declaration.** `buffer` and `owned` are the
-  author's word, as a hand-written count is today (WP53). The generator
-  checks that the parameters exist and that a buffer is a pointer and its
-  count an integer; it cannot check the library's behaviour.
+- **A wrong annotation is a wrong declaration.** `nish:size(n)` and
+  `ownership_returns(T)` are the header author's word, as a hand-written count
+  is today (WP53). The generator checks that the parameters exist and that a
+  buffer is a pointer and its count an integer; it cannot check the library's
+  behaviour.
 
 ## 11. Stages
 
@@ -647,8 +660,8 @@ What moved, and what did not:
 - `zlib.h`: unchanged. Its one incomplete struct, `internal_state`, is
   pointed to by a field of `z_stream`, and a field holds only a `CPtr`.
 - No module uses `CountedBy`: a header names no count clang 18 reports on
-  a parameter, so a named pair comes only from an override file, and these
-  runs pass none.
+  a parameter, and these four headers carry no `nish:count(n)` or
+  `nish:size(n)`, which is where a named pair comes from.
 
 Before is `main` at 1d6311f8, after is this branch at b28937b3, each built
 with `bash scripts/bootstrap.sh -o build/<name> --stages 1`. Each module was

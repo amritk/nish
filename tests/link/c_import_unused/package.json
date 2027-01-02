@@ -1,0 +1,9 @@
+{
+  "name": "c-import-unused",
+  "private": true,
+  "nish": {
+    "cImports": {
+      "one": {}
+    }
+  }
+}

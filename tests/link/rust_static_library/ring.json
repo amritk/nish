@@ -1,4 +1,0 @@
-{
-  "header": "ring.h",
-  "functions": { "ring_push": { "items": { "buffer": "count" } } }
-}

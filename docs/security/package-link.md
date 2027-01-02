@@ -46,11 +46,11 @@ well as under `nish run` and `--link`. `--fix`, `--emit-ast`, `--emit-ts` and
 | File | Functions |
 | --- | --- |
 | `src/driver/manifest.ts` | `manifestNish` (the `link` key), `manifestLink`, `manifestReadLinkObject`, `manifestReadLinkList`, `manifestReadLinkGrants`, `manifestLinkProblem` and the check it picks for each list (`manifestLinkFileProblem` with `manifestLinkSuffixes` and `manifestLinkEndsIn`, `manifestLinkDirProblem`, `manifestLinkDefine`, `manifestLinkRpath`, `manifestLinkLibrary`), `manifestLinkPathProblem`, `manifestLinkOutside`, `manifestPrintableAscii` (NL3059, NL3060) |
-| `src/driver/link-inputs.ts` | `pkgConfigFlags`, `isStaticLibrary`, `isObjectFile` |
+| `src/driver/link-inputs.ts` | `pkgConfigFlags`, `askPkgConfig`, `isStaticLibrary`, `isObjectFile` |
 | `src/driver/compilation.ts` | `rootPackageDirFor`, `dependencyLabel` |
 | `src/compile.ts` | `readLinkSet`, `readDependencyLinks`, `linkPackages`, `refuseUngranted` (NL3061), `addLinkRequest`, `linkEntry`, `linkDirectory`, `addLinkFile`, `addPkgConfig`, `linkPlace`, `readLinkIncludes`, `linkProgram` (the `--link-*` arguments) |
 | `src/driver/run-cache.ts` | `LinkSet`, `LinkSource`, `makeRulePaths`, `linkSetLines`, `addDirectoryLines`, `runCacheKey` |
-| `scripts/build.sh` | `--link-lib`, `--link-source`, `--link-depends`, `--link-include`, `--link-define`, `--link-dir`, `--link-prebuilt`, `--link-framework`, `--link-rpath`, `--link-file`, `--c-heap`, `is_cxx`, `depends_cc`, `source_cc`, `cxx_lib`; for a page, `run_page_link`, `link_page_c`, `check_page_c` |
+| `scripts/build.sh` | `--link-lib`, `--link-source`, `--link-depends`, `--link-include`, `--link-define`, `--link-std`, `--link-host-imports`, `--link-dir`, `--link-prebuilt`, `--link-framework`, `--link-rpath`, `--link-file`, `--c-heap`, `is_cxx`, `depends_cc`, `source_cc`, `cxx_lib`; for a page, `run_page_link`, `link_page_c`, `check_page_c` |
 | `runtime/page-libc.c` | what a page's C stands on: `_initialize`, the heap (`malloc` and its family), the answers for the console, the clock and the environment, one-thread `pthread_*` and `sem_*` |
 | `runtime/page-libc/check.mjs`, `runtime/page-libc/*.h` | the check of what a page's C imports; the declarations of `pthread.h` and `semaphore.h` |
 
@@ -345,8 +345,8 @@ What a macOS link is handed is checked with a stand-in compiler, not a Mac:
 ### PL-14: C in a page has the page's power and no more
 
 `scripts/build.sh --profile wasm` and `--profile wasm-host` take sources,
-include directories, defines and prebuilt wasm (`--link-source`,
-`--link-include`, `--link-define`, `--link-prebuilt`, or the same flags in a
+include directories, defines, a C standard and prebuilt wasm (`--link-source`,
+`--link-include`, `--link-define`, `--link-std`, `--link-prebuilt`, or the same flags in a
 `--link-file`), and `--link-lib` for `m`, `c` and `pthread`. Those three are in
 the C library every such page links, so a name adds no other library; one on
 its own still makes the page a page with C, with that library, a 1 MiB stack,
@@ -362,6 +362,15 @@ nothing for it.
 fails closed: an import that is neither `nish.panic` nor declared by the
 program's own IR is refused by its name, a WASI call it has never heard of
 included, and so is a module it cannot read; the module is then removed.
+
+The one C whose imports count as the program's, by their names, is the
+companion file `nish c-import` wrote for a `c:` import (WP99 S12). The compiler marks it with
+`--link-host-imports`, which must name the source it follows, and its imports
+are the ones the header declares. Other C that asks for one of those same names
+passes too, and gets the same function. `--link-std`, which the compiler passes
+for a companion, takes lower-case letters, digits, `:` and `+` alone: see
+[c-import.md](c-import.md#a-module-the-build-writes-from-a-manifest). C a
+package names in `nish.link` is never marked, whatever its first line says.
 
 The answers in `runtime/page-libc.c` give nothing of the user's: output is
 counted and dropped, the clock and random bytes answer an error, the
