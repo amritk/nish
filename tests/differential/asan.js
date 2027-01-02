@@ -32,7 +32,8 @@
  * Only `clean` exits 0; every other kind, and a program the compiler
  * refuses, exits 1. A file with no `export const main` is skipped (exit 0).
  *
- * Usage: node tests/differential/asan.js <file.ts> [--compiler <nish>] [--threads] [--exe <path>]
+ * Usage: node tests/differential/asan.js <file.ts> [--compiler <nish>] [--threads]
+ *          [--number-mode <i32|f64>] [--exe <path>]
  *        node tests/differential/asan.js --self-test [--compiler <nish>]
  *
  * The self-test reads one past the end of arrays built every way the compiler
@@ -170,15 +171,22 @@ const runtimeObjects = (threads) => {
 
 /**
  * Compile `file` with `compiler` (a `lib.compilerFor` result) and link it under
- * ASan into `exe`. `threads` builds with `--threads`. The compiler writes one `.ll` per module (a program that
+ * ASan into `exe`. `threads` builds with `--threads`, and `numberMode` with
+ * `--number-mode`. The compiler writes one `.ll` per module (a program that
  * imports `nish/threads` has two) and each is instrumented. Returns `{ exe }`,
  * `{ rejected, stderr }` when the compiler refuses the program, or `{ error }`
  * when the toolchain fails.
  */
-const build = (file, exe, { compiler, threads = false }) => {
+const build = (file, exe, { compiler, threads = false, numberMode }) => {
   const modules = `${exe}.modules`
   fs.rmSync(modules, { recursive: true, force: true })
-  const args = [file, "-o", `${modules}/`, ...(threads ? ["--threads"] : [])]
+  const args = [
+    file,
+    "-o",
+    `${modules}/`,
+    ...(threads ? ["--threads"] : []),
+    ...(numberMode === undefined ? [] : ["--number-mode", numberMode]),
+  ]
   // NISH_ASAN tells the compiler this build links the -DNISH_ASAN runtime,
   // which mallocs every block outside the compact-class range: a compact
   // class's links stay pointers (WP48).
@@ -439,6 +447,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   let file = null
   let self = false
   let threads = false
+  let numberMode
   let exe
   for (let i = 0; i < argv.length; i++) {
     if (argv[i] === "--compiler") {
@@ -449,6 +458,8 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
       self = true
     } else if (argv[i] === "--threads") {
       threads = true
+    } else if (argv[i] === "--number-mode") {
+      numberMode = argv[++i]
     } else if (!argv[i].startsWith("-") && file === null) {
       file = argv[i]
     } else {
@@ -480,7 +491,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   if (exe !== undefined) {
     fs.mkdirSync(path.dirname(exe), { recursive: true })
   }
-  const res = runUnderAsan(path.resolve(file), { compiler, threads, exe })
+  const res = runUnderAsan(path.resolve(file), { compiler, threads, numberMode, exe })
   if (res.rejected) {
     console.log(`rejected: ${String(res.stderr).trim().split("\n")[0]}`)
     process.exit(1)

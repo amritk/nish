@@ -1519,10 +1519,28 @@ export class FunctionFacts {
    * has returned, whatever its body stores where. What is older than the call
    * has no slot a pointer fits in (`rootsHoldNoPointer`), so every store lands
    * in memory the call made; and the answer is a scalar, so no path leads to
-   * that memory afterwards. Each other way out is asked by name: argv, a
-   * task that runs later and a region that keeps its root. No known program
-   * reaches the last two with such parameters; they are excluded because
-   * neither shows in the signature this argument rests on.
+   * that memory afterwards. Each other way out is asked by name, because none
+   * shows in that signature:
+   *
+   * - `handsArgv` is needed: without it a payload put into `process.argv` is
+   *   read after its release.
+   * - `feedsTasks` is not proven necessary. No program was found that fails
+   *   without it: `contained` and `arenaScope` ask it too, and
+   *   `reject_using_arena_payload_task` is refused on their word.
+   * - `usesRegion` is not proven necessary either. The programs it refuses ran
+   *   clean without it (`reject_using_arena_payload_region`).
+   *
+   * It also rests on what the checker refuses, so loosening any of these needs
+   * this argument made again: a write through an interface to a field it does
+   * not name (`reject_confined_interface_field`) and a call of a method on it
+   * (`reject_iface_method_on_plain`), a write into a `Result`
+   * (`reject_result_immutable`), a function value in a field
+   * (`reject_confined_function_field`), a capture in a region's arrow
+   * (`reject_confined_region_capture`), `spawn` outside an `async` function
+   * (`reject_confined_spawn_outside_async`), a thread task that reads a file
+   * (`reject_confined_task_reads_file`) or is filed on an outer scope from an
+   * arena block (`reject_using_arena_spawn`), and a generator
+   * (`reject_generator`).
    *
    * Read before the scopes settle, where `contained` is still the roots' half.
    * After that it may hold for `!allocEscapes` alone, which says nothing about
@@ -7242,7 +7260,12 @@ const scopeParallelBodies = (units: AnalysisUnit[], facts: FactsTable): void => 
  * scope to a function with a site it cannot follow (a string read back into a
  * local that changes, or a `Result` handed to a helper that may keep its
  * payload). `contained` is asked of that site too, so the memory it made
- * reaches nothing older than the call and goes with the call.
+ * reaches nothing older than the call and goes with the call. Where a
+ * parameter can hold a pointer, `contained` rests on `!allocEscapes` alone: the
+ * safety of this scope is then the escape walk's, which has to see every store
+ * of the function's own allocations into something older than the call. A
+ * place the walk misses is a use-after-free here, not a leak, so
+ * `tests/cases/mem_scope_store_*` holds one program for each place of storage.
  *
  * **Why "net-allocates".** That clause is profit rather than proof. A callee
  * with a scope of its own gives its memory back before it returns, so a scope
@@ -7292,7 +7315,12 @@ const someCalleeNetAllocates = (facts: FactsTable, f: FunctionFacts): boolean =>
   return false
 }
 
-/** `state`: 0 not yet visited, 1 being settled (on the walk), 2 settled. */
+/**
+ * Gives `f` its scope once its callees have theirs. `state`: 0 not yet
+ * visited, 1 being settled (on the walk), 2 settled. The scope releases the
+ * function's own allocations on the word of the escape walk (`contained`; see
+ * "Why it is sound" above).
+ */
 const settleScope = (facts: FactsTable, i: i32, state: i32[], before: boolean[]): void => {
   state[i] = 1
   const f = facts.list[i]

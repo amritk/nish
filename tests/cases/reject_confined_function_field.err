@@ -1,0 +1,1 @@
+`save` cannot have a function type here: a function type may only annotate a parameter of a top-level function

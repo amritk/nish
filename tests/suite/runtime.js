@@ -5465,6 +5465,11 @@ export const arrayChecksSections = async () => {
     // The cases print what they read after later allocations, which shows a
     // released payload only when something wrote over it. Under the ASAN runtime
     // a released block is freed, so any read of one is a report.
+    // `mem_scope_store_*` are the same question of what a function allocated
+    // itself and stored into something older: one program per place it can be
+    // stored, generated over `number`, so each runs in both number modes. They
+    // pin the escape walk that `settleScope` in `src/analysis/attributes.ts`
+    // rests on.
     if (!only || "result payload asan".includes(only)) {
       const dir = path.join(buildDir, "result-payload-asan")
       fs.rmSync(dir, { recursive: true, force: true })
@@ -5490,11 +5495,23 @@ export const arrayChecksSections = async () => {
               src: path.join(linkDir, d, "main.ts"),
               out: path.join(linkDir, d, "expected.out"),
             })),
+          ...fs
+            .readdirSync(casesDir)
+            .filter((f) => f.startsWith("mem_scope_store_") && f.endsWith(".ts"))
+            .flatMap((f) =>
+              ["i32", "f64"].map((numberMode) => ({
+                name: `${f.slice(0, -3)} ${numberMode}`,
+                src: path.join(casesDir, f),
+                out: path.join(casesDir, `${f.slice(0, -3)}.out`),
+                numberMode,
+              }))
+            ),
         ]
-        for (const { name, src, out } of programs) {
+        for (const { name, src, out, numberMode } of programs) {
           const res = asan.runUnderAsan(src, {
             compiler: { label: NISH, cmd: NISH, prefix: [] },
             threads: name.endsWith("_parallel"),
+            numberMode,
             exe: path.join(dir, name.replace(" ", "-")),
           })
           check(
