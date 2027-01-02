@@ -1,0 +1,1 @@
+`make` is called inside the `using arena()` block at 25:5 and stores an allocation into memory, where this analysis stops following it: what it stores may be the block's and outlive the release

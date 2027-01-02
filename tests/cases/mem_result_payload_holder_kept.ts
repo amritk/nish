@@ -436,7 +436,7 @@ const listed = (r: Result<string[], i32>): i32 => {
   return o.parts.length;
 };
 
-const byListed = (path: string): i32 => listed(readdirSync(path));
+const byListed = (path: string, into: string[]): i32 => listed(readdirSync(path)) + into.length;
 
 const show = (label: string, text: string): void => {
   churn();
@@ -504,5 +504,5 @@ export const main = (): void => {
   console.log(`selfStored ${bySelfStored(path, k)}`);
   console.log(`selfField ${bySelfField(path, k)}`);
   mkdirSync("build/mem_result_payload_holder_kept_list").isOk();
-  console.log(`listed ${byListed("build/mem_result_payload_holder_kept_list")}`);
+  console.log(`listed ${byListed("build/mem_result_payload_holder_kept_list", [])}`);
 };

@@ -1,0 +1,5 @@
+{"functions":[
+{"name":"cycle","symbol":"cycle","module":"tests/cases/mem_result_payload_holder_cycle.ts","line":5,"sites":[{"kind":"array","line":11,"column":26,"placement":"stack"},{"kind":"array","line":12,"column":26,"placement":"stack"},{"kind":"array","line":13,"column":27,"placement":"stack"},{"kind":"push","line":14,"column":3,"placement":"function"},{"kind":"push","line":15,"column":3,"placement":"function"},{"kind":"push","line":16,"column":3,"placement":"function"}]},
+{"name":"by","symbol":"by","module":"tests/cases/mem_result_payload_holder_cycle.ts","line":21,"sites":[{"kind":"builtin","line":21,"column":59,"placement":"kept","callee":"readFileSync"}]},
+{"name":"main","symbol":"nish_main","module":"tests/cases/mem_result_payload_holder_cycle.ts","line":23,"sites":[{"kind":"builtin","line":25,"column":3,"placement":"stack"},{"kind":"string","line":26,"column":15,"placement":"function"},{"kind":"builtin","line":26,"column":18,"placement":"stack"},{"kind":"string","line":27,"column":15,"placement":"function"},{"kind":"array","line":27,"column":27,"placement":"stack"}]}
+]}
