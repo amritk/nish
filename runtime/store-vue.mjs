@@ -66,10 +66,15 @@ function useStore(mod, read) {
   return ref;
 }
 
+/** Whether `source` is a signal: an entry may export a `value`, but only an entry has a `version`. */
+function isSignal(source) {
+  return "value" in source && !("version" in source);
+}
+
 /**
  * `useNish(signal)` or `useNish(store, read)`.
  * A store without `read` is not taken for a signal: it throws.
  */
 export function useNish(source, read) {
-  return read === undefined && "value" in source ? useSignal(source) : useStore(source, read);
+  return read === undefined && isSignal(source) ? useSignal(source) : useStore(source, read);
 }

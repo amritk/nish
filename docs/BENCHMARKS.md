@@ -11210,7 +11210,8 @@ Measured on 2027-01-02 with `node bench/web-store-list/run.mjs`: 15 interleaved
 rounds after one warm-up, on an `Intel(R) Xeon(R) Processor @ 2.30GHz` with 4
 logical cores, Linux, Node v22.24.0 and Vite 8.4.5. The bench code is the squash
 commit on `main` that adds this section. A time is the median of the rounds with
-their lowest and highest. The band is the gap between the medians of a side and
+their lowest and highest, except a slow read's: a round has about 20 of those, so
+its row is over every slow read of all the rounds. The band is the gap between the medians of a side and
 a second copy of the same built file in the same rounds.
 
 One of 10,000 to-do items is renamed, and then the page reads the list:

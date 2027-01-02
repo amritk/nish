@@ -1703,6 +1703,7 @@ export const releaseChecksSections = async () => {
           // What a page with a store class imports, and the types its class is written in.
           "runtime/store.mjs",
           "runtime/store.d.ts",
+          "runtime/store-signal.d.ts",
           "runtime/signals.d.ts",
           // `nish:async` under Node, which `--emit-ts` imports by its path.
           "runtime/async.mjs",

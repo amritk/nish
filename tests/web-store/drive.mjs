@@ -61,11 +61,12 @@ try {
     ["<ul><li>Buy bread</li><li>Sweep</li></ul>", "<ul></ul>", 1],
   );
   const entryStore = { count: () => 1, version: () => 0, subscribe: () => () => {} };
+  const withValue = { ...entryStore, value: () => 1 };
   for (const [framework, hook] of Object.entries(loaded.readerless)) {
     same(
       `${framework}: the hook reads a signal, and refuses an entry's store given without a reader`,
-      [hook(loaded.shared.left), thrown(() => hook(entryStore))],
-      [framework === "react" ? "1" : 1, "read is not a function"],
+      [hook(loaded.shared.left), thrown(() => hook(entryStore)), thrown(() => hook(withValue))],
+      [framework === "react" ? "1" : 1, "read is not a function", "read is not a function"],
     );
   }
 } finally {
