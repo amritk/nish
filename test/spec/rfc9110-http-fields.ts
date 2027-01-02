@@ -6,7 +6,7 @@
 // parentheses; every requirement's text is quoted above its checks.
 // Property samples were chosen by the solver (boundaries) and a seeded PRNG.
 //
-// vector-contract-sha256: 7a47eba80540efc80b10e06c2d3db9b79a5b9a43dfbbc8df23c306a3fec81948
+// vector-contract-sha256: 8873043d9240f73dcb331f531f7fae3e14a3ad98defa87f1a5f4976e05e64e83
 
 import { Suite } from "nish/testing";
 import { httpDateWrite, httpFieldNameValid, httpFieldValueValid } from "nish/net/http-fields";
@@ -215,6 +215,218 @@ class OutFault {
   }
 }
 
+declare function getenv(name: string): string | null;
+
+/** The most inputs one failing sample's shrinking tries. */
+const SHRINK_TRIES: u32 = 500;
+
+/** Whether a failing sample is shrunk: not when VECTOR_NO_SHRINK is set. */
+const shrinkOn = (): boolean => (getenv("VECTOR_NO_SHRINK") ?? "") === "";
+
+/** Whether an input is in its property's domain and fails for the reason `s.why`. */
+type ShrinkSame = (s: Shrink, xs: u64[][]) => boolean;
+
+/**
+ * A failing input being made smaller: for each variable a list of numbers, 0
+ * the simplest, its shortest length, and whether it lies below what it shrinks to.
+ */
+class Shrink {
+  xs: u64[][];
+  least: i32[];
+  below: boolean[];
+  tries: u32;
+  kept: u32;
+  stopped: boolean;
+  same: ShrinkSame;
+  why: string;
+
+  constructor(same: ShrinkSame, why: string) {
+    this.xs = [];
+    this.least = [];
+    this.below = [];
+    this.tries = 0;
+    this.kept = 0;
+    this.stopped = false;
+    this.same = same;
+    this.why = why;
+  }
+
+  add(x: u64[], least: i32, below: boolean): void {
+    this.xs.push(x);
+    this.least.push(least);
+    this.below.push(below);
+  }
+
+  said(): string {
+    const how: string = this.kept > 0 ? "shrunk" : "no smaller input failed the same way";
+    return `${how} (tries: ${this.tries}${this.stopped ? ", the limit" : ""}): `;
+  }
+}
+
+const shrinkAt = (xs: u64[][], j: i32): u64[] => (j >= 0 && j < xs.length ? xs[j] : []);
+
+/** Tries `next`, and keeps it when it fails the same way. */
+const shrinkTry = (s: Shrink, next: u64[][]): boolean => {
+  if (s.tries >= SHRINK_TRIES) {
+    s.stopped = true;
+    return false;
+  }
+  s.tries += 1;
+  if (!s.same(s, next)) {
+    return false;
+  }
+  s.xs = next;
+  s.kept += 1;
+  return true;
+};
+
+/** Variables `a` up to `b` with their `k` numbers from `i` dropped, or set to 0: tried when that changes any. */
+const shrinkCut = (
+  s: Shrink, a: i32, b: i32, i: u32, k: u32, drop: boolean,
+): boolean => {
+  const next: u64[][] = [];
+  let changed: boolean = false;
+  for (let j: i32 = 0; j < s.xs.length && j < s.least.length; j += 1) {
+    const x: u64[] = s.xs[j];
+    const least: i32 = s.least[j];
+    const y: u64[] = [];
+    let nonzero: boolean = false;
+    for (let n: i32 = 0; n < x.length; n += 1) {
+      if (toU32(n) < i || toU32(n) - i >= k) {
+        y.push(x[n]);
+      } else {
+        nonzero = nonzero || x[n] > toU64(0);
+        if (!drop) {
+          y.push(toU64(0));
+        }
+      }
+    }
+    const cut: boolean = j >= a && j < b && (drop ? y.length < x.length && y.length >= least : nonzero);
+    next.push(cut ? y : x);
+    changed = changed || cut;
+  }
+  return changed && shrinkTry(s, next);
+};
+
+/** Ever shorter runs of numbers cut from variables `a` up to `b`, at the same places in each. */
+const shrinkCuts = (s: Shrink, a: i32, b: i32, drop: boolean): void => {
+  let k: u32 = shrinkLongest(s, a, b);
+  while (k > toU32(0)) {
+    let i: u32 = 0;
+    while (i < shrinkLongest(s, a, b) && !s.stopped) {
+      if (!shrinkCut(s, a, b, i, k, drop)) {
+        i += k;
+      }
+    }
+    k = k >> toU32(1);
+  }
+};
+
+const shrinkLongest = (s: Shrink, a: i32, b: i32): u32 => {
+  let longest: u32 = 0;
+  for (let j: i32 = a; j < b; j += 1) {
+    longest = Math.max(longest, toU32(shrinkAt(s.xs, j).length));
+  }
+  return longest;
+};
+
+/** Number `i` of variable `j` as `v`, tried. */
+const shrinkPut = (s: Shrink, j: i32, i: i32, v: u64): boolean => {
+  const next: u64[][] = [];
+  for (let m: i32 = 0; m < s.xs.length; m += 1) {
+    const x: u64[] = s.xs[m];
+    next.push(m === j ? x.map((w: u64, n: i32): u64 => (n === i ? v : w)) : x);
+  }
+  return shrinkTry(s, next);
+};
+
+/** Halves number `i` of variable `j` towards the least that still fails; the cuts have tried 0. */
+const shrinkLower = (s: Shrink, j: i32, i: i32): void => {
+  const x: u64[] = shrinkAt(s.xs, j);
+  let low: u64 = 0;
+  let high: u64 = i >= 0 && i < x.length ? x[i] : toU64(0);
+  while (high > low && high - low > toU64(1) && !s.stopped) {
+    const mid: u64 = low + ((high - low) >> toU64(1));
+    if (shrinkPut(s, j, i, mid)) {
+      high = mid;
+    } else {
+      low = mid;
+    }
+  }
+};
+
+/** Makes `s` smaller while it fails the same way, until a pass over its variables changes nothing. No clock, no randomness. */
+const shrinkRun = (s: Shrink): void => {
+  const n: i32 = toI32(s.xs.length);
+  let again: boolean = true;
+  while (again && !s.stopped) {
+    const before: u32 = s.kept;
+    if (n > 1) {
+      shrinkCuts(s, 0, n, true);
+      shrinkCuts(s, 0, n, false);
+    }
+    for (let j: i32 = 0; j < n; j += 1) {
+      shrinkCuts(s, j, j + 1, true);
+      shrinkCuts(s, j, j + 1, false);
+      const x: u64[] = shrinkAt(s.xs, j);
+      for (let i: i32 = 0; i < x.length; i += 1) {
+        shrinkLower(s, j, i);
+      }
+    }
+    again = s.kept !== before;
+  }
+};
+
+const shrinkOne = (xs: u64[][], j: i32): u64 => {
+  const x: u64[] = shrinkAt(xs, j);
+  return 0 < x.length ? x[0] : toU64(0);
+};
+
+const shrinkBelow = (s: Shrink, j: i32): boolean => j >= 0 && j < s.below.length && s.below[j];
+
+/** An integer as its distance from `to`, the simplest value of its domain, and back. */
+const shrinkGap = (below: boolean, v: u64, to: i64): u64 => (below ? toU64(to) - v : v - toU64(to));
+const shrinkBack = (below: boolean, gap: u64, to: i64): u64 => (below ? toU64(to) - gap : toU64(to) + gap);
+
+/** Bytes as numbers, and back. */
+const shrinkBytes = (v: u8[]): u64[] => v.map((b: u8): u64 => toU64(b));
+const shrinkToBytes = (x: u64[]): u8[] => x.map((n: u64): u8 => toU8(n));
+
+/** A string as its characters' places in `alphabet`, and back. */
+const shrinkRanks = (alphabet: string, v: string): u64[] => {
+  const out: u64[] = [];
+  for (let i: i32 = 0; i < v.length; i += 1) {
+    out.push(toU64(toI64(alphabet.indexOf(v.substring(i, i + 1)))));
+  }
+  return out;
+};
+const shrinkText = (alphabet: string, x: u64[]): string => {
+  const out: string[] = [];
+  for (const r of x) {
+    const n: i32 = toI32(r);
+    if (n >= 0 && n < alphabet.length) {
+      out.push(alphabet.substring(n, n + 1));
+    }
+  }
+  return out.join("");
+};
+
+/** A string in quotes on one line, a control character as \xNN. */
+const shrinkQuote = (v: string): string => {
+  const hex: string = "0123456789abcdef";
+  const out: string[] = [];
+  for (let i: i32 = 0; i < v.length; i += 1) {
+    const ch: string = v.substring(i, i + 1);
+    const code: i32 = toI32(v.charCodeAt(i));
+    if (code < 32) {
+      out.push(`\\x${hex.substring(code >> 4, (code >> 4) + 1)}${hex.substring(code & 15, (code & 15) + 1)}`);
+    } else {
+      out.push(ch === "\"" || ch === "\\" ? `\\${ch}` : ch);
+    }
+  }
+  return `"${out.join("")}"`;
+};
+
 /** httpDateWrite on plain bytes: the out buffer is passed as (out, at) between guard bytes, and [at, end) is the result. */
 const plain_httpDateWrite = (of: OutFault, a_seconds: i64): u8[] | null => {
   const o_cap: i32 = of.cap("httpDateWrite", toF64(29));
@@ -416,6 +628,15 @@ const clause_V_NAME_OBS = (t: Suite): boolean => t.eqBool("[V-NAME-OBS] 0x80, th
 const clause_V_NAME_FF = (t: Suite): boolean => t.eqBool("[V-NAME-FF] 0xff, the last octet (R-NAME-BAD)", httpFieldNameValid(unhex("61ff")), false);
 
 /**
+ * 0xe1, a lowercase letter with its top bit set
+ *
+ * R-NAME-BAD — rfc9110-http-fields §3.2, MUST:
+ *   httpFieldNameValid MUST return false for an empty name, for an octet
+ *   outside tchar, and for an uppercase letter.
+ */
+const clause_V_NAME_OBS_LETTER = (t: Suite): boolean => t.eqBool("[V-NAME-OBS-LETTER] 0xe1, a lowercase letter with its top bit set (R-NAME-BAD)", httpFieldNameValid(unhex("61e1")), false);
+
+/**
  * 0x2f, just before the digits
  *
  * R-DELIMITERS — RFC 9110 §5.6.2, DEFINITION:
@@ -546,6 +767,26 @@ const clause_V_VALUE_CTL = (t: Suite): boolean => t.eqBool("[V-VALUE-CTL] contro
  *   something else than SP or HTAB.
  */
 const clause_V_VALUE_CTL_EDGE = (t: Suite): boolean => t.eqBool("[V-VALUE-CTL-EDGE] a control octet other than SP and HTAB passes at an edge (R-VALUE-OK)", httpFieldValueValid(unhex("01")), true);
+
+/**
+ * a value of 15 octets
+ *
+ * R-VALUE-OK — rfc9110-http-fields §4.1, MUST:
+ *   httpFieldValueValid MUST return true for an empty value, and for one
+ *   that is free of CR, LF and NUL and whose first and last octets are both
+ *   something else than SP or HTAB.
+ */
+const clause_V_VALUE_FIFTEEN = (t: Suite): boolean => t.eqBool("[V-VALUE-FIFTEEN] a value of 15 octets (R-VALUE-OK)", httpFieldValueValid(unhex("616161616161616161616161616161")), true);
+
+/**
+ * a value of 16 octets
+ *
+ * R-VALUE-OK — rfc9110-http-fields §4.1, MUST:
+ *   httpFieldValueValid MUST return true for an empty value, and for one
+ *   that is free of CR, LF and NUL and whose first and last octets are both
+ *   something else than SP or HTAB.
+ */
+const clause_V_VALUE_SIXTEEN = (t: Suite): boolean => t.eqBool("[V-VALUE-SIXTEEN] a value of 16 octets (R-VALUE-OK)", httpFieldValueValid(unhex("61616161616161616161616161616161")), true);
 
 /**
  * NUL inside a value
@@ -706,6 +947,38 @@ const clause_V_VALUE_CR_LAST = (t: Suite): boolean => t.eqBool("[V-VALUE-CR-LAST
  *   NUL, and for one that starts or ends with SP or HTAB.
  */
 const clause_V_VALUE_SPLIT = (t: Suite): boolean => t.eqBool("[V-VALUE-SPLIT] a value that would start a second field line (R-VALUE-CONTROL, R-VALUE-BAD)", httpFieldValueValid(unhex("610d0a7365742d636f6f6b69653a20623d63")), false);
+
+/**
+ * LF first in a value of 33 octets
+ *
+ * R-VALUE-CONTROL — RFC 9110 §5.5, MUST:
+ *   Field values containing CR, LF, or NUL characters are invalid and
+ *   dangerous, due to the varying ways that implementations might parse and
+ *   interpret those characters; a recipient of CR, LF, or NUL within a field
+ *   value MUST either reject the message or replace each of those characters
+ *   with SP before further processing or forwarding of that message.
+ *
+ * R-VALUE-BAD — rfc9110-http-fields §4.2, MUST:
+ *   httpFieldValueValid MUST return false for a value that holds CR, LF or
+ *   NUL, and for one that starts or ends with SP or HTAB.
+ */
+const clause_V_VALUE_LONG_FIRST = (t: Suite): boolean => t.eqBool("[V-VALUE-LONG-FIRST] LF first in a value of 33 octets (R-VALUE-CONTROL, R-VALUE-BAD)", httpFieldValueValid(unhex("0a6161616161616161616161616161616161616161616161616161616161616161")), false);
+
+/**
+ * CR as the middle octet of a value of 33
+ *
+ * R-VALUE-CONTROL — RFC 9110 §5.5, MUST:
+ *   Field values containing CR, LF, or NUL characters are invalid and
+ *   dangerous, due to the varying ways that implementations might parse and
+ *   interpret those characters; a recipient of CR, LF, or NUL within a field
+ *   value MUST either reject the message or replace each of those characters
+ *   with SP before further processing or forwarding of that message.
+ *
+ * R-VALUE-BAD — rfc9110-http-fields §4.2, MUST:
+ *   httpFieldValueValid MUST return false for a value that holds CR, LF or
+ *   NUL, and for one that starts or ends with SP or HTAB.
+ */
+const clause_V_VALUE_LONG_MIDDLE = (t: Suite): boolean => t.eqBool("[V-VALUE-LONG-MIDDLE] CR as the middle octet of a value of 33 (R-VALUE-CONTROL, R-VALUE-BAD)", httpFieldValueValid(unhex("616161616161616161616161616161610d61616161616161616161616161616161")), false);
 
 /**
  * a leading SP
@@ -1781,6 +2054,31 @@ const clause_V_DATE_MAX = (t: Suite): boolean => {
  *   httpFieldNameValid MUST return false for an empty name, for an octet
  *   outside tchar, and for an uppercase letter.
  */
+const fails_P_DELIMITER = (v_a: string, v_c: string, v_b: string): string => {
+  const holds: boolean = (httpFieldNameValid(utf8Bytes(`${`${v_a}${v_c}`}${v_b}`)) === false);
+  return holds ? "" : "the assertion is false";
+};
+
+const again_P_DELIMITER = (s: Shrink, xs: u64[][]): boolean => {
+  const v_a: string = shrinkText("019abcxyz-", shrinkAt(xs, 0));
+  const v_c: string = shrinkText("\"(),/:;<=>?@[\\]{}", shrinkAt(xs, 1));
+  const v_b: string = shrinkText("019abcxyz-", shrinkAt(xs, 2));
+  return fails_P_DELIMITER(v_a, v_c, v_b) === s.why;
+};
+
+const shrink_P_DELIMITER = (r_a: string, r_c: string, r_b: string, why: string): string => {
+  const s: Shrink = new Shrink(again_P_DELIMITER, why);
+  s.add(shrinkRanks("019abcxyz-", r_a), 0, false);
+  s.add(shrinkRanks("\"(),/:;<=>?@[\\]{}", r_c), 1, false);
+  s.add(shrinkRanks("019abcxyz-", r_b), 0, false);
+  shrinkRun(s);
+  const xs: u64[][] = s.xs;
+  const v_a: string = shrinkText("019abcxyz-", shrinkAt(xs, 0));
+  const v_c: string = shrinkText("\"(),/:;<=>?@[\\]{}", shrinkAt(xs, 1));
+  const v_b: string = shrinkText("019abcxyz-", shrinkAt(xs, 2));
+  return `${s.said()}a = ${shrinkQuote(v_a)}, c = ${shrinkQuote(v_c)}, b = ${shrinkQuote(v_b)}`;
+};
+
 const clause_P_DELIMITER = (t: Suite): boolean => {
   const table_a: string[] = [
     "b0",
@@ -1897,9 +2195,13 @@ const clause_P_DELIMITER = (t: Suite): boolean => {
     const v_a: string = r_a;
     const v_c: string = r_c;
     const v_b: string = r_b;
-    const holds: boolean = (httpFieldNameValid(utf8Bytes(`${`${v_a}${v_c}`}${v_b}`)) === false);
-    if (!holds) {
-      return t.fail("[P-DELIMITER] a delimiter anywhere in a name makes it invalid (R-DELIMITERS, R-NAME-BAD)", `sample ${i + 1} of 34 (len(a) = ${toI32(v_a.length)}, len(c) = ${toI32(v_c.length)}, len(b) = ${toI32(v_b.length)}): the assertion is false`);
+    const why: string = fails_P_DELIMITER(v_a, v_c, v_b);
+    if (why.length > 0) {
+      t.fail("[P-DELIMITER] a delimiter anywhere in a name makes it invalid (R-DELIMITERS, R-NAME-BAD)", `sample ${i + 1} of 34 (len(a) = ${toI32(v_a.length)}, len(c) = ${toI32(v_c.length)}, len(b) = ${toI32(v_b.length)}): ${why}`);
+      if (shrinkOn()) {
+        console.log(`      ${shrink_P_DELIMITER(r_a, r_c, r_b, why)}`);
+      }
+      return false;
     }
   }
   return t.pass("[P-DELIMITER] a delimiter anywhere in a name makes it invalid (R-DELIMITERS, R-NAME-BAD) — 34 samples");
@@ -1916,6 +2218,25 @@ const clause_P_DELIMITER = (t: Suite): boolean => {
  *   httpFieldNameValid MUST return true for one or more tchar octets whose
  *   letters are all lowercase.
  */
+const fails_P_NAME_OK = (v_n: string): string => {
+  const holds: boolean = (httpFieldNameValid(utf8Bytes(v_n)) === true);
+  return holds ? "" : "the assertion is false";
+};
+
+const again_P_NAME_OK = (s: Shrink, xs: u64[][]): boolean => {
+  const v_n: string = shrinkText("0123456789abcdefghijklmnopqrstuvwxyz!#$%&'*+-.^_`|~", shrinkAt(xs, 0));
+  return fails_P_NAME_OK(v_n) === s.why;
+};
+
+const shrink_P_NAME_OK = (r_n: string, why: string): string => {
+  const s: Shrink = new Shrink(again_P_NAME_OK, why);
+  s.add(shrinkRanks("0123456789abcdefghijklmnopqrstuvwxyz!#$%&'*+-.^_`|~", r_n), 1, false);
+  shrinkRun(s);
+  const xs: u64[][] = s.xs;
+  const v_n: string = shrinkText("0123456789abcdefghijklmnopqrstuvwxyz!#$%&'*+-.^_`|~", shrinkAt(xs, 0));
+  return `${s.said()}n = ${shrinkQuote(v_n)}`;
+};
+
 const clause_P_NAME_OK = (t: Suite): boolean => {
   const table_n: string[] = [
     "qxgih9-`+xc963",
@@ -1951,9 +2272,13 @@ const clause_P_NAME_OK = (t: Suite): boolean => {
   for (let i: i32 = 0; i < 29 && i < table_n.length; i += 1) {
     const r_n: string = table_n[i];
     const v_n: string = r_n;
-    const holds: boolean = (httpFieldNameValid(utf8Bytes(v_n)) === true);
-    if (!holds) {
-      return t.fail("[P-NAME-OK] every string of lowercase tchar is a valid name (R-TOKEN, R-NAME-OK)", `sample ${i + 1} of 29 (len(n) = ${toI32(v_n.length)}): the assertion is false`);
+    const why: string = fails_P_NAME_OK(v_n);
+    if (why.length > 0) {
+      t.fail("[P-NAME-OK] every string of lowercase tchar is a valid name (R-TOKEN, R-NAME-OK)", `sample ${i + 1} of 29 (len(n) = ${toI32(v_n.length)}): ${why}`);
+      if (shrinkOn()) {
+        console.log(`      ${shrink_P_NAME_OK(r_n, why)}`);
+      }
+      return false;
     }
   }
   return t.pass("[P-NAME-OK] every string of lowercase tchar is a valid name (R-TOKEN, R-NAME-OK) — 29 samples");
@@ -1971,6 +2296,28 @@ const clause_P_NAME_OK = (t: Suite): boolean => {
  *   httpFieldNameValid MUST return false for an empty name, for an octet
  *   outside tchar, and for an uppercase letter.
  */
+const fails_P_UPPER = (v_a: string, v_c: string): string => {
+  const holds: boolean = ((httpFieldNameValid(utf8Bytes(`${v_a}${v_c}`)) === false) && (httpFieldNameValid(utf8Bytes(`${v_a}${shiftCase(v_c, false)}`)) === true));
+  return holds ? "" : "the assertion is false";
+};
+
+const again_P_UPPER = (s: Shrink, xs: u64[][]): boolean => {
+  const v_a: string = shrinkText("019abcxyz-", shrinkAt(xs, 0));
+  const v_c: string = shrinkText("ABCDEFGHIJKLMNOPQRSTUVWXYZ", shrinkAt(xs, 1));
+  return fails_P_UPPER(v_a, v_c) === s.why;
+};
+
+const shrink_P_UPPER = (r_a: string, r_c: string, why: string): string => {
+  const s: Shrink = new Shrink(again_P_UPPER, why);
+  s.add(shrinkRanks("019abcxyz-", r_a), 0, false);
+  s.add(shrinkRanks("ABCDEFGHIJKLMNOPQRSTUVWXYZ", r_c), 1, false);
+  shrinkRun(s);
+  const xs: u64[][] = s.xs;
+  const v_a: string = shrinkText("019abcxyz-", shrinkAt(xs, 0));
+  const v_c: string = shrinkText("ABCDEFGHIJKLMNOPQRSTUVWXYZ", shrinkAt(xs, 1));
+  return `${s.said()}a = ${shrinkQuote(v_a)}, c = ${shrinkQuote(v_c)}`;
+};
+
 const clause_P_UPPER = (t: Suite): boolean => {
   const table_a: string[] = [
     "9-c10",
@@ -2041,9 +2388,13 @@ const clause_P_UPPER = (t: Suite): boolean => {
     const r_c: string = table_c[i];
     const v_a: string = r_a;
     const v_c: string = r_c;
-    const holds: boolean = ((httpFieldNameValid(utf8Bytes(`${v_a}${v_c}`)) === false) && (httpFieldNameValid(utf8Bytes(`${v_a}${shiftCase(v_c, false)}`)) === true));
-    if (!holds) {
-      return t.fail("[P-UPPER] a name is valid in lowercase and invalid with an uppercase letter in it (R-NAME-CASE, R-NAME-BAD)", `sample ${i + 1} of 30 (len(a) = ${toI32(v_a.length)}, len(c) = ${toI32(v_c.length)}): the assertion is false`);
+    const why: string = fails_P_UPPER(v_a, v_c);
+    if (why.length > 0) {
+      t.fail("[P-UPPER] a name is valid in lowercase and invalid with an uppercase letter in it (R-NAME-CASE, R-NAME-BAD)", `sample ${i + 1} of 30 (len(a) = ${toI32(v_a.length)}, len(c) = ${toI32(v_c.length)}): ${why}`);
+      if (shrinkOn()) {
+        console.log(`      ${shrink_P_UPPER(r_a, r_c, why)}`);
+      }
+      return false;
     }
   }
   return t.pass("[P-UPPER] a name is valid in lowercase and invalid with an uppercase letter in it (R-NAME-CASE, R-NAME-BAD) — 30 samples");
@@ -2057,6 +2408,31 @@ const clause_P_UPPER = (t: Suite): boolean => {
  *   that is free of CR, LF and NUL and whose first and last octets are both
  *   something else than SP or HTAB.
  */
+const fails_P_VALUE_OK = (v_a: string, v_m: string, v_b: string): string => {
+  const holds: boolean = (httpFieldValueValid(utf8Bytes(`${`${v_a}${v_m}`}${v_b}`)) === true);
+  return holds ? "" : "the assertion is false";
+};
+
+const again_P_VALUE_OK = (s: Shrink, xs: u64[][]): boolean => {
+  const v_a: string = shrinkText("09az!\":;~", shrinkAt(xs, 0));
+  const v_m: string = shrinkText("abc ,/=\t", shrinkAt(xs, 1));
+  const v_b: string = shrinkText("09az!\":;~", shrinkAt(xs, 2));
+  return fails_P_VALUE_OK(v_a, v_m, v_b) === s.why;
+};
+
+const shrink_P_VALUE_OK = (r_a: string, r_m: string, r_b: string, why: string): string => {
+  const s: Shrink = new Shrink(again_P_VALUE_OK, why);
+  s.add(shrinkRanks("09az!\":;~", r_a), 1, false);
+  s.add(shrinkRanks("abc ,/=\t", r_m), 0, false);
+  s.add(shrinkRanks("09az!\":;~", r_b), 1, false);
+  shrinkRun(s);
+  const xs: u64[][] = s.xs;
+  const v_a: string = shrinkText("09az!\":;~", shrinkAt(xs, 0));
+  const v_m: string = shrinkText("abc ,/=\t", shrinkAt(xs, 1));
+  const v_b: string = shrinkText("09az!\":;~", shrinkAt(xs, 2));
+  return `${s.said()}a = ${shrinkQuote(v_a)}, m = ${shrinkQuote(v_m)}, b = ${shrinkQuote(v_b)}`;
+};
+
 const clause_P_VALUE_OK = (t: Suite): boolean => {
   const table_a: string[] = [
     "z:;az!",
@@ -2182,9 +2558,13 @@ const clause_P_VALUE_OK = (t: Suite): boolean => {
     const v_a: string = r_a;
     const v_m: string = r_m;
     const v_b: string = r_b;
-    const holds: boolean = (httpFieldValueValid(utf8Bytes(`${`${v_a}${v_m}`}${v_b}`)) === true);
-    if (!holds) {
-      return t.fail("[P-VALUE-OK] printable octets with any spaces and tabs between them are a valid value (R-VALUE-OK)", `sample ${i + 1} of 37 (len(a) = ${toI32(v_a.length)}, len(m) = ${toI32(v_m.length)}, len(b) = ${toI32(v_b.length)}): the assertion is false`);
+    const why: string = fails_P_VALUE_OK(v_a, v_m, v_b);
+    if (why.length > 0) {
+      t.fail("[P-VALUE-OK] printable octets with any spaces and tabs between them are a valid value (R-VALUE-OK)", `sample ${i + 1} of 37 (len(a) = ${toI32(v_a.length)}, len(m) = ${toI32(v_m.length)}, len(b) = ${toI32(v_b.length)}): ${why}`);
+      if (shrinkOn()) {
+        console.log(`      ${shrink_P_VALUE_OK(r_a, r_m, r_b, why)}`);
+      }
+      return false;
     }
   }
   return t.pass("[P-VALUE-OK] printable octets with any spaces and tabs between them are a valid value (R-VALUE-OK) — 37 samples");
@@ -2204,6 +2584,28 @@ const clause_P_VALUE_OK = (t: Suite): boolean => {
  *   httpFieldValueValid MUST return false for a value that holds CR, LF or
  *   NUL, and for one that starts or ends with SP or HTAB.
  */
+const fails_P_VALUE_CONTROL = (v_a: u8[], v_b: u8[]): string => {
+  const holds: boolean = ((httpFieldValueValid(concatBytes(v_a, concatBytes(unhex("0d"), v_b))) === false) && (httpFieldValueValid(concatBytes(v_a, concatBytes(unhex("0a"), v_b))) === false) && (httpFieldValueValid(concatBytes(v_a, concatBytes(unhex("00"), v_b))) === false));
+  return holds ? "" : "the assertion is false";
+};
+
+const again_P_VALUE_CONTROL = (s: Shrink, xs: u64[][]): boolean => {
+  const v_a: u8[] = shrinkToBytes(shrinkAt(xs, 0));
+  const v_b: u8[] = shrinkToBytes(shrinkAt(xs, 1));
+  return fails_P_VALUE_CONTROL(v_a, v_b) === s.why;
+};
+
+const shrink_P_VALUE_CONTROL = (r_a: string, r_b: string, why: string): string => {
+  const s: Shrink = new Shrink(again_P_VALUE_CONTROL, why);
+  s.add(shrinkBytes(unhex(r_a)), 0, false);
+  s.add(shrinkBytes(unhex(r_b)), 0, false);
+  shrinkRun(s);
+  const xs: u64[][] = s.xs;
+  const v_a: u8[] = shrinkToBytes(shrinkAt(xs, 0));
+  const v_b: u8[] = shrinkToBytes(shrinkAt(xs, 1));
+  return `${s.said()}a = hex "${hexOf(v_a)}", b = hex "${hexOf(v_b)}"`;
+};
+
 const clause_P_VALUE_CONTROL = (t: Suite): boolean => {
   const table_a: string[] = [
     "e0d343fa3e41dc1bf28e123802",
@@ -2280,9 +2682,13 @@ const clause_P_VALUE_CONTROL = (t: Suite): boolean => {
     const r_b: string = table_b[i];
     const v_a: u8[] = unhex(r_a);
     const v_b: u8[] = unhex(r_b);
-    const holds: boolean = ((httpFieldValueValid(concatBytes(v_a, concatBytes(unhex("0d"), v_b))) === false) && (httpFieldValueValid(concatBytes(v_a, concatBytes(unhex("0a"), v_b))) === false) && (httpFieldValueValid(concatBytes(v_a, concatBytes(unhex("00"), v_b))) === false));
-    if (!holds) {
-      return t.fail("[P-VALUE-CONTROL] CR, LF or NUL anywhere makes a value invalid (R-VALUE-CONTROL, R-VALUE-BAD)", `sample ${i + 1} of 33 (len(a) = ${toI32(v_a.length)}, len(b) = ${toI32(v_b.length)}): the assertion is false`);
+    const why: string = fails_P_VALUE_CONTROL(v_a, v_b);
+    if (why.length > 0) {
+      t.fail("[P-VALUE-CONTROL] CR, LF or NUL anywhere makes a value invalid (R-VALUE-CONTROL, R-VALUE-BAD)", `sample ${i + 1} of 33 (len(a) = ${toI32(v_a.length)}, len(b) = ${toI32(v_b.length)}): ${why}`);
+      if (shrinkOn()) {
+        console.log(`      ${shrink_P_VALUE_CONTROL(r_a, r_b, why)}`);
+      }
+      return false;
     }
   }
   return t.pass("[P-VALUE-CONTROL] CR, LF or NUL anywhere makes a value invalid (R-VALUE-CONTROL, R-VALUE-BAD) — 33 samples");
@@ -2298,6 +2704,28 @@ const clause_P_VALUE_CONTROL = (t: Suite): boolean => {
  *   httpFieldValueValid MUST return false for a value that holds CR, LF or
  *   NUL, and for one that starts or ends with SP or HTAB.
  */
+const fails_P_VALUE_EDGE = (v_v: u8[], v_s: string): string => {
+  const holds: boolean = ((httpFieldValueValid(concatBytes(utf8Bytes(v_s), v_v)) === false) && (httpFieldValueValid(concatBytes(v_v, utf8Bytes(v_s))) === false));
+  return holds ? "" : "the assertion is false";
+};
+
+const again_P_VALUE_EDGE = (s: Shrink, xs: u64[][]): boolean => {
+  const v_v: u8[] = shrinkToBytes(shrinkAt(xs, 0));
+  const v_s: string = shrinkText(" \t", shrinkAt(xs, 1));
+  return fails_P_VALUE_EDGE(v_v, v_s) === s.why;
+};
+
+const shrink_P_VALUE_EDGE = (r_v: string, r_s: string, why: string): string => {
+  const s: Shrink = new Shrink(again_P_VALUE_EDGE, why);
+  s.add(shrinkBytes(unhex(r_v)), 0, false);
+  s.add(shrinkRanks(" \t", r_s), 1, false);
+  shrinkRun(s);
+  const xs: u64[][] = s.xs;
+  const v_v: u8[] = shrinkToBytes(shrinkAt(xs, 0));
+  const v_s: string = shrinkText(" \t", shrinkAt(xs, 1));
+  return `${s.said()}v = hex "${hexOf(v_v)}", s = ${shrinkQuote(v_s)}`;
+};
+
 const clause_P_VALUE_EDGE = (t: Suite): boolean => {
   const table_v: string[] = [
     "199236922e",
@@ -2368,9 +2796,13 @@ const clause_P_VALUE_EDGE = (t: Suite): boolean => {
     const r_s: string = table_s[i];
     const v_v: u8[] = unhex(r_v);
     const v_s: string = r_s;
-    const holds: boolean = ((httpFieldValueValid(concatBytes(utf8Bytes(v_s), v_v)) === false) && (httpFieldValueValid(concatBytes(v_v, utf8Bytes(v_s))) === false));
-    if (!holds) {
-      return t.fail("[P-VALUE-EDGE] a space or tab at either edge makes a value invalid (R-VALUE-EDGE, R-VALUE-BAD)", `sample ${i + 1} of 30 (len(v) = ${toI32(v_v.length)}, len(s) = ${toI32(v_s.length)}): the assertion is false`);
+    const why: string = fails_P_VALUE_EDGE(v_v, v_s);
+    if (why.length > 0) {
+      t.fail("[P-VALUE-EDGE] a space or tab at either edge makes a value invalid (R-VALUE-EDGE, R-VALUE-BAD)", `sample ${i + 1} of 30 (len(v) = ${toI32(v_v.length)}, len(s) = ${toI32(v_s.length)}): ${why}`);
+      if (shrinkOn()) {
+        console.log(`      ${shrink_P_VALUE_EDGE(r_v, r_s, why)}`);
+      }
+      return false;
     }
   }
   return t.pass("[P-VALUE-EDGE] a space or tab at either edge makes a value invalid (R-VALUE-EDGE, R-VALUE-BAD) — 30 samples");
@@ -2388,23 +2820,45 @@ const clause_P_VALUE_EDGE = (t: Suite): boolean => {
  *   A sender MUST NOT generate additional whitespace in an HTTP-date beyond
  *   that specifically included as SP in the grammar.
  */
+const fails_P_DATE_SIZE = (v_n: i64): string => {
+  const u: Unwrap = new Unwrap();
+  const of: OutFault = new OutFault();
+  const holds: boolean = ((toI32(u.get(plain_httpDateWrite(of, v_n)).length) === 29) && bytesEq(sliceBytes(u.get(plain_httpDateWrite(of, v_n)), 3, 5), utf8Bytes(", ")) && bytesEq(sliceBytes(u.get(plain_httpDateWrite(of, v_n)), 25, 29), utf8Bytes(" GMT")));
+  if (of.why.length > 0) {
+    return of.why;
+  }
+  if (u.sawNull) {
+    return "unwrap met a null";
+  }
+  return holds ? "" : "the assertion is false";
+};
+
+const again_P_DATE_SIZE = (s: Shrink, xs: u64[][]): boolean => {
+  const v_n: i64 = toI64(shrinkBack(shrinkBelow(s, 0), shrinkOne(xs, 0), toI64(0)));
+  return fails_P_DATE_SIZE(v_n) === s.why;
+};
+
+const shrink_P_DATE_SIZE = (r_n: i64, why: string): string => {
+  const s: Shrink = new Shrink(again_P_DATE_SIZE, why);
+  s.add([shrinkGap(r_n < toI64(0), toU64(r_n), toI64(0))], 1, r_n < toI64(0));
+  shrinkRun(s);
+  const xs: u64[][] = s.xs;
+  const v_n: i64 = toI64(shrinkBack(shrinkBelow(s, 0), shrinkOne(xs, 0), toI64(0)));
+  return `${s.said()}n = ${v_n}`;
+};
+
 const clause_P_DATE_SIZE = (t: Suite): boolean => {
   const table_n: i64[] = [(toI64(0) + 253402300787), toI64(0), toI64(1), (toI64(0) + 253402300798), (toI64(0) + 253402300799), toI64(8), toI64(11), (toI64(0) + 85614225287), toI64(16), (toI64(0) + 31995282327), (toI64(0) + 149217298557), (toI64(0) + 80032620394), (toI64(0) + 20203410126), (toI64(0) + 253402300793), (toI64(0) + 126484259054), (toI64(0) + 253402300791), toI64(14), (toI64(0) + 172432921023), (toI64(0) + 40886584291), toI64(9), (toI64(0) + 250940376141), toI64(13), (toI64(0) + 53000450092), (toI64(0) + 7284145791), toI64(3), (toI64(0) + 180166122288), (toI64(0) + 253402300785), (toI64(0) + 16222637406), (toI64(0) + 180567853024)];
   for (let i: i32 = 0; i < 29 && i < table_n.length; i += 1) {
     const r_n: i64 = table_n[i];
     const v_n: i64 = r_n;
-    const u: Unwrap = new Unwrap();
-    const of: OutFault = new OutFault();
-    const holds: boolean = ((toI32(u.get(plain_httpDateWrite(of, v_n)).length) === 29) && bytesEq(sliceBytes(u.get(plain_httpDateWrite(of, v_n)), 3, 5), utf8Bytes(", ")) && bytesEq(sliceBytes(u.get(plain_httpDateWrite(of, v_n)), 25, 29), utf8Bytes(" GMT")));
-    if (of.why.length > 0) {
-      return t.fail("[P-DATE-SIZE] every date is the 29 octets of an IMF-fixdate, with its separators in place (R-DATE, R-DATE-SPACE)", `sample ${i + 1} of 29 (n = ${v_n}): ${of.why}`);
-    }
-    if (u.sawNull || !holds) {
-      let why: string = "the assertion is false";
-      if (u.sawNull) {
-        why = "unwrap met a null";
+    const why: string = fails_P_DATE_SIZE(v_n);
+    if (why.length > 0) {
+      t.fail("[P-DATE-SIZE] every date is the 29 octets of an IMF-fixdate, with its separators in place (R-DATE, R-DATE-SPACE)", `sample ${i + 1} of 29 (n = ${v_n}): ${why}`);
+      if (shrinkOn()) {
+        console.log(`      ${shrink_P_DATE_SIZE(r_n, why)}`);
       }
-      return t.fail("[P-DATE-SIZE] every date is the 29 octets of an IMF-fixdate, with its separators in place (R-DATE, R-DATE-SPACE)", `sample ${i + 1} of 29 (n = ${v_n}): ${why}`);
+      return false;
     }
   }
   return t.pass("[P-DATE-SIZE] every date is the 29 octets of an IMF-fixdate, with its separators in place (R-DATE, R-DATE-SPACE) — 29 samples");
@@ -2417,6 +2871,36 @@ const clause_P_DATE_SIZE = (t: Suite): boolean => {
  *   An HTTP-date value represents time as an instance of Coordinated
  *   Universal Time (UTC).
  */
+const fails_P_DATE_DAY = (v_d: i64, v_s: i64): string => {
+  const u: Unwrap = new Unwrap();
+  const of: OutFault = new OutFault();
+  const holds: boolean = (bytesEq(sliceBytes(u.get(plain_httpDateWrite(of, wrappingAdd(wrappingMul(v_d, toI64(86400)), v_s))), 0, 17), sliceBytes(u.get(plain_httpDateWrite(of, wrappingMul(v_d, toI64(86400)))), 0, 17)) && bytesEq(sliceBytes(u.get(plain_httpDateWrite(of, wrappingAdd(wrappingMul(v_d, toI64(86400)), v_s))), 17, 29), sliceBytes(u.get(plain_httpDateWrite(of, v_s)), 17, 29)));
+  if (of.why.length > 0) {
+    return of.why;
+  }
+  if (u.sawNull) {
+    return "unwrap met a null";
+  }
+  return holds ? "" : "the assertion is false";
+};
+
+const again_P_DATE_DAY = (s: Shrink, xs: u64[][]): boolean => {
+  const v_d: i64 = toI64(shrinkBack(shrinkBelow(s, 0), shrinkOne(xs, 0), toI64(0)));
+  const v_s: i64 = toI64(shrinkBack(shrinkBelow(s, 1), shrinkOne(xs, 1), toI64(0)));
+  return fails_P_DATE_DAY(v_d, v_s) === s.why;
+};
+
+const shrink_P_DATE_DAY = (r_d: i64, r_s: i64, why: string): string => {
+  const s: Shrink = new Shrink(again_P_DATE_DAY, why);
+  s.add([shrinkGap(r_d < toI64(0), toU64(r_d), toI64(0))], 1, r_d < toI64(0));
+  s.add([shrinkGap(r_s < toI64(0), toU64(r_s), toI64(0))], 1, r_s < toI64(0));
+  shrinkRun(s);
+  const xs: u64[][] = s.xs;
+  const v_d: i64 = toI64(shrinkBack(shrinkBelow(s, 0), shrinkOne(xs, 0), toI64(0)));
+  const v_s: i64 = toI64(shrinkBack(shrinkBelow(s, 1), shrinkOne(xs, 1), toI64(0)));
+  return `${s.said()}d = ${v_d}, s = ${v_s}`;
+};
+
 const clause_P_DATE_DAY = (t: Suite): boolean => {
   const table_d: i64[] = [toI64(2932888), toI64(0), toI64(1), toI64(2932895), toI64(2932896), toI64(7), toI64(2932890), toI64(944295), toI64(2932890), toI64(1372423), toI64(9), toI64(2932882), toI64(2248984), toI64(1206358), toI64(5), toI64(2932885), toI64(2932882), toI64(11), toI64(10), toI64(2932889), toI64(3), toI64(4), toI64(2387021), toI64(716550), toI64(6), toI64(1178860), toI64(13), toI64(2932892), toI64(1799030), toI64(2482447), toI64(2932888), toI64(1401790), toI64(113606)];
   const table_s: i64[] = [toI64(73110), toI64(29928), toI64(86396), toI64(14608), toI64(12356), toI64(0), toI64(1), toI64(86398), toI64(86399), toI64(69404), toI64(21150), toI64(3968), toI64(79580), toI64(86395), toI64(10), toI64(6), toI64(55494), toI64(74422), toI64(56972), toI64(86395), toI64(8), toI64(1128), toI64(77303), toI64(15721), toI64(48503), toI64(13), toI64(86393), toI64(13938), toI64(13), toI64(14), toI64(12), toI64(86399), toI64(2480)];
@@ -2425,18 +2909,13 @@ const clause_P_DATE_DAY = (t: Suite): boolean => {
     const r_s: i64 = table_s[i];
     const v_d: i64 = r_d;
     const v_s: i64 = r_s;
-    const u: Unwrap = new Unwrap();
-    const of: OutFault = new OutFault();
-    const holds: boolean = (bytesEq(sliceBytes(u.get(plain_httpDateWrite(of, wrappingAdd(wrappingMul(v_d, toI64(86400)), v_s))), 0, 17), sliceBytes(u.get(plain_httpDateWrite(of, wrappingMul(v_d, toI64(86400)))), 0, 17)) && bytesEq(sliceBytes(u.get(plain_httpDateWrite(of, wrappingAdd(wrappingMul(v_d, toI64(86400)), v_s))), 17, 29), sliceBytes(u.get(plain_httpDateWrite(of, v_s)), 17, 29)));
-    if (of.why.length > 0) {
-      return t.fail("[P-DATE-DAY] a UTC day is 86400 seconds, so the date is the day's and the time is the second's (R-DATE-UTC)", `sample ${i + 1} of 33 (d = ${v_d}, s = ${v_s}): ${of.why}`);
-    }
-    if (u.sawNull || !holds) {
-      let why: string = "the assertion is false";
-      if (u.sawNull) {
-        why = "unwrap met a null";
+    const why: string = fails_P_DATE_DAY(v_d, v_s);
+    if (why.length > 0) {
+      t.fail("[P-DATE-DAY] a UTC day is 86400 seconds, so the date is the day's and the time is the second's (R-DATE-UTC)", `sample ${i + 1} of 33 (d = ${v_d}, s = ${v_s}): ${why}`);
+      if (shrinkOn()) {
+        console.log(`      ${shrink_P_DATE_DAY(r_d, r_s, why)}`);
       }
-      return t.fail("[P-DATE-DAY] a UTC day is 86400 seconds, so the date is the day's and the time is the second's (R-DATE-UTC)", `sample ${i + 1} of 33 (d = ${v_d}, s = ${v_s}): ${why}`);
+      return false;
     }
   }
   return t.pass("[P-DATE-DAY] a UTC day is 86400 seconds, so the date is the day's and the time is the second's (R-DATE-UTC) — 33 samples");
@@ -2450,23 +2929,45 @@ const clause_P_DATE_DAY = (t: Suite): boolean => {
  *   defined as HTTP-date, the sender MUST generate those timestamps in the
  *   IMF-fixdate format.
  */
+const fails_P_DATE_ERA = (v_n: i64): string => {
+  const u: Unwrap = new Unwrap();
+  const of: OutFault = new OutFault();
+  const holds: boolean = (bytesEq(sliceBytes(u.get(plain_httpDateWrite(of, wrappingAdd(v_n, (toI64(0) + 12622780800)))), 0, 12), sliceBytes(u.get(plain_httpDateWrite(of, v_n)), 0, 12)) && bytesEq(sliceBytes(u.get(plain_httpDateWrite(of, wrappingAdd(v_n, (toI64(0) + 12622780800)))), 16, 29), sliceBytes(u.get(plain_httpDateWrite(of, v_n)), 16, 29)));
+  if (of.why.length > 0) {
+    return of.why;
+  }
+  if (u.sawNull) {
+    return "unwrap met a null";
+  }
+  return holds ? "" : "the assertion is false";
+};
+
+const again_P_DATE_ERA = (s: Shrink, xs: u64[][]): boolean => {
+  const v_n: i64 = toI64(shrinkBack(shrinkBelow(s, 0), shrinkOne(xs, 0), toI64(0)));
+  return fails_P_DATE_ERA(v_n) === s.why;
+};
+
+const shrink_P_DATE_ERA = (r_n: i64, why: string): string => {
+  const s: Shrink = new Shrink(again_P_DATE_ERA, why);
+  s.add([shrinkGap(r_n < toI64(0), toU64(r_n), toI64(0))], 1, r_n < toI64(0));
+  shrinkRun(s);
+  const xs: u64[][] = s.xs;
+  const v_n: i64 = toI64(shrinkBack(shrinkBelow(s, 0), shrinkOne(xs, 0), toI64(0)));
+  return `${s.said()}n = ${v_n}`;
+};
+
 const clause_P_DATE_ERA = (t: Suite): boolean => {
   const table_n: i64[] = [(toI64(0) + 240779519996), toI64(0), toI64(1), (toI64(0) + 240779519998), (toI64(0) + 240779519999), (toI64(0) + 240779519986), toI64(16), (toI64(0) + 93301784241), (toI64(0) + 240779519989), (toI64(0) + 231078480981), (toI64(0) + 186580888139), toI64(6), (toI64(0) + 187768005660), (toI64(0) + 152395153556), (toI64(0) + 140585005883), (toI64(0) + 156943635222), (toI64(0) + 56364297726), (toI64(0) + 53535493412), (toI64(0) + 240422630222), (toI64(0) + 240779519993), (toI64(0) + 178586871115), toI64(12), (toI64(0) + 199554316867), (toI64(0) + 166963926995), (toI64(0) + 115049744397), (toI64(0) + 171691811499), toI64(15), toI64(11), (toI64(0) + 157218968601)];
   for (let i: i32 = 0; i < 29 && i < table_n.length; i += 1) {
     const r_n: i64 = table_n[i];
     const v_n: i64 = r_n;
-    const u: Unwrap = new Unwrap();
-    const of: OutFault = new OutFault();
-    const holds: boolean = (bytesEq(sliceBytes(u.get(plain_httpDateWrite(of, wrappingAdd(v_n, (toI64(0) + 12622780800)))), 0, 12), sliceBytes(u.get(plain_httpDateWrite(of, v_n)), 0, 12)) && bytesEq(sliceBytes(u.get(plain_httpDateWrite(of, wrappingAdd(v_n, (toI64(0) + 12622780800)))), 16, 29), sliceBytes(u.get(plain_httpDateWrite(of, v_n)), 16, 29)));
-    if (of.why.length > 0) {
-      return t.fail("[P-DATE-ERA] the calendar repeats every 400 years, 146097 days, weekday included (R-DATE)", `sample ${i + 1} of 29 (n = ${v_n}): ${of.why}`);
-    }
-    if (u.sawNull || !holds) {
-      let why: string = "the assertion is false";
-      if (u.sawNull) {
-        why = "unwrap met a null";
+    const why: string = fails_P_DATE_ERA(v_n);
+    if (why.length > 0) {
+      t.fail("[P-DATE-ERA] the calendar repeats every 400 years, 146097 days, weekday included (R-DATE)", `sample ${i + 1} of 29 (n = ${v_n}): ${why}`);
+      if (shrinkOn()) {
+        console.log(`      ${shrink_P_DATE_ERA(r_n, why)}`);
       }
-      return t.fail("[P-DATE-ERA] the calendar repeats every 400 years, 146097 days, weekday included (R-DATE)", `sample ${i + 1} of 29 (n = ${v_n}): ${why}`);
+      return false;
     }
   }
   return t.pass("[P-DATE-ERA] the calendar repeats every 400 years, 146097 days, weekday included (R-DATE) — 29 samples");
@@ -2480,18 +2981,41 @@ const clause_P_DATE_ERA = (t: Suite): boolean => {
  *   after 9999-12-31T23:59:59Z, 253402300799, the last whose year has the
  *   four digits of the year rule.
  */
+const fails_P_DATE_BEFORE = (v_n: i64): string => {
+  const of: OutFault = new OutFault();
+  const holds: boolean = isNullBytes(plain_httpDateWrite(of, v_n));
+  if (of.why.length > 0) {
+    return of.why;
+  }
+  return holds ? "" : "the assertion is false";
+};
+
+const again_P_DATE_BEFORE = (s: Shrink, xs: u64[][]): boolean => {
+  const v_n: i64 = toI64(shrinkBack(shrinkBelow(s, 0), shrinkOne(xs, 0), toI64(-1)));
+  return fails_P_DATE_BEFORE(v_n) === s.why;
+};
+
+const shrink_P_DATE_BEFORE = (r_n: i64, why: string): string => {
+  const s: Shrink = new Shrink(again_P_DATE_BEFORE, why);
+  s.add([shrinkGap(r_n < toI64(-1), toU64(r_n), toI64(-1))], 1, r_n < toI64(-1));
+  shrinkRun(s);
+  const xs: u64[][] = s.xs;
+  const v_n: i64 = toI64(shrinkBack(shrinkBelow(s, 0), shrinkOne(xs, 0), toI64(-1)));
+  return `${s.said()}n = ${v_n}`;
+};
+
 const clause_P_DATE_BEFORE = (t: Suite): boolean => {
   const table_n: i64[] = [(toI64(0) + (-968863070569155)), (toI64(0) + (-9007199254740991)), (toI64(0) + (-9007199254740990)), toI64(-2), toI64(-1), (toI64(0) + (-9007199254740981)), (toI64(0) + (-9007199254740988)), (toI64(0) + (-1866070439595238)), (toI64(0) + (-1083827605480710)), (toI64(0) + (-6952886851227370)), (toI64(0) + (-8785025498700936)), toI64(-5), (toI64(0) + (-8988139481033581)), toI64(-12), (toI64(0) + (-9007199254740983)), toI64(-3), toI64(-13), (toI64(0) + (-3052984802094890)), (toI64(0) + (-5131804979872956)), (toI64(0) + (-9007199254740976)), (toI64(0) + (-6991790096012104)), toI64(-9), (toI64(0) + (-6868874425495243)), (toI64(0) + (-6452539553754044)), (toI64(0) + (-9007199254740979)), toI64(-8), (toI64(0) + (-7496349249519938)), (toI64(0) + (-1346818745868375)), (toI64(0) + (-4280892122366163))];
   for (let i: i32 = 0; i < 29 && i < table_n.length; i += 1) {
     const r_n: i64 = table_n[i];
     const v_n: i64 = r_n;
-    const of: OutFault = new OutFault();
-    const holds: boolean = isNullBytes(plain_httpDateWrite(of, v_n));
-    if (of.why.length > 0) {
-      return t.fail("[P-DATE-BEFORE] no second before 1970 has a date (R-DATE-RANGE)", `sample ${i + 1} of 29 (n = ${v_n}): ${of.why}`);
-    }
-    if (!holds) {
-      return t.fail("[P-DATE-BEFORE] no second before 1970 has a date (R-DATE-RANGE)", `sample ${i + 1} of 29 (n = ${v_n}): the assertion is false`);
+    const why: string = fails_P_DATE_BEFORE(v_n);
+    if (why.length > 0) {
+      t.fail("[P-DATE-BEFORE] no second before 1970 has a date (R-DATE-RANGE)", `sample ${i + 1} of 29 (n = ${v_n}): ${why}`);
+      if (shrinkOn()) {
+        console.log(`      ${shrink_P_DATE_BEFORE(r_n, why)}`);
+      }
+      return false;
     }
   }
   return t.pass("[P-DATE-BEFORE] no second before 1970 has a date (R-DATE-RANGE) — 29 samples");
@@ -2505,18 +3029,41 @@ const clause_P_DATE_BEFORE = (t: Suite): boolean => {
  *   after 9999-12-31T23:59:59Z, 253402300799, the last whose year has the
  *   four digits of the year rule.
  */
+const fails_P_DATE_AFTER = (v_n: i64): string => {
+  const of: OutFault = new OutFault();
+  const holds: boolean = isNullBytes(plain_httpDateWrite(of, v_n));
+  if (of.why.length > 0) {
+    return of.why;
+  }
+  return holds ? "" : "the assertion is false";
+};
+
+const again_P_DATE_AFTER = (s: Shrink, xs: u64[][]): boolean => {
+  const v_n: i64 = toI64(shrinkBack(shrinkBelow(s, 0), shrinkOne(xs, 0), (toI64(0) + 253402300800)));
+  return fails_P_DATE_AFTER(v_n) === s.why;
+};
+
+const shrink_P_DATE_AFTER = (r_n: i64, why: string): string => {
+  const s: Shrink = new Shrink(again_P_DATE_AFTER, why);
+  s.add([shrinkGap(r_n < (toI64(0) + 253402300800), toU64(r_n), (toI64(0) + 253402300800))], 1, r_n < (toI64(0) + 253402300800));
+  shrinkRun(s);
+  const xs: u64[][] = s.xs;
+  const v_n: i64 = toI64(shrinkBack(shrinkBelow(s, 0), shrinkOne(xs, 0), (toI64(0) + 253402300800)));
+  return `${s.said()}n = ${v_n}`;
+};
+
 const clause_P_DATE_AFTER = (t: Suite): boolean => {
   const table_n: i64[] = [(toI64(0) + 9007199254740979), (toI64(0) + 253402300800), (toI64(0) + 253402300801), (toI64(0) + 9007199254740990), (toI64(0) + 9007199254740991), (toI64(0) + 7980862436606772), (toI64(0) + 3677997769854654), (toI64(0) + 5904574027789532), (toI64(0) + 253402300805), (toI64(0) + 253337337791602), (toI64(0) + 7306567672540647), (toI64(0) + 7135238921283174), (toI64(0) + 3318349496018469), (toI64(0) + 253402300802), (toI64(0) + 6095833103797787), (toI64(0) + 9007199254740975), (toI64(0) + 2194018092167167), (toI64(0) + 4351072738402282), (toI64(0) + 253402300804), (toI64(0) + 253402300814), (toI64(0) + 7766208123690072), (toI64(0) + 253402300812), (toI64(0) + 253402300816), (toI64(0) + 9007199254740987), (toI64(0) + 253402300815), (toI64(0) + 2460659628133998), (toI64(0) + 253402300806), (toI64(0) + 9007199254740985), (toI64(0) + 9007199254740976)];
   for (let i: i32 = 0; i < 29 && i < table_n.length; i += 1) {
     const r_n: i64 = table_n[i];
     const v_n: i64 = r_n;
-    const of: OutFault = new OutFault();
-    const holds: boolean = isNullBytes(plain_httpDateWrite(of, v_n));
-    if (of.why.length > 0) {
-      return t.fail("[P-DATE-AFTER] no second after the year 9999 has a date (R-DATE-RANGE)", `sample ${i + 1} of 29 (n = ${v_n}): ${of.why}`);
-    }
-    if (!holds) {
-      return t.fail("[P-DATE-AFTER] no second after the year 9999 has a date (R-DATE-RANGE)", `sample ${i + 1} of 29 (n = ${v_n}): the assertion is false`);
+    const why: string = fails_P_DATE_AFTER(v_n);
+    if (why.length > 0) {
+      t.fail("[P-DATE-AFTER] no second after the year 9999 has a date (R-DATE-RANGE)", `sample ${i + 1} of 29 (n = ${v_n}): ${why}`);
+      if (shrinkOn()) {
+        console.log(`      ${shrink_P_DATE_AFTER(r_n, why)}`);
+      }
+      return false;
     }
   }
   return t.pass("[P-DATE-AFTER] no second after the year 9999 has a date (R-DATE-RANGE) — 29 samples");
@@ -2542,6 +3089,7 @@ export const main = (): i32 => {
   ran = `${ran}${clause_V_NAME_DEL(t) ? "1" : "0"}`;
   ran = `${ran}${clause_V_NAME_OBS(t) ? "1" : "0"}`;
   ran = `${ran}${clause_V_NAME_FF(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_V_NAME_OBS_LETTER(t) ? "1" : "0"}`;
   ran = `${ran}${clause_V_NAME_SLASH(t) ? "1" : "0"}`;
   ran = `${ran}${clause_V_NAME_AT(t) ? "1" : "0"}`;
   ran = `${ran}${clause_V_NAME_BRACKET(t) ? "1" : "0"}`;
@@ -2554,6 +3102,8 @@ export const main = (): i32 => {
   ran = `${ran}${clause_V_VALUE_VCHAR(t) ? "1" : "0"}`;
   ran = `${ran}${clause_V_VALUE_CTL(t) ? "1" : "0"}`;
   ran = `${ran}${clause_V_VALUE_CTL_EDGE(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_V_VALUE_FIFTEEN(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_V_VALUE_SIXTEEN(t) ? "1" : "0"}`;
   ran = `${ran}${clause_V_VALUE_NUL(t) ? "1" : "0"}`;
   ran = `${ran}${clause_V_VALUE_NUL_FIRST(t) ? "1" : "0"}`;
   ran = `${ran}${clause_V_VALUE_NUL_LAST(t) ? "1" : "0"}`;
@@ -2564,6 +3114,8 @@ export const main = (): i32 => {
   ran = `${ran}${clause_V_VALUE_CR_FIRST(t) ? "1" : "0"}`;
   ran = `${ran}${clause_V_VALUE_CR_LAST(t) ? "1" : "0"}`;
   ran = `${ran}${clause_V_VALUE_SPLIT(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_V_VALUE_LONG_FIRST(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_V_VALUE_LONG_MIDDLE(t) ? "1" : "0"}`;
   ran = `${ran}${clause_V_VALUE_LEAD_SP(t) ? "1" : "0"}`;
   ran = `${ran}${clause_V_VALUE_TRAIL_SP(t) ? "1" : "0"}`;
   ran = `${ran}${clause_V_VALUE_ONLY_SP(t) ? "1" : "0"}`;

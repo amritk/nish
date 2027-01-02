@@ -211,6 +211,7 @@ forall (n: i64 /* 253402300800..9007199254740991 */) => httpDateWrite(n) === nul
 | V-NAME-DEL | `httpFieldNameValid([61 7f])` | `false` | R-NAME-BAD | `python3 -I ../specs/rfc9110-http-fields.ref.py name "617f"` | 0x7f, just past the last mark |
 | V-NAME-OBS | `httpFieldNameValid([61 80])` | `false` | R-NAME-BAD | `python3 -I ../specs/rfc9110-http-fields.ref.py name "6180"` | 0x80, the first octet past US-ASCII |
 | V-NAME-FF | `httpFieldNameValid([61 ff])` | `false` | R-NAME-BAD | `python3 -I ../specs/rfc9110-http-fields.ref.py name "61ff"` | 0xff, the last octet |
+| V-NAME-OBS-LETTER | `httpFieldNameValid([61 e1])` | `false` | R-NAME-BAD | `python3 -I ../specs/rfc9110-http-fields.ref.py name "61e1"` | 0xe1, a lowercase letter with its top bit set |
 | V-NAME-SLASH | `httpFieldNameValid("a/")` | `false` | R-DELIMITERS, R-NAME-BAD | `python3 -I ../specs/rfc9110-http-fields.ref.py name "612f"` | 0x2f, just before the digits |
 | V-NAME-AT | `httpFieldNameValid("a@")` | `false` | R-DELIMITERS, R-NAME-BAD | `python3 -I ../specs/rfc9110-http-fields.ref.py name "6140"` | 0x40, just before the uppercase letters |
 | V-NAME-BRACKET | `httpFieldNameValid("a[")` | `false` | R-DELIMITERS, R-NAME-BAD | `python3 -I ../specs/rfc9110-http-fields.ref.py name "615b"` | 0x5b, just past the uppercase letters |
@@ -223,6 +224,8 @@ forall (n: i64 /* 253402300800..9007199254740991 */) => httpDateWrite(n) === nul
 | V-VALUE-VCHAR | `httpFieldValueValid("!~")` | `true` | R-VALUE-OK | `python3 -I ../specs/rfc9110-http-fields.ref.py value "217e"` | the first and last VCHAR |
 | V-VALUE-CTL | `httpFieldValueValid([61 01 09 0b 0c 0e 1f 7f 62])` | `true` | R-VALUE-OK | {{value-ok}} | control octets other than CR, LF and NUL pass, those beside LF and CR among them |
 | V-VALUE-CTL-EDGE | `httpFieldValueValid([01])` | `true` | R-VALUE-OK | {{value-ok}} | a control octet other than SP and HTAB passes at an edge |
+| V-VALUE-FIFTEEN | `httpFieldValueValid([61 61 61 61 61 61 61 61 61 61 61 61 61 61 61])` | `true` | R-VALUE-OK | `python3 -I ../specs/rfc9110-http-fields.ref.py value "616161616161616161616161616161"` | a value of 15 octets |
+| V-VALUE-SIXTEEN | `httpFieldValueValid([61 61 61 61 61 61 61 61 61 61 61 61 61 61 61 61])` | `true` | R-VALUE-OK | `python3 -I ../specs/rfc9110-http-fields.ref.py value "61616161616161616161616161616161"` | a value of 16 octets |
 | V-VALUE-NUL | `httpFieldValueValid([61 00 62])` | `false` | R-VALUE-CONTROL, R-VALUE-BAD | `python3 -I ../specs/rfc9110-http-fields.ref.py value "610062"` | NUL inside a value |
 | V-VALUE-NUL-FIRST | `httpFieldValueValid([00 61])` | `false` | R-VALUE-CONTROL, R-VALUE-BAD | `python3 -I ../specs/rfc9110-http-fields.ref.py value "0061"` | NUL first |
 | V-VALUE-NUL-LAST | `httpFieldValueValid([61 00])` | `false` | R-VALUE-CONTROL, R-VALUE-BAD | `python3 -I ../specs/rfc9110-http-fields.ref.py value "6100"` | NUL last |
@@ -233,6 +236,8 @@ forall (n: i64 /* 253402300800..9007199254740991 */) => httpDateWrite(n) === nul
 | V-VALUE-CR-FIRST | `httpFieldValueValid([0d 61])` | `false` | R-VALUE-CONTROL, R-VALUE-BAD | `python3 -I ../specs/rfc9110-http-fields.ref.py value "0d61"` | CR first |
 | V-VALUE-CR-LAST | `httpFieldValueValid([61 0d])` | `false` | R-VALUE-CONTROL, R-VALUE-BAD | `python3 -I ../specs/rfc9110-http-fields.ref.py value "610d"` | CR last |
 | V-VALUE-SPLIT | `httpFieldValueValid([61 0d 0a 73 65 74 2d 63 6f 6f 6b 69 65 3a 20 62 3d 63])` | `false` | R-VALUE-CONTROL, R-VALUE-BAD | `python3 -I ../specs/rfc9110-http-fields.ref.py value "610d0a7365742d636f6f6b69653a20623d63"` | a value that would start a second field line |
+| V-VALUE-LONG-FIRST | `httpFieldValueValid([0a 61 61 61 61 61 61 61 61 61 61 61 61 61 61 61 61 61 61 61 61 61 61 61 61 61 61 61 61 61 61 61 61])` | `false` | R-VALUE-CONTROL, R-VALUE-BAD | `python3 -I ../specs/rfc9110-http-fields.ref.py value "0a6161616161616161616161616161616161616161616161616161616161616161"` | LF first in a value of 33 octets |
+| V-VALUE-LONG-MIDDLE | `httpFieldValueValid([61 61 61 61 61 61 61 61 61 61 61 61 61 61 61 61 0d 61 61 61 61 61 61 61 61 61 61 61 61 61 61 61 61])` | `false` | R-VALUE-CONTROL, R-VALUE-BAD | `python3 -I ../specs/rfc9110-http-fields.ref.py value "616161616161616161616161616161610d61616161616161616161616161616161"` | CR as the middle octet of a value of 33 |
 | V-VALUE-LEAD-SP | `httpFieldValueValid(" a")` | `false` | R-VALUE-EDGE, R-VALUE-BAD | `python3 -I ../specs/rfc9110-http-fields.ref.py value "2061"` | a leading SP |
 | V-VALUE-TRAIL-SP | `httpFieldValueValid("a ")` | `false` | R-VALUE-EDGE, R-VALUE-BAD | `python3 -I ../specs/rfc9110-http-fields.ref.py value "6120"` | a trailing SP |
 | V-VALUE-ONLY-SP | `httpFieldValueValid([20])` | `false` | R-VALUE-EDGE, R-VALUE-BAD | `python3 -I ../specs/rfc9110-http-fields.ref.py value "20"` | a lone SP |
