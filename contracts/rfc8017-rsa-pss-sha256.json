@@ -10,7 +10,7 @@
     {
       "id": "rfc8017-rsa-pss-sha256",
       "path": "../specs/rfc8017-rsa-pss-sha256.xml",
-      "sha256": "cf706d8d3868ac8f0990dc43e9d7bdf442a0f318501b16703832cb8abaeac0da"
+      "sha256": "b5089b50e306068546fc8ba9be2b2a42a08f5e660b7d87b3a802b3ddce7a4897"
     },
     {
       "id": "rfc8017",
@@ -9485,11 +9485,15 @@
   "outOfScope": [
     {
       "name": "RsaSignScratch",
-      "reason": "the class of reusable buffers that only rsaSignPssSha256Into and rsaSignPssSha256SaltedInto take, both out of scope here"
+      "reason": "the class of reusable buffers that only rsaSignPssSha256Into and rsaSignPssSha256SaltedInto take, both out of scope here; its methods, hashInto and saltInto, write into an array the caller passes and answer a boolean, and vector 0.9.0 refuses an out buffer on a method (\"hashInto(out): a parameter here is one plain value and takes no comment\"); an /* out CAP */ write beside a boolean result waits on amritk/vector#290"
+    },
+    {
+      "name": "RsaPublicKey",
+      "reason": "the public key that rsaVerifyPss of nish/crypto/rsa takes, held by tests/link/crypto_rsa; vector 0.9.0 declares it with /* make new RsaPublicKey(n: u8[], e: u8[], bits: i32) */, but refuses a property that calls its function (\"a property cannot call rsaVerifyPss, which takes or returns an object\", amritk/vector#281), and a vector, which tests nish/crypto/rsa-sign, cannot call it either"
     },
     {
       "name": "rsaSignPssSha256Into",
-      "reason": "the same signature as rsaSignPssSha256 written into a caller's array through an RsaSignScratch, held by tests/link/crypto_rsa_sign; its first parameter is the class RsaSignScratch, its second a Secret and its third a window, and vector 0.8.1 declares the class, but refuses to emit its test (\"rsaSignPssSha256Into: a class argument or result beside a Secret or a window is not emitted yet\", amritk/vector#287); its boolean result beside the array it writes waits on amritk/vector#290"
+      "reason": "the same signature as rsaSignPssSha256 written into a caller's array through an RsaSignScratch, held by tests/link/crypto_rsa_sign; its first parameter is the class RsaSignScratch, its second a Secret and its third a window, and vector 0.9.0 declares the class, but refuses to emit its test (\"rsaSignPssSha256Into: a class argument or result beside a Secret or a window is not emitted yet\", amritk/vector#287); its boolean result beside the array it writes waits on amritk/vector#290"
     },
     {
       "name": "rsaSignPssSha256SaltedInto",

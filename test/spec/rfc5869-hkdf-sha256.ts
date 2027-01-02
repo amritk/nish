@@ -6,7 +6,7 @@
 // parentheses; every requirement's text is quoted above its checks.
 // Property samples were chosen by the solver (boundaries) and a seeded PRNG.
 //
-// vector-contract-sha256: ed01b0505821eb10d6b6f415123b13192a659b6ca769b992cd965d3eb129e7ae
+// vector-contract-sha256: 632f025430b664a1b69f7099df3800d33664b59a595390428eef51a14ac7729e
 
 import { Suite } from "nish/testing";
 import { hkdfExpandSha256, hkdfExpandSha256Secret, hkdfExpandSha384, hkdfExpandSha384Secret, hkdfExtractSha256, hkdfExtractSha256Secret, hkdfExtractSha384, hkdfExtractSha384Secret, hkdfSha256Secret, hkdfSha384Secret } from "nish/crypto/hkdf";
@@ -150,6 +150,183 @@ class Unwrap {
     return []
   }
 }
+
+declare function getenv(name: string): string | null;
+
+/** The most inputs one failing sample's shrinking tries. */
+const SHRINK_TRIES: u32 = 500;
+
+/** Whether a failing sample is shrunk: not when VECTOR_NO_SHRINK is set. */
+const shrinkOn = (): boolean => (getenv("VECTOR_NO_SHRINK") ?? "") === "";
+
+/** Whether an input is in its property's domain and fails for the reason `s.why`. */
+type ShrinkSame = (s: Shrink, xs: u64[][]) => boolean;
+
+/**
+ * A failing input being made smaller: for each variable a list of numbers, 0
+ * the simplest, its shortest length, and whether it lies below what it shrinks to.
+ */
+class Shrink {
+  xs: u64[][];
+  least: i32[];
+  below: boolean[];
+  tries: u32;
+  kept: u32;
+  stopped: boolean;
+  same: ShrinkSame;
+  why: string;
+
+  constructor(same: ShrinkSame, why: string) {
+    this.xs = [];
+    this.least = [];
+    this.below = [];
+    this.tries = 0;
+    this.kept = 0;
+    this.stopped = false;
+    this.same = same;
+    this.why = why;
+  }
+
+  add(x: u64[], least: i32, below: boolean): void {
+    this.xs.push(x);
+    this.least.push(least);
+    this.below.push(below);
+  }
+
+  said(): string {
+    const how: string = this.kept > 0 ? "shrunk" : "no smaller input failed the same way";
+    return `${how} (tries: ${this.tries}${this.stopped ? ", the limit" : ""}): `;
+  }
+}
+
+const shrinkAt = (xs: u64[][], j: i32): u64[] => (j >= 0 && j < xs.length ? xs[j] : []);
+
+/** Tries `next`, and keeps it when it fails the same way. */
+const shrinkTry = (s: Shrink, next: u64[][]): boolean => {
+  if (s.tries >= SHRINK_TRIES) {
+    s.stopped = true;
+    return false;
+  }
+  s.tries += 1;
+  if (!s.same(s, next)) {
+    return false;
+  }
+  s.xs = next;
+  s.kept += 1;
+  return true;
+};
+
+/** Variables `a` up to `b` with their `k` numbers from `i` dropped, or set to 0: tried when that changes any. */
+const shrinkCut = (
+  s: Shrink, a: i32, b: i32, i: u32, k: u32, drop: boolean,
+): boolean => {
+  const next: u64[][] = [];
+  let changed: boolean = false;
+  for (let j: i32 = 0; j < s.xs.length && j < s.least.length; j += 1) {
+    const x: u64[] = s.xs[j];
+    const least: i32 = s.least[j];
+    const y: u64[] = [];
+    let nonzero: boolean = false;
+    for (let n: i32 = 0; n < x.length; n += 1) {
+      if (toU32(n) < i || toU32(n) - i >= k) {
+        y.push(x[n]);
+      } else {
+        nonzero = nonzero || x[n] > toU64(0);
+        if (!drop) {
+          y.push(toU64(0));
+        }
+      }
+    }
+    const cut: boolean = j >= a && j < b && (drop ? y.length < x.length && y.length >= least : nonzero);
+    next.push(cut ? y : x);
+    changed = changed || cut;
+  }
+  return changed && shrinkTry(s, next);
+};
+
+/** Ever shorter runs of numbers cut from variables `a` up to `b`, at the same places in each. */
+const shrinkCuts = (s: Shrink, a: i32, b: i32, drop: boolean): void => {
+  let k: u32 = shrinkLongest(s, a, b);
+  while (k > toU32(0)) {
+    let i: u32 = 0;
+    while (i < shrinkLongest(s, a, b) && !s.stopped) {
+      if (!shrinkCut(s, a, b, i, k, drop)) {
+        i += k;
+      }
+    }
+    k = k >> toU32(1);
+  }
+};
+
+const shrinkLongest = (s: Shrink, a: i32, b: i32): u32 => {
+  let longest: u32 = 0;
+  for (let j: i32 = a; j < b; j += 1) {
+    longest = Math.max(longest, toU32(shrinkAt(s.xs, j).length));
+  }
+  return longest;
+};
+
+/** Number `i` of variable `j` as `v`, tried. */
+const shrinkPut = (s: Shrink, j: i32, i: i32, v: u64): boolean => {
+  const next: u64[][] = [];
+  for (let m: i32 = 0; m < s.xs.length; m += 1) {
+    const x: u64[] = s.xs[m];
+    next.push(m === j ? x.map((w: u64, n: i32): u64 => (n === i ? v : w)) : x);
+  }
+  return shrinkTry(s, next);
+};
+
+/** Halves number `i` of variable `j` towards the least that still fails; the cuts have tried 0. */
+const shrinkLower = (s: Shrink, j: i32, i: i32): void => {
+  const x: u64[] = shrinkAt(s.xs, j);
+  let low: u64 = 0;
+  let high: u64 = i >= 0 && i < x.length ? x[i] : toU64(0);
+  while (high > low && high - low > toU64(1) && !s.stopped) {
+    const mid: u64 = low + ((high - low) >> toU64(1));
+    if (shrinkPut(s, j, i, mid)) {
+      high = mid;
+    } else {
+      low = mid;
+    }
+  }
+};
+
+/** Makes `s` smaller while it fails the same way, until a pass over its variables changes nothing. No clock, no randomness. */
+const shrinkRun = (s: Shrink): void => {
+  const n: i32 = toI32(s.xs.length);
+  let again: boolean = true;
+  while (again && !s.stopped) {
+    const before: u32 = s.kept;
+    if (n > 1) {
+      shrinkCuts(s, 0, n, true);
+      shrinkCuts(s, 0, n, false);
+    }
+    for (let j: i32 = 0; j < n; j += 1) {
+      shrinkCuts(s, j, j + 1, true);
+      shrinkCuts(s, j, j + 1, false);
+      const x: u64[] = shrinkAt(s.xs, j);
+      for (let i: i32 = 0; i < x.length; i += 1) {
+        shrinkLower(s, j, i);
+      }
+    }
+    again = s.kept !== before;
+  }
+};
+
+const shrinkOne = (xs: u64[][], j: i32): u64 => {
+  const x: u64[] = shrinkAt(xs, j);
+  return 0 < x.length ? x[0] : toU64(0);
+};
+
+const shrinkBelow = (s: Shrink, j: i32): boolean => j >= 0 && j < s.below.length && s.below[j];
+
+/** An integer as its distance from `to`, the simplest value of its domain, and back. */
+const shrinkGap = (below: boolean, v: u64, to: i64): u64 => (below ? toU64(to) - v : v - toU64(to));
+const shrinkBack = (below: boolean, gap: u64, to: i64): u64 => (below ? toU64(to) - gap : toU64(to) + gap);
+
+/** Bytes as numbers, and back. */
+const shrinkBytes = (v: u8[]): u64[] => v.map((b: u8): u64 => toU64(b));
+const shrinkToBytes = (x: u64[]): u8[] => x.map((n: u64): u8 => toU8(n));
 
 /** hkdfExpandSha256Secret on plain bytes: secrets are copied in, wiped after. */
 const plain_hkdfExpandSha256Secret = (a_prk: u8[], a_info: u8[], a_length: i32): u8[] | null => {
@@ -314,6 +491,28 @@ const clause_A_3_OKM = (t: Suite): boolean => t.eqStr("[A.3-OKM] RFC 5869 A.3: H
  * R-EXTRACT — RFC 5869 §2.2, DEFINITION:
  *   PRK = HMAC-Hash(salt, IKM)
  */
+const fails_P_EXTRACT_IS_HMAC = (v_salt: u8[], v_ikm: u8[]): string => {
+  const holds: boolean = bytesEq(hkdfExtractSha256(v_salt, v_ikm), hmacSha256(v_salt, v_ikm));
+  return holds ? "" : "the assertion is false";
+};
+
+const again_P_EXTRACT_IS_HMAC = (s: Shrink, xs: u64[][]): boolean => {
+  const v_salt: u8[] = shrinkToBytes(shrinkAt(xs, 0));
+  const v_ikm: u8[] = shrinkToBytes(shrinkAt(xs, 1));
+  return fails_P_EXTRACT_IS_HMAC(v_salt, v_ikm) === s.why;
+};
+
+const shrink_P_EXTRACT_IS_HMAC = (r_salt: string, r_ikm: string, why: string): string => {
+  const s: Shrink = new Shrink(again_P_EXTRACT_IS_HMAC, why);
+  s.add(shrinkBytes(unhex(r_salt)), 1, false);
+  s.add(shrinkBytes(unhex(r_ikm)), 0, false);
+  shrinkRun(s);
+  const xs: u64[][] = s.xs;
+  const v_salt: u8[] = shrinkToBytes(shrinkAt(xs, 0));
+  const v_ikm: u8[] = shrinkToBytes(shrinkAt(xs, 1));
+  return `${s.said()}salt = hex "${hexOf(v_salt)}", ikm = hex "${hexOf(v_ikm)}"`;
+};
+
 const clause_P_EXTRACT_IS_HMAC = (t: Suite): boolean => {
   const table_salt: string[] = [
     "90211e1c9d7855740b6c191c66dc041d3e1edb6846af21b9",
@@ -390,9 +589,13 @@ const clause_P_EXTRACT_IS_HMAC = (t: Suite): boolean => {
     const r_ikm: string = table_ikm[i];
     const v_salt: u8[] = unhex(r_salt);
     const v_ikm: u8[] = unhex(r_ikm);
-    const holds: boolean = bytesEq(hkdfExtractSha256(v_salt, v_ikm), hmacSha256(v_salt, v_ikm));
-    if (!holds) {
-      return t.fail("[P-EXTRACT-IS-HMAC] HKDF-Extract is HMAC-SHA-256 keyed by the salt (R-EXTRACT)", `sample ${i + 1} of 33 (len(salt) = ${toI32(v_salt.length)}, len(ikm) = ${toI32(v_ikm.length)}): the assertion is false`);
+    const why: string = fails_P_EXTRACT_IS_HMAC(v_salt, v_ikm);
+    if (why.length > 0) {
+      t.fail("[P-EXTRACT-IS-HMAC] HKDF-Extract is HMAC-SHA-256 keyed by the salt (R-EXTRACT)", `sample ${i + 1} of 33 (len(salt) = ${toI32(v_salt.length)}, len(ikm) = ${toI32(v_ikm.length)}): ${why}`);
+      if (shrinkOn()) {
+        console.log(`      ${shrink_P_EXTRACT_IS_HMAC(r_salt, r_ikm, why)}`);
+      }
+      return false;
     }
   }
   return t.pass("[P-EXTRACT-IS-HMAC] HKDF-Extract is HMAC-SHA-256 keyed by the salt (R-EXTRACT) — 33 samples");
@@ -404,6 +607,25 @@ const clause_P_EXTRACT_IS_HMAC = (t: Suite): boolean => {
  * R-SALT — RFC 5869 §2.2, DEFINITION:
  *   if not provided, it is set to a string of HashLen zeros.
  */
+const fails_P_EMPTY_SALT = (v_ikm: u8[]): string => {
+  const holds: boolean = bytesEq(hkdfExtractSha256(unhex(""), v_ikm), hmacSha256(fillBytes(0, 32), v_ikm));
+  return holds ? "" : "the assertion is false";
+};
+
+const again_P_EMPTY_SALT = (s: Shrink, xs: u64[][]): boolean => {
+  const v_ikm: u8[] = shrinkToBytes(shrinkAt(xs, 0));
+  return fails_P_EMPTY_SALT(v_ikm) === s.why;
+};
+
+const shrink_P_EMPTY_SALT = (r_ikm: string, why: string): string => {
+  const s: Shrink = new Shrink(again_P_EMPTY_SALT, why);
+  s.add(shrinkBytes(unhex(r_ikm)), 0, false);
+  shrinkRun(s);
+  const xs: u64[][] = s.xs;
+  const v_ikm: u8[] = shrinkToBytes(shrinkAt(xs, 0));
+  return `${s.said()}ikm = hex "${hexOf(v_ikm)}"`;
+};
+
 const clause_P_EMPTY_SALT = (t: Suite): boolean => {
   const table_ikm: string[] = [
     "4c4191413a85d8925157df6b34f49db1154ddcb87461b3a77a4b0ffe0ebb62aa5adccde8684dda0f0ea8f64539eccc7639c02bb04b2f5fc8ac662862d340f2c089144b7040faa23b15803f651480cdd56ca151105eb017dd6947b7ce6817e69dd810b4d98e30c08e50bce069eb69f8cc6dfa435cf4537fec558d11d204e708baadda0d50e54bcbd7d85985a0450d9040f6488143c1ae",
@@ -439,9 +661,13 @@ const clause_P_EMPTY_SALT = (t: Suite): boolean => {
   for (let i: i32 = 0; i < 29 && i < table_ikm.length; i += 1) {
     const r_ikm: string = table_ikm[i];
     const v_ikm: u8[] = unhex(r_ikm);
-    const holds: boolean = bytesEq(hkdfExtractSha256(unhex(""), v_ikm), hmacSha256(fillBytes(0, 32), v_ikm));
-    if (!holds) {
-      return t.fail("[P-EMPTY-SALT] an absent salt is HashLen zero octets (R-SALT)", `sample ${i + 1} of 29 (len(ikm) = ${toI32(v_ikm.length)}): the assertion is false`);
+    const why: string = fails_P_EMPTY_SALT(v_ikm);
+    if (why.length > 0) {
+      t.fail("[P-EMPTY-SALT] an absent salt is HashLen zero octets (R-SALT)", `sample ${i + 1} of 29 (len(ikm) = ${toI32(v_ikm.length)}): ${why}`);
+      if (shrinkOn()) {
+        console.log(`      ${shrink_P_EMPTY_SALT(r_ikm, why)}`);
+      }
+      return false;
     }
   }
   return t.pass("[P-EMPTY-SALT] an absent salt is HashLen zero octets (R-SALT) — 29 samples");
@@ -453,6 +679,28 @@ const clause_P_EMPTY_SALT = (t: Suite): boolean => {
  * R-PRK-LEN — RFC 5869 §2.2, DEFINITION:
  *   PRK a pseudorandom key (of HashLen octets)
  */
+const fails_P_PRK_LEN = (v_salt: u8[], v_ikm: u8[]): string => {
+  const holds: boolean = (toI32(hkdfExtractSha256(v_salt, v_ikm).length) === 32);
+  return holds ? "" : "the assertion is false";
+};
+
+const again_P_PRK_LEN = (s: Shrink, xs: u64[][]): boolean => {
+  const v_salt: u8[] = shrinkToBytes(shrinkAt(xs, 0));
+  const v_ikm: u8[] = shrinkToBytes(shrinkAt(xs, 1));
+  return fails_P_PRK_LEN(v_salt, v_ikm) === s.why;
+};
+
+const shrink_P_PRK_LEN = (r_salt: string, r_ikm: string, why: string): string => {
+  const s: Shrink = new Shrink(again_P_PRK_LEN, why);
+  s.add(shrinkBytes(unhex(r_salt)), 0, false);
+  s.add(shrinkBytes(unhex(r_ikm)), 0, false);
+  shrinkRun(s);
+  const xs: u64[][] = s.xs;
+  const v_salt: u8[] = shrinkToBytes(shrinkAt(xs, 0));
+  const v_ikm: u8[] = shrinkToBytes(shrinkAt(xs, 1));
+  return `${s.said()}salt = hex "${hexOf(v_salt)}", ikm = hex "${hexOf(v_ikm)}"`;
+};
+
 const clause_P_PRK_LEN = (t: Suite): boolean => {
   const table_salt: string[] = [
     "46190975d7ee09766d52a800814dfcdd58ef206aac533ea957126def692718d111eb5dcb6f17058ebe97055f8b816733bcb97e4475bab1feda538abd2f7674ff16293f8851f32efcd6e26c229251556727585d47fe150816d5c3382df01450f8c05f34616e01cfb4762296d6189648c7866b74f6fa95da5049e897b03fdb6360d2e458de83c6b6853dff",
@@ -529,9 +777,13 @@ const clause_P_PRK_LEN = (t: Suite): boolean => {
     const r_ikm: string = table_ikm[i];
     const v_salt: u8[] = unhex(r_salt);
     const v_ikm: u8[] = unhex(r_ikm);
-    const holds: boolean = (toI32(hkdfExtractSha256(v_salt, v_ikm).length) === 32);
-    if (!holds) {
-      return t.fail("[P-PRK-LEN] the PRK is HashLen octets (R-PRK-LEN)", `sample ${i + 1} of 33 (len(salt) = ${toI32(v_salt.length)}, len(ikm) = ${toI32(v_ikm.length)}): the assertion is false`);
+    const why: string = fails_P_PRK_LEN(v_salt, v_ikm);
+    if (why.length > 0) {
+      t.fail("[P-PRK-LEN] the PRK is HashLen octets (R-PRK-LEN)", `sample ${i + 1} of 33 (len(salt) = ${toI32(v_salt.length)}, len(ikm) = ${toI32(v_ikm.length)}): ${why}`);
+      if (shrinkOn()) {
+        console.log(`      ${shrink_P_PRK_LEN(r_salt, r_ikm, why)}`);
+      }
+      return false;
     }
   }
   return t.pass("[P-PRK-LEN] the PRK is HashLen octets (R-PRK-LEN) — 33 samples");
@@ -544,6 +796,31 @@ const clause_P_PRK_LEN = (t: Suite): boolean => {
  *   PRK a pseudorandom key of at least HashLen octets (usually, the output
  *   from the extract step)
  */
+const fails_P_SHORT_PRK = (v_prk: u8[], v_info: u8[], v_n: i32): string => {
+  const holds: boolean = (isNullBytes(hkdfExpandSha256(v_prk, v_info, v_n)) && isNullBytes(plain_hkdfExpandSha256Secret(v_prk, v_info, v_n)));
+  return holds ? "" : "the assertion is false";
+};
+
+const again_P_SHORT_PRK = (s: Shrink, xs: u64[][]): boolean => {
+  const v_prk: u8[] = shrinkToBytes(shrinkAt(xs, 0));
+  const v_info: u8[] = shrinkToBytes(shrinkAt(xs, 1));
+  const v_n: i32 = toI32(toI64(shrinkBack(shrinkBelow(s, 2), shrinkOne(xs, 2), toI64(0))));
+  return fails_P_SHORT_PRK(v_prk, v_info, v_n) === s.why;
+};
+
+const shrink_P_SHORT_PRK = (r_prk: string, r_info: string, r_n: i32, why: string): string => {
+  const s: Shrink = new Shrink(again_P_SHORT_PRK, why);
+  s.add(shrinkBytes(unhex(r_prk)), 0, false);
+  s.add(shrinkBytes(unhex(r_info)), 0, false);
+  s.add([shrinkGap(r_n < 0, toU64(r_n), toI64(0))], 1, r_n < 0);
+  shrinkRun(s);
+  const xs: u64[][] = s.xs;
+  const v_prk: u8[] = shrinkToBytes(shrinkAt(xs, 0));
+  const v_info: u8[] = shrinkToBytes(shrinkAt(xs, 1));
+  const v_n: i32 = toI32(toI64(shrinkBack(shrinkBelow(s, 2), shrinkOne(xs, 2), toI64(0))));
+  return `${s.said()}prk = hex "${hexOf(v_prk)}", info = hex "${hexOf(v_info)}", n = ${v_n}`;
+};
+
 const clause_P_SHORT_PRK = (t: Suite): boolean => {
   const table_prk: string[] = [
     "b49b3a7fc55f6a3eddde8da945529da553511c0ecae2",
@@ -631,9 +908,13 @@ const clause_P_SHORT_PRK = (t: Suite): boolean => {
     const v_prk: u8[] = unhex(r_prk);
     const v_info: u8[] = unhex(r_info);
     const v_n: i32 = r_n;
-    const holds: boolean = (isNullBytes(hkdfExpandSha256(v_prk, v_info, v_n)) && isNullBytes(plain_hkdfExpandSha256Secret(v_prk, v_info, v_n)));
-    if (!holds) {
-      return t.fail("[P-SHORT-PRK] Expand and its Secret form refuse a PRK shorter than HashLen with null (R-PRK-MIN)", `sample ${i + 1} of 37 (len(prk) = ${toI32(v_prk.length)}, len(info) = ${toI32(v_info.length)}, n = ${v_n}): the assertion is false`);
+    const why: string = fails_P_SHORT_PRK(v_prk, v_info, v_n);
+    if (why.length > 0) {
+      t.fail("[P-SHORT-PRK] Expand and its Secret form refuse a PRK shorter than HashLen with null (R-PRK-MIN)", `sample ${i + 1} of 37 (len(prk) = ${toI32(v_prk.length)}, len(info) = ${toI32(v_info.length)}, n = ${v_n}): ${why}`);
+      if (shrinkOn()) {
+        console.log(`      ${shrink_P_SHORT_PRK(r_prk, r_info, r_n, why)}`);
+      }
+      return false;
     }
   }
   return t.pass("[P-SHORT-PRK] Expand and its Secret form refuse a PRK shorter than HashLen with null (R-PRK-MIN) — 37 samples");
@@ -648,6 +929,35 @@ const clause_P_SHORT_PRK = (t: Suite): boolean => {
  * R-OKM-LEN — RFC 5869 §2.3, DEFINITION:
  *   OKM output keying material (of L octets)
  */
+const fails_P_EXPAND_LENGTH = (v_prk: u8[], v_info: u8[], v_n: i32): string => {
+  const u: Unwrap = new Unwrap();
+  const holds: boolean = ((!(v_n <= wrappingMul(255, 32)) || (!isNullBytes(hkdfExpandSha256(v_prk, v_info, v_n)) && (toI32(u.get(hkdfExpandSha256(v_prk, v_info, v_n)).length) === v_n))) && (!(v_n > wrappingMul(255, 32)) || isNullBytes(hkdfExpandSha256(v_prk, v_info, v_n))));
+  if (u.sawNull) {
+    return "unwrap met a null";
+  }
+  return holds ? "" : "the assertion is false";
+};
+
+const again_P_EXPAND_LENGTH = (s: Shrink, xs: u64[][]): boolean => {
+  const v_prk: u8[] = shrinkToBytes(shrinkAt(xs, 0));
+  const v_info: u8[] = shrinkToBytes(shrinkAt(xs, 1));
+  const v_n: i32 = toI32(toI64(shrinkBack(shrinkBelow(s, 2), shrinkOne(xs, 2), toI64(0))));
+  return fails_P_EXPAND_LENGTH(v_prk, v_info, v_n) === s.why;
+};
+
+const shrink_P_EXPAND_LENGTH = (r_prk: string, r_info: string, r_n: i32, why: string): string => {
+  const s: Shrink = new Shrink(again_P_EXPAND_LENGTH, why);
+  s.add(shrinkBytes(unhex(r_prk)), 32, false);
+  s.add(shrinkBytes(unhex(r_info)), 0, false);
+  s.add([shrinkGap(r_n < 0, toU64(r_n), toI64(0))], 1, r_n < 0);
+  shrinkRun(s);
+  const xs: u64[][] = s.xs;
+  const v_prk: u8[] = shrinkToBytes(shrinkAt(xs, 0));
+  const v_info: u8[] = shrinkToBytes(shrinkAt(xs, 1));
+  const v_n: i32 = toI32(toI64(shrinkBack(shrinkBelow(s, 2), shrinkOne(xs, 2), toI64(0))));
+  return `${s.said()}prk = hex "${hexOf(v_prk)}", info = hex "${hexOf(v_info)}", n = ${v_n}`;
+};
+
 const clause_P_EXPAND_LENGTH = (t: Suite): boolean => {
   const table_prk: string[] = [
     "6ea282f4e16ebb62ad13589407bcb435c1ea52fb4c11ad18862addf10308c1a6526148e6212ed7599fcf866e99833da583814af4ea520dc31b180880",
@@ -741,14 +1051,13 @@ const clause_P_EXPAND_LENGTH = (t: Suite): boolean => {
     const v_prk: u8[] = unhex(r_prk);
     const v_info: u8[] = unhex(r_info);
     const v_n: i32 = r_n;
-    const u: Unwrap = new Unwrap();
-    const holds: boolean = ((!(v_n <= wrappingMul(255, 32)) || (!isNullBytes(hkdfExpandSha256(v_prk, v_info, v_n)) && (toI32(u.get(hkdfExpandSha256(v_prk, v_info, v_n)).length) === v_n))) && (!(v_n > wrappingMul(255, 32)) || isNullBytes(hkdfExpandSha256(v_prk, v_info, v_n))));
-    if (u.sawNull || !holds) {
-      let why: string = "the assertion is false";
-      if (u.sawNull) {
-        why = "unwrap met a null";
+    const why: string = fails_P_EXPAND_LENGTH(v_prk, v_info, v_n);
+    if (why.length > 0) {
+      t.fail("[P-EXPAND-LENGTH] Expand gives exactly L octets for L <= 255*HashLen and refuses a longer L (R-L, R-OKM-LEN)", `sample ${i + 1} of 40 (len(prk) = ${toI32(v_prk.length)}, len(info) = ${toI32(v_info.length)}, n = ${v_n}): ${why}`);
+      if (shrinkOn()) {
+        console.log(`      ${shrink_P_EXPAND_LENGTH(r_prk, r_info, r_n, why)}`);
       }
-      return t.fail("[P-EXPAND-LENGTH] Expand gives exactly L octets for L <= 255*HashLen and refuses a longer L (R-L, R-OKM-LEN)", `sample ${i + 1} of 40 (len(prk) = ${toI32(v_prk.length)}, len(info) = ${toI32(v_info.length)}, n = ${v_n}): ${why}`);
+      return false;
     }
   }
   return t.pass("[P-EXPAND-LENGTH] Expand gives exactly L octets for L <= 255*HashLen and refuses a longer L (R-L, R-OKM-LEN) — 40 samples");
@@ -760,6 +1069,31 @@ const clause_P_EXPAND_LENGTH = (t: Suite): boolean => {
  * R-L — RFC 5869 §2.3, DEFINITION:
  *   L length of output keying material in octets (<= 255*HashLen)
  */
+const fails_P_NEGATIVE_L = (v_prk: u8[], v_info: u8[], v_n: i32): string => {
+  const holds: boolean = isNullBytes(hkdfExpandSha256(v_prk, v_info, v_n));
+  return holds ? "" : "the assertion is false";
+};
+
+const again_P_NEGATIVE_L = (s: Shrink, xs: u64[][]): boolean => {
+  const v_prk: u8[] = shrinkToBytes(shrinkAt(xs, 0));
+  const v_info: u8[] = shrinkToBytes(shrinkAt(xs, 1));
+  const v_n: i32 = toI32(toI64(shrinkBack(shrinkBelow(s, 2), shrinkOne(xs, 2), toI64(-1))));
+  return fails_P_NEGATIVE_L(v_prk, v_info, v_n) === s.why;
+};
+
+const shrink_P_NEGATIVE_L = (r_prk: string, r_info: string, r_n: i32, why: string): string => {
+  const s: Shrink = new Shrink(again_P_NEGATIVE_L, why);
+  s.add(shrinkBytes(unhex(r_prk)), 32, false);
+  s.add(shrinkBytes(unhex(r_info)), 0, false);
+  s.add([shrinkGap(r_n < (-1), toU64(r_n), toI64(-1))], 1, r_n < (-1));
+  shrinkRun(s);
+  const xs: u64[][] = s.xs;
+  const v_prk: u8[] = shrinkToBytes(shrinkAt(xs, 0));
+  const v_info: u8[] = shrinkToBytes(shrinkAt(xs, 1));
+  const v_n: i32 = toI32(toI64(shrinkBack(shrinkBelow(s, 2), shrinkOne(xs, 2), toI64(-1))));
+  return `${s.said()}prk = hex "${hexOf(v_prk)}", info = hex "${hexOf(v_info)}", n = ${v_n}`;
+};
+
 const clause_P_NEGATIVE_L = (t: Suite): boolean => {
   const table_prk: string[] = [
     "ccbe104468af652515f484caf5fd89a0c15572acff4d24b685a5ed81be470b7ecc2ef0d19b7fee4c7c01338af5205e9cbe",
@@ -847,9 +1181,13 @@ const clause_P_NEGATIVE_L = (t: Suite): boolean => {
     const v_prk: u8[] = unhex(r_prk);
     const v_info: u8[] = unhex(r_info);
     const v_n: i32 = r_n;
-    const holds: boolean = isNullBytes(hkdfExpandSha256(v_prk, v_info, v_n));
-    if (!holds) {
-      return t.fail("[P-NEGATIVE-L] Expand refuses a negative L with null (R-L)", `sample ${i + 1} of 37 (len(prk) = ${toI32(v_prk.length)}, len(info) = ${toI32(v_info.length)}, n = ${v_n}): the assertion is false`);
+    const why: string = fails_P_NEGATIVE_L(v_prk, v_info, v_n);
+    if (why.length > 0) {
+      t.fail("[P-NEGATIVE-L] Expand refuses a negative L with null (R-L)", `sample ${i + 1} of 37 (len(prk) = ${toI32(v_prk.length)}, len(info) = ${toI32(v_info.length)}, n = ${v_n}): ${why}`);
+      if (shrinkOn()) {
+        console.log(`      ${shrink_P_NEGATIVE_L(r_prk, r_info, r_n, why)}`);
+      }
+      return false;
     }
   }
   return t.pass("[P-NEGATIVE-L] Expand refuses a negative L with null (R-L) — 37 samples");
@@ -862,6 +1200,32 @@ const clause_P_NEGATIVE_L = (t: Suite): boolean => {
  *   T(0) = empty string (zero length) T(1) = HMAC-Hash(PRK, T(0) | info |
  *   0x01) T(2) = HMAC-Hash(PRK, T(1) | info | 0x02)
  */
+const fails_P_T1_T2 = (v_prk: u8[], v_info: u8[]): string => {
+  const u: Unwrap = new Unwrap();
+  const holds: boolean = (bytesEq(sliceBytes(u.get(hkdfExpandSha256(v_prk, v_info, 64)), 0, 32), hmacSha256(v_prk, concatBytes(v_info, unhex("01")))) && bytesEq(sliceBytes(u.get(hkdfExpandSha256(v_prk, v_info, 64)), 32, 64), hmacSha256(v_prk, concatBytes(concatBytes(hmacSha256(v_prk, concatBytes(v_info, unhex("01"))), v_info), unhex("02")))));
+  if (u.sawNull) {
+    return "unwrap met a null";
+  }
+  return holds ? "" : "the assertion is false";
+};
+
+const again_P_T1_T2 = (s: Shrink, xs: u64[][]): boolean => {
+  const v_prk: u8[] = shrinkToBytes(shrinkAt(xs, 0));
+  const v_info: u8[] = shrinkToBytes(shrinkAt(xs, 1));
+  return fails_P_T1_T2(v_prk, v_info) === s.why;
+};
+
+const shrink_P_T1_T2 = (r_prk: string, r_info: string, why: string): string => {
+  const s: Shrink = new Shrink(again_P_T1_T2, why);
+  s.add(shrinkBytes(unhex(r_prk)), 32, false);
+  s.add(shrinkBytes(unhex(r_info)), 0, false);
+  shrinkRun(s);
+  const xs: u64[][] = s.xs;
+  const v_prk: u8[] = shrinkToBytes(shrinkAt(xs, 0));
+  const v_info: u8[] = shrinkToBytes(shrinkAt(xs, 1));
+  return `${s.said()}prk = hex "${hexOf(v_prk)}", info = hex "${hexOf(v_info)}"`;
+};
+
 const clause_P_T1_T2 = (t: Suite): boolean => {
   const table_prk: string[] = [
     "eb0b76c4602b1474c8e30014c46de89ca99022d001dd00e0f1ede0cca8a738cee383219befad54debfdde42c29f5a0dc37e9ef53be",
@@ -938,14 +1302,13 @@ const clause_P_T1_T2 = (t: Suite): boolean => {
     const r_info: string = table_info[i];
     const v_prk: u8[] = unhex(r_prk);
     const v_info: u8[] = unhex(r_info);
-    const u: Unwrap = new Unwrap();
-    const holds: boolean = (bytesEq(sliceBytes(u.get(hkdfExpandSha256(v_prk, v_info, 64)), 0, 32), hmacSha256(v_prk, concatBytes(v_info, unhex("01")))) && bytesEq(sliceBytes(u.get(hkdfExpandSha256(v_prk, v_info, 64)), 32, 64), hmacSha256(v_prk, concatBytes(concatBytes(hmacSha256(v_prk, concatBytes(v_info, unhex("01"))), v_info), unhex("02")))));
-    if (u.sawNull || !holds) {
-      let why: string = "the assertion is false";
-      if (u.sawNull) {
-        why = "unwrap met a null";
+    const why: string = fails_P_T1_T2(v_prk, v_info);
+    if (why.length > 0) {
+      t.fail("[P-T1-T2] the first two blocks are T(1) and T(2) as §2.3 defines them (R-T)", `sample ${i + 1} of 33 (len(prk) = ${toI32(v_prk.length)}, len(info) = ${toI32(v_info.length)}): ${why}`);
+      if (shrinkOn()) {
+        console.log(`      ${shrink_P_T1_T2(r_prk, r_info, why)}`);
       }
-      return t.fail("[P-T1-T2] the first two blocks are T(1) and T(2) as §2.3 defines them (R-T)", `sample ${i + 1} of 33 (len(prk) = ${toI32(v_prk.length)}, len(info) = ${toI32(v_info.length)}): ${why}`);
+      return false;
     }
   }
   return t.pass("[P-T1-T2] the first two blocks are T(1) and T(2) as §2.3 defines them (R-T) — 33 samples");
@@ -957,6 +1320,43 @@ const clause_P_T1_T2 = (t: Suite): boolean => {
  * R-OKM-FIRST — RFC 5869 §2.3, DEFINITION:
  *   OKM = first L octets of T
  */
+const where_P_PREFIX = (v_prk: u8[], v_info: u8[], v_n: i32, v_m: i32): boolean => {
+  const holds: boolean = (v_n <= v_m);
+  return holds;
+};
+
+const fails_P_PREFIX = (v_prk: u8[], v_info: u8[], v_n: i32, v_m: i32): string => {
+  const u: Unwrap = new Unwrap();
+  const holds: boolean = bytesEq(sliceBytes(u.get(hkdfExpandSha256(v_prk, v_info, v_m)), 0, v_n), u.get(hkdfExpandSha256(v_prk, v_info, v_n)));
+  if (u.sawNull) {
+    return "unwrap met a null";
+  }
+  return holds ? "" : "the assertion is false";
+};
+
+const again_P_PREFIX = (s: Shrink, xs: u64[][]): boolean => {
+  const v_prk: u8[] = shrinkToBytes(shrinkAt(xs, 0));
+  const v_info: u8[] = shrinkToBytes(shrinkAt(xs, 1));
+  const v_n: i32 = toI32(toI64(shrinkBack(shrinkBelow(s, 2), shrinkOne(xs, 2), toI64(0))));
+  const v_m: i32 = toI32(toI64(shrinkBack(shrinkBelow(s, 3), shrinkOne(xs, 3), toI64(0))));
+  return where_P_PREFIX(v_prk, v_info, v_n, v_m) && fails_P_PREFIX(v_prk, v_info, v_n, v_m) === s.why;
+};
+
+const shrink_P_PREFIX = (r_prk: string, r_info: string, r_n: i32, r_m: i32, why: string): string => {
+  const s: Shrink = new Shrink(again_P_PREFIX, why);
+  s.add(shrinkBytes(unhex(r_prk)), 32, false);
+  s.add(shrinkBytes(unhex(r_info)), 0, false);
+  s.add([shrinkGap(r_n < 0, toU64(r_n), toI64(0))], 1, r_n < 0);
+  s.add([shrinkGap(r_m < 0, toU64(r_m), toI64(0))], 1, r_m < 0);
+  shrinkRun(s);
+  const xs: u64[][] = s.xs;
+  const v_prk: u8[] = shrinkToBytes(shrinkAt(xs, 0));
+  const v_info: u8[] = shrinkToBytes(shrinkAt(xs, 1));
+  const v_n: i32 = toI32(toI64(shrinkBack(shrinkBelow(s, 2), shrinkOne(xs, 2), toI64(0))));
+  const v_m: i32 = toI32(toI64(shrinkBack(shrinkBelow(s, 3), shrinkOne(xs, 3), toI64(0))));
+  return `${s.said()}prk = hex "${hexOf(v_prk)}", info = hex "${hexOf(v_info)}", n = ${v_n}, m = ${v_m}`;
+};
+
 const clause_P_PREFIX = (t: Suite): boolean => {
   const table_prk: string[] = [
     "9a1cba27661de54c55fdc0776d0b80ce8a77d02dd510c8fa948933ed704ead11",
@@ -1059,14 +1459,13 @@ const clause_P_PREFIX = (t: Suite): boolean => {
     const v_info: u8[] = unhex(r_info);
     const v_n: i32 = r_n;
     const v_m: i32 = r_m;
-    const u: Unwrap = new Unwrap();
-    const holds: boolean = bytesEq(sliceBytes(u.get(hkdfExpandSha256(v_prk, v_info, v_m)), 0, v_n), u.get(hkdfExpandSha256(v_prk, v_info, v_n)));
-    if (u.sawNull || !holds) {
-      let why: string = "the assertion is false";
-      if (u.sawNull) {
-        why = "unwrap met a null";
+    const why: string = fails_P_PREFIX(v_prk, v_info, v_n, v_m);
+    if (why.length > 0) {
+      t.fail("[P-PREFIX] OKM is the first L octets of one stream T: a shorter L is a prefix of a longer one (R-OKM-FIRST)", `sample ${i + 1} of 43 (len(prk) = ${toI32(v_prk.length)}, len(info) = ${toI32(v_info.length)}, n = ${v_n}, m = ${v_m}): ${why}`);
+      if (shrinkOn()) {
+        console.log(`      ${shrink_P_PREFIX(r_prk, r_info, r_n, r_m, why)}`);
       }
-      return t.fail("[P-PREFIX] OKM is the first L octets of one stream T: a shorter L is a prefix of a longer one (R-OKM-FIRST)", `sample ${i + 1} of 43 (len(prk) = ${toI32(v_prk.length)}, len(info) = ${toI32(v_info.length)}, n = ${v_n}, m = ${v_m}): ${why}`);
+      return false;
     }
   }
   return t.pass("[P-PREFIX] OKM is the first L octets of one stream T: a shorter L is a prefix of a longer one (R-OKM-FIRST) — 43 samples");
@@ -1078,6 +1477,28 @@ const clause_P_PREFIX = (t: Suite): boolean => {
  * R-EXTRACT — RFC 5869 §2.2, DEFINITION:
  *   PRK = HMAC-Hash(salt, IKM)
  */
+const fails_P_EXTRACT_IS_HMAC_384 = (v_salt: u8[], v_ikm: u8[]): string => {
+  const holds: boolean = bytesEq(hkdfExtractSha384(v_salt, v_ikm), hmacSha384(v_salt, v_ikm));
+  return holds ? "" : "the assertion is false";
+};
+
+const again_P_EXTRACT_IS_HMAC_384 = (s: Shrink, xs: u64[][]): boolean => {
+  const v_salt: u8[] = shrinkToBytes(shrinkAt(xs, 0));
+  const v_ikm: u8[] = shrinkToBytes(shrinkAt(xs, 1));
+  return fails_P_EXTRACT_IS_HMAC_384(v_salt, v_ikm) === s.why;
+};
+
+const shrink_P_EXTRACT_IS_HMAC_384 = (r_salt: string, r_ikm: string, why: string): string => {
+  const s: Shrink = new Shrink(again_P_EXTRACT_IS_HMAC_384, why);
+  s.add(shrinkBytes(unhex(r_salt)), 1, false);
+  s.add(shrinkBytes(unhex(r_ikm)), 0, false);
+  shrinkRun(s);
+  const xs: u64[][] = s.xs;
+  const v_salt: u8[] = shrinkToBytes(shrinkAt(xs, 0));
+  const v_ikm: u8[] = shrinkToBytes(shrinkAt(xs, 1));
+  return `${s.said()}salt = hex "${hexOf(v_salt)}", ikm = hex "${hexOf(v_ikm)}"`;
+};
+
 const clause_P_EXTRACT_IS_HMAC_384 = (t: Suite): boolean => {
   const table_salt: string[] = [
     "66836135bf4b180084987cd96c087eac6153614316be2979170f4b5a445b6291e54def106843770e074d3e94e91475d22ba8e7e4eb1ede99c1eb35e99da208ea59f696a844b02f3aecdb5f01ae137c0ace449262ab5b893fa0bf51caeb52f0b097bbea74",
@@ -1154,9 +1575,13 @@ const clause_P_EXTRACT_IS_HMAC_384 = (t: Suite): boolean => {
     const r_ikm: string = table_ikm[i];
     const v_salt: u8[] = unhex(r_salt);
     const v_ikm: u8[] = unhex(r_ikm);
-    const holds: boolean = bytesEq(hkdfExtractSha384(v_salt, v_ikm), hmacSha384(v_salt, v_ikm));
-    if (!holds) {
-      return t.fail("[P-EXTRACT-IS-HMAC-384] HKDF-Extract over SHA-384 is HMAC-SHA-384 keyed by the salt (R-EXTRACT)", `sample ${i + 1} of 33 (len(salt) = ${toI32(v_salt.length)}, len(ikm) = ${toI32(v_ikm.length)}): the assertion is false`);
+    const why: string = fails_P_EXTRACT_IS_HMAC_384(v_salt, v_ikm);
+    if (why.length > 0) {
+      t.fail("[P-EXTRACT-IS-HMAC-384] HKDF-Extract over SHA-384 is HMAC-SHA-384 keyed by the salt (R-EXTRACT)", `sample ${i + 1} of 33 (len(salt) = ${toI32(v_salt.length)}, len(ikm) = ${toI32(v_ikm.length)}): ${why}`);
+      if (shrinkOn()) {
+        console.log(`      ${shrink_P_EXTRACT_IS_HMAC_384(r_salt, r_ikm, why)}`);
+      }
+      return false;
     }
   }
   return t.pass("[P-EXTRACT-IS-HMAC-384] HKDF-Extract over SHA-384 is HMAC-SHA-384 keyed by the salt (R-EXTRACT) — 33 samples");
@@ -1168,6 +1593,25 @@ const clause_P_EXTRACT_IS_HMAC_384 = (t: Suite): boolean => {
  * R-SALT — RFC 5869 §2.2, DEFINITION:
  *   if not provided, it is set to a string of HashLen zeros.
  */
+const fails_P_EMPTY_SALT_384 = (v_ikm: u8[]): string => {
+  const holds: boolean = bytesEq(hkdfExtractSha384(unhex(""), v_ikm), hmacSha384(fillBytes(0, 48), v_ikm));
+  return holds ? "" : "the assertion is false";
+};
+
+const again_P_EMPTY_SALT_384 = (s: Shrink, xs: u64[][]): boolean => {
+  const v_ikm: u8[] = shrinkToBytes(shrinkAt(xs, 0));
+  return fails_P_EMPTY_SALT_384(v_ikm) === s.why;
+};
+
+const shrink_P_EMPTY_SALT_384 = (r_ikm: string, why: string): string => {
+  const s: Shrink = new Shrink(again_P_EMPTY_SALT_384, why);
+  s.add(shrinkBytes(unhex(r_ikm)), 0, false);
+  shrinkRun(s);
+  const xs: u64[][] = s.xs;
+  const v_ikm: u8[] = shrinkToBytes(shrinkAt(xs, 0));
+  return `${s.said()}ikm = hex "${hexOf(v_ikm)}"`;
+};
+
 const clause_P_EMPTY_SALT_384 = (t: Suite): boolean => {
   const table_ikm: string[] = [
     "454b8310837f",
@@ -1203,9 +1647,13 @@ const clause_P_EMPTY_SALT_384 = (t: Suite): boolean => {
   for (let i: i32 = 0; i < 29 && i < table_ikm.length; i += 1) {
     const r_ikm: string = table_ikm[i];
     const v_ikm: u8[] = unhex(r_ikm);
-    const holds: boolean = bytesEq(hkdfExtractSha384(unhex(""), v_ikm), hmacSha384(fillBytes(0, 48), v_ikm));
-    if (!holds) {
-      return t.fail("[P-EMPTY-SALT-384] an absent salt is HashLen zero octets, 48 for SHA-384 (R-SALT)", `sample ${i + 1} of 29 (len(ikm) = ${toI32(v_ikm.length)}): the assertion is false`);
+    const why: string = fails_P_EMPTY_SALT_384(v_ikm);
+    if (why.length > 0) {
+      t.fail("[P-EMPTY-SALT-384] an absent salt is HashLen zero octets, 48 for SHA-384 (R-SALT)", `sample ${i + 1} of 29 (len(ikm) = ${toI32(v_ikm.length)}): ${why}`);
+      if (shrinkOn()) {
+        console.log(`      ${shrink_P_EMPTY_SALT_384(r_ikm, why)}`);
+      }
+      return false;
     }
   }
   return t.pass("[P-EMPTY-SALT-384] an absent salt is HashLen zero octets, 48 for SHA-384 (R-SALT) — 29 samples");
@@ -1218,6 +1666,32 @@ const clause_P_EMPTY_SALT_384 = (t: Suite): boolean => {
  *   T(0) = empty string (zero length) T(1) = HMAC-Hash(PRK, T(0) | info |
  *   0x01) T(2) = HMAC-Hash(PRK, T(1) | info | 0x02)
  */
+const fails_P_T1_T2_384 = (v_prk: u8[], v_info: u8[]): string => {
+  const u: Unwrap = new Unwrap();
+  const holds: boolean = (bytesEq(sliceBytes(u.get(hkdfExpandSha384(v_prk, v_info, 96)), 0, 48), hmacSha384(v_prk, concatBytes(v_info, unhex("01")))) && bytesEq(sliceBytes(u.get(hkdfExpandSha384(v_prk, v_info, 96)), 48, 96), hmacSha384(v_prk, concatBytes(concatBytes(hmacSha384(v_prk, concatBytes(v_info, unhex("01"))), v_info), unhex("02")))));
+  if (u.sawNull) {
+    return "unwrap met a null";
+  }
+  return holds ? "" : "the assertion is false";
+};
+
+const again_P_T1_T2_384 = (s: Shrink, xs: u64[][]): boolean => {
+  const v_prk: u8[] = shrinkToBytes(shrinkAt(xs, 0));
+  const v_info: u8[] = shrinkToBytes(shrinkAt(xs, 1));
+  return fails_P_T1_T2_384(v_prk, v_info) === s.why;
+};
+
+const shrink_P_T1_T2_384 = (r_prk: string, r_info: string, why: string): string => {
+  const s: Shrink = new Shrink(again_P_T1_T2_384, why);
+  s.add(shrinkBytes(unhex(r_prk)), 48, false);
+  s.add(shrinkBytes(unhex(r_info)), 0, false);
+  shrinkRun(s);
+  const xs: u64[][] = s.xs;
+  const v_prk: u8[] = shrinkToBytes(shrinkAt(xs, 0));
+  const v_info: u8[] = shrinkToBytes(shrinkAt(xs, 1));
+  return `${s.said()}prk = hex "${hexOf(v_prk)}", info = hex "${hexOf(v_info)}"`;
+};
+
 const clause_P_T1_T2_384 = (t: Suite): boolean => {
   const table_prk: string[] = [
     "503a7653cf80652f704a043ec3844b5b0e37fbeaa591f679ad43d06dd25994329158952bfddbe16823347ac67973afde1694115b1382f646bd",
@@ -1294,14 +1768,13 @@ const clause_P_T1_T2_384 = (t: Suite): boolean => {
     const r_info: string = table_info[i];
     const v_prk: u8[] = unhex(r_prk);
     const v_info: u8[] = unhex(r_info);
-    const u: Unwrap = new Unwrap();
-    const holds: boolean = (bytesEq(sliceBytes(u.get(hkdfExpandSha384(v_prk, v_info, 96)), 0, 48), hmacSha384(v_prk, concatBytes(v_info, unhex("01")))) && bytesEq(sliceBytes(u.get(hkdfExpandSha384(v_prk, v_info, 96)), 48, 96), hmacSha384(v_prk, concatBytes(concatBytes(hmacSha384(v_prk, concatBytes(v_info, unhex("01"))), v_info), unhex("02")))));
-    if (u.sawNull || !holds) {
-      let why: string = "the assertion is false";
-      if (u.sawNull) {
-        why = "unwrap met a null";
+    const why: string = fails_P_T1_T2_384(v_prk, v_info);
+    if (why.length > 0) {
+      t.fail("[P-T1-T2-384] over SHA-384, the first two blocks are T(1) and T(2) as §2.3 defines them (R-T)", `sample ${i + 1} of 33 (len(prk) = ${toI32(v_prk.length)}, len(info) = ${toI32(v_info.length)}): ${why}`);
+      if (shrinkOn()) {
+        console.log(`      ${shrink_P_T1_T2_384(r_prk, r_info, why)}`);
       }
-      return t.fail("[P-T1-T2-384] over SHA-384, the first two blocks are T(1) and T(2) as §2.3 defines them (R-T)", `sample ${i + 1} of 33 (len(prk) = ${toI32(v_prk.length)}, len(info) = ${toI32(v_info.length)}): ${why}`);
+      return false;
     }
   }
   return t.pass("[P-T1-T2-384] over SHA-384, the first two blocks are T(1) and T(2) as §2.3 defines them (R-T) — 33 samples");
@@ -1316,6 +1789,35 @@ const clause_P_T1_T2_384 = (t: Suite): boolean => {
  * R-OKM-LEN — RFC 5869 §2.3, DEFINITION:
  *   OKM output keying material (of L octets)
  */
+const fails_P_EXPAND_LENGTH_384 = (v_prk: u8[], v_info: u8[], v_n: i32): string => {
+  const u: Unwrap = new Unwrap();
+  const holds: boolean = ((!(v_n <= wrappingMul(255, 48)) || (!isNullBytes(hkdfExpandSha384(v_prk, v_info, v_n)) && (toI32(u.get(hkdfExpandSha384(v_prk, v_info, v_n)).length) === v_n))) && (!(v_n > wrappingMul(255, 48)) || isNullBytes(hkdfExpandSha384(v_prk, v_info, v_n))));
+  if (u.sawNull) {
+    return "unwrap met a null";
+  }
+  return holds ? "" : "the assertion is false";
+};
+
+const again_P_EXPAND_LENGTH_384 = (s: Shrink, xs: u64[][]): boolean => {
+  const v_prk: u8[] = shrinkToBytes(shrinkAt(xs, 0));
+  const v_info: u8[] = shrinkToBytes(shrinkAt(xs, 1));
+  const v_n: i32 = toI32(toI64(shrinkBack(shrinkBelow(s, 2), shrinkOne(xs, 2), toI64(0))));
+  return fails_P_EXPAND_LENGTH_384(v_prk, v_info, v_n) === s.why;
+};
+
+const shrink_P_EXPAND_LENGTH_384 = (r_prk: string, r_info: string, r_n: i32, why: string): string => {
+  const s: Shrink = new Shrink(again_P_EXPAND_LENGTH_384, why);
+  s.add(shrinkBytes(unhex(r_prk)), 48, false);
+  s.add(shrinkBytes(unhex(r_info)), 0, false);
+  s.add([shrinkGap(r_n < 0, toU64(r_n), toI64(0))], 1, r_n < 0);
+  shrinkRun(s);
+  const xs: u64[][] = s.xs;
+  const v_prk: u8[] = shrinkToBytes(shrinkAt(xs, 0));
+  const v_info: u8[] = shrinkToBytes(shrinkAt(xs, 1));
+  const v_n: i32 = toI32(toI64(shrinkBack(shrinkBelow(s, 2), shrinkOne(xs, 2), toI64(0))));
+  return `${s.said()}prk = hex "${hexOf(v_prk)}", info = hex "${hexOf(v_info)}", n = ${v_n}`;
+};
+
 const clause_P_EXPAND_LENGTH_384 = (t: Suite): boolean => {
   const table_prk: string[] = [
     "bd786a3e8d33a8974a04d580c6a20f9de3161c1ca835be7ca03077fbe88fe915fe306662a9ff1f0e490cdf44e48c73a9c974443aaa",
@@ -1409,14 +1911,13 @@ const clause_P_EXPAND_LENGTH_384 = (t: Suite): boolean => {
     const v_prk: u8[] = unhex(r_prk);
     const v_info: u8[] = unhex(r_info);
     const v_n: i32 = r_n;
-    const u: Unwrap = new Unwrap();
-    const holds: boolean = ((!(v_n <= wrappingMul(255, 48)) || (!isNullBytes(hkdfExpandSha384(v_prk, v_info, v_n)) && (toI32(u.get(hkdfExpandSha384(v_prk, v_info, v_n)).length) === v_n))) && (!(v_n > wrappingMul(255, 48)) || isNullBytes(hkdfExpandSha384(v_prk, v_info, v_n))));
-    if (u.sawNull || !holds) {
-      let why: string = "the assertion is false";
-      if (u.sawNull) {
-        why = "unwrap met a null";
+    const why: string = fails_P_EXPAND_LENGTH_384(v_prk, v_info, v_n);
+    if (why.length > 0) {
+      t.fail("[P-EXPAND-LENGTH-384] over SHA-384, Expand gives exactly L octets for L <= 255*HashLen and refuses a longer L (R-L, R-OKM-LEN)", `sample ${i + 1} of 40 (len(prk) = ${toI32(v_prk.length)}, len(info) = ${toI32(v_info.length)}, n = ${v_n}): ${why}`);
+      if (shrinkOn()) {
+        console.log(`      ${shrink_P_EXPAND_LENGTH_384(r_prk, r_info, r_n, why)}`);
       }
-      return t.fail("[P-EXPAND-LENGTH-384] over SHA-384, Expand gives exactly L octets for L <= 255*HashLen and refuses a longer L (R-L, R-OKM-LEN)", `sample ${i + 1} of 40 (len(prk) = ${toI32(v_prk.length)}, len(info) = ${toI32(v_info.length)}, n = ${v_n}): ${why}`);
+      return false;
     }
   }
   return t.pass("[P-EXPAND-LENGTH-384] over SHA-384, Expand gives exactly L octets for L <= 255*HashLen and refuses a longer L (R-L, R-OKM-LEN) — 40 samples");
@@ -1428,6 +1929,31 @@ const clause_P_EXPAND_LENGTH_384 = (t: Suite): boolean => {
  * R-L — RFC 5869 §2.3, DEFINITION:
  *   L length of output keying material in octets (<= 255*HashLen)
  */
+const fails_P_NEGATIVE_L_384 = (v_prk: u8[], v_info: u8[], v_n: i32): string => {
+  const holds: boolean = isNullBytes(hkdfExpandSha384(v_prk, v_info, v_n));
+  return holds ? "" : "the assertion is false";
+};
+
+const again_P_NEGATIVE_L_384 = (s: Shrink, xs: u64[][]): boolean => {
+  const v_prk: u8[] = shrinkToBytes(shrinkAt(xs, 0));
+  const v_info: u8[] = shrinkToBytes(shrinkAt(xs, 1));
+  const v_n: i32 = toI32(toI64(shrinkBack(shrinkBelow(s, 2), shrinkOne(xs, 2), toI64(-1))));
+  return fails_P_NEGATIVE_L_384(v_prk, v_info, v_n) === s.why;
+};
+
+const shrink_P_NEGATIVE_L_384 = (r_prk: string, r_info: string, r_n: i32, why: string): string => {
+  const s: Shrink = new Shrink(again_P_NEGATIVE_L_384, why);
+  s.add(shrinkBytes(unhex(r_prk)), 48, false);
+  s.add(shrinkBytes(unhex(r_info)), 0, false);
+  s.add([shrinkGap(r_n < (-1), toU64(r_n), toI64(-1))], 1, r_n < (-1));
+  shrinkRun(s);
+  const xs: u64[][] = s.xs;
+  const v_prk: u8[] = shrinkToBytes(shrinkAt(xs, 0));
+  const v_info: u8[] = shrinkToBytes(shrinkAt(xs, 1));
+  const v_n: i32 = toI32(toI64(shrinkBack(shrinkBelow(s, 2), shrinkOne(xs, 2), toI64(-1))));
+  return `${s.said()}prk = hex "${hexOf(v_prk)}", info = hex "${hexOf(v_info)}", n = ${v_n}`;
+};
+
 const clause_P_NEGATIVE_L_384 = (t: Suite): boolean => {
   const table_prk: string[] = [
     "86265c3408f42d2ef7ce7c437156744a1164a4b06729b21d40d22122aeeb536e8c7604e241003879c4d17624eca5b7c5573a457d0e5310",
@@ -1515,9 +2041,13 @@ const clause_P_NEGATIVE_L_384 = (t: Suite): boolean => {
     const v_prk: u8[] = unhex(r_prk);
     const v_info: u8[] = unhex(r_info);
     const v_n: i32 = r_n;
-    const holds: boolean = isNullBytes(hkdfExpandSha384(v_prk, v_info, v_n));
-    if (!holds) {
-      return t.fail("[P-NEGATIVE-L-384] over SHA-384, Expand refuses a negative L with null (R-L)", `sample ${i + 1} of 37 (len(prk) = ${toI32(v_prk.length)}, len(info) = ${toI32(v_info.length)}, n = ${v_n}): the assertion is false`);
+    const why: string = fails_P_NEGATIVE_L_384(v_prk, v_info, v_n);
+    if (why.length > 0) {
+      t.fail("[P-NEGATIVE-L-384] over SHA-384, Expand refuses a negative L with null (R-L)", `sample ${i + 1} of 37 (len(prk) = ${toI32(v_prk.length)}, len(info) = ${toI32(v_info.length)}, n = ${v_n}): ${why}`);
+      if (shrinkOn()) {
+        console.log(`      ${shrink_P_NEGATIVE_L_384(r_prk, r_info, r_n, why)}`);
+      }
+      return false;
     }
   }
   return t.pass("[P-NEGATIVE-L-384] over SHA-384, Expand refuses a negative L with null (R-L) — 37 samples");
@@ -1530,6 +2060,31 @@ const clause_P_NEGATIVE_L_384 = (t: Suite): boolean => {
  *   PRK a pseudorandom key of at least HashLen octets (usually, the output
  *   from the extract step)
  */
+const fails_P_SHORT_PRK_384 = (v_prk: u8[], v_info: u8[], v_n: i32): string => {
+  const holds: boolean = (isNullBytes(hkdfExpandSha384(v_prk, v_info, v_n)) && isNullBytes(plain_hkdfExpandSha384Secret(v_prk, v_info, v_n)));
+  return holds ? "" : "the assertion is false";
+};
+
+const again_P_SHORT_PRK_384 = (s: Shrink, xs: u64[][]): boolean => {
+  const v_prk: u8[] = shrinkToBytes(shrinkAt(xs, 0));
+  const v_info: u8[] = shrinkToBytes(shrinkAt(xs, 1));
+  const v_n: i32 = toI32(toI64(shrinkBack(shrinkBelow(s, 2), shrinkOne(xs, 2), toI64(0))));
+  return fails_P_SHORT_PRK_384(v_prk, v_info, v_n) === s.why;
+};
+
+const shrink_P_SHORT_PRK_384 = (r_prk: string, r_info: string, r_n: i32, why: string): string => {
+  const s: Shrink = new Shrink(again_P_SHORT_PRK_384, why);
+  s.add(shrinkBytes(unhex(r_prk)), 0, false);
+  s.add(shrinkBytes(unhex(r_info)), 0, false);
+  s.add([shrinkGap(r_n < 0, toU64(r_n), toI64(0))], 1, r_n < 0);
+  shrinkRun(s);
+  const xs: u64[][] = s.xs;
+  const v_prk: u8[] = shrinkToBytes(shrinkAt(xs, 0));
+  const v_info: u8[] = shrinkToBytes(shrinkAt(xs, 1));
+  const v_n: i32 = toI32(toI64(shrinkBack(shrinkBelow(s, 2), shrinkOne(xs, 2), toI64(0))));
+  return `${s.said()}prk = hex "${hexOf(v_prk)}", info = hex "${hexOf(v_info)}", n = ${v_n}`;
+};
+
 const clause_P_SHORT_PRK_384 = (t: Suite): boolean => {
   const table_prk: string[] = [
     "4d5be74d04035f09cd2521214f9a02caf2a84b4f3bbfdcd9c0c6046c42256d231991b8ba7684e085cce463ad6a",
@@ -1617,9 +2172,13 @@ const clause_P_SHORT_PRK_384 = (t: Suite): boolean => {
     const v_prk: u8[] = unhex(r_prk);
     const v_info: u8[] = unhex(r_info);
     const v_n: i32 = r_n;
-    const holds: boolean = (isNullBytes(hkdfExpandSha384(v_prk, v_info, v_n)) && isNullBytes(plain_hkdfExpandSha384Secret(v_prk, v_info, v_n)));
-    if (!holds) {
-      return t.fail("[P-SHORT-PRK-384] over SHA-384, Expand and its Secret form refuse a PRK shorter than HashLen with null (R-PRK-MIN)", `sample ${i + 1} of 37 (len(prk) = ${toI32(v_prk.length)}, len(info) = ${toI32(v_info.length)}, n = ${v_n}): the assertion is false`);
+    const why: string = fails_P_SHORT_PRK_384(v_prk, v_info, v_n);
+    if (why.length > 0) {
+      t.fail("[P-SHORT-PRK-384] over SHA-384, Expand and its Secret form refuse a PRK shorter than HashLen with null (R-PRK-MIN)", `sample ${i + 1} of 37 (len(prk) = ${toI32(v_prk.length)}, len(info) = ${toI32(v_info.length)}, n = ${v_n}): ${why}`);
+      if (shrinkOn()) {
+        console.log(`      ${shrink_P_SHORT_PRK_384(r_prk, r_info, r_n, why)}`);
+      }
+      return false;
     }
   }
   return t.pass("[P-SHORT-PRK-384] over SHA-384, Expand and its Secret form refuse a PRK shorter than HashLen with null (R-PRK-MIN) — 37 samples");
@@ -1631,6 +2190,28 @@ const clause_P_SHORT_PRK_384 = (t: Suite): boolean => {
  * R-EXTRACT — RFC 5869 §2.2, DEFINITION:
  *   PRK = HMAC-Hash(salt, IKM)
  */
+const fails_P_SECRET_EXTRACT = (v_salt: u8[], v_ikm: u8[]): string => {
+  const holds: boolean = (bytesEq(plain_hkdfExtractSha256Secret(v_salt, v_ikm), hkdfExtractSha256(v_salt, v_ikm)) && bytesEq(plain_hkdfExtractSha384Secret(v_salt, v_ikm), hkdfExtractSha384(v_salt, v_ikm)));
+  return holds ? "" : "the assertion is false";
+};
+
+const again_P_SECRET_EXTRACT = (s: Shrink, xs: u64[][]): boolean => {
+  const v_salt: u8[] = shrinkToBytes(shrinkAt(xs, 0));
+  const v_ikm: u8[] = shrinkToBytes(shrinkAt(xs, 1));
+  return fails_P_SECRET_EXTRACT(v_salt, v_ikm) === s.why;
+};
+
+const shrink_P_SECRET_EXTRACT = (r_salt: string, r_ikm: string, why: string): string => {
+  const s: Shrink = new Shrink(again_P_SECRET_EXTRACT, why);
+  s.add(shrinkBytes(unhex(r_salt)), 0, false);
+  s.add(shrinkBytes(unhex(r_ikm)), 0, false);
+  shrinkRun(s);
+  const xs: u64[][] = s.xs;
+  const v_salt: u8[] = shrinkToBytes(shrinkAt(xs, 0));
+  const v_ikm: u8[] = shrinkToBytes(shrinkAt(xs, 1));
+  return `${s.said()}salt = hex "${hexOf(v_salt)}", ikm = hex "${hexOf(v_ikm)}"`;
+};
+
 const clause_P_SECRET_EXTRACT = (t: Suite): boolean => {
   const table_salt: string[] = [
     "4a",
@@ -1707,9 +2288,13 @@ const clause_P_SECRET_EXTRACT = (t: Suite): boolean => {
     const r_ikm: string = table_ikm[i];
     const v_salt: u8[] = unhex(r_salt);
     const v_ikm: u8[] = unhex(r_ikm);
-    const holds: boolean = (bytesEq(plain_hkdfExtractSha256Secret(v_salt, v_ikm), hkdfExtractSha256(v_salt, v_ikm)) && bytesEq(plain_hkdfExtractSha384Secret(v_salt, v_ikm), hkdfExtractSha384(v_salt, v_ikm)));
-    if (!holds) {
-      return t.fail("[P-SECRET-EXTRACT] hkdfExtractSha256Secret and hkdfExtractSha384Secret, given the IKM as a Secret, give the PRK their plain twins give (R-EXTRACT)", `sample ${i + 1} of 33 (len(salt) = ${toI32(v_salt.length)}, len(ikm) = ${toI32(v_ikm.length)}): the assertion is false`);
+    const why: string = fails_P_SECRET_EXTRACT(v_salt, v_ikm);
+    if (why.length > 0) {
+      t.fail("[P-SECRET-EXTRACT] hkdfExtractSha256Secret and hkdfExtractSha384Secret, given the IKM as a Secret, give the PRK their plain twins give (R-EXTRACT)", `sample ${i + 1} of 33 (len(salt) = ${toI32(v_salt.length)}, len(ikm) = ${toI32(v_ikm.length)}): ${why}`);
+      if (shrinkOn()) {
+        console.log(`      ${shrink_P_SECRET_EXTRACT(r_salt, r_ikm, why)}`);
+      }
+      return false;
     }
   }
   return t.pass("[P-SECRET-EXTRACT] hkdfExtractSha256Secret and hkdfExtractSha384Secret, given the IKM as a Secret, give the PRK their plain twins give (R-EXTRACT) — 33 samples");
@@ -1724,6 +2309,35 @@ const clause_P_SECRET_EXTRACT = (t: Suite): boolean => {
  * R-OKM-FIRST — RFC 5869 §2.3, DEFINITION:
  *   OKM = first L octets of T
  */
+const fails_P_SECRET_EXPAND_256 = (v_prk: u8[], v_info: u8[], v_n: i32): string => {
+  const u: Unwrap = new Unwrap();
+  const holds: boolean = ((!((v_n >= 0) && (v_n <= wrappingMul(255, 32))) || bytesEq(u.get(plain_hkdfExpandSha256Secret(v_prk, v_info, v_n)), u.get(hkdfExpandSha256(v_prk, v_info, v_n)))) && (!((v_n < 0) || (v_n > wrappingMul(255, 32))) || isNullBytes(plain_hkdfExpandSha256Secret(v_prk, v_info, v_n))));
+  if (u.sawNull) {
+    return "unwrap met a null";
+  }
+  return holds ? "" : "the assertion is false";
+};
+
+const again_P_SECRET_EXPAND_256 = (s: Shrink, xs: u64[][]): boolean => {
+  const v_prk: u8[] = shrinkToBytes(shrinkAt(xs, 0));
+  const v_info: u8[] = shrinkToBytes(shrinkAt(xs, 1));
+  const v_n: i32 = toI32(toI64(shrinkBack(shrinkBelow(s, 2), shrinkOne(xs, 2), toI64(0))));
+  return fails_P_SECRET_EXPAND_256(v_prk, v_info, v_n) === s.why;
+};
+
+const shrink_P_SECRET_EXPAND_256 = (r_prk: string, r_info: string, r_n: i32, why: string): string => {
+  const s: Shrink = new Shrink(again_P_SECRET_EXPAND_256, why);
+  s.add(shrinkBytes(unhex(r_prk)), 32, false);
+  s.add(shrinkBytes(unhex(r_info)), 0, false);
+  s.add([shrinkGap(r_n < 0, toU64(r_n), toI64(0))], 1, r_n < 0);
+  shrinkRun(s);
+  const xs: u64[][] = s.xs;
+  const v_prk: u8[] = shrinkToBytes(shrinkAt(xs, 0));
+  const v_info: u8[] = shrinkToBytes(shrinkAt(xs, 1));
+  const v_n: i32 = toI32(toI64(shrinkBack(shrinkBelow(s, 2), shrinkOne(xs, 2), toI64(0))));
+  return `${s.said()}prk = hex "${hexOf(v_prk)}", info = hex "${hexOf(v_info)}", n = ${v_n}`;
+};
+
 const clause_P_SECRET_EXPAND_256 = (t: Suite): boolean => {
   const table_prk: string[] = [
     "4f87e3ffd528444ebb05b886acd183867942bdde5bb93c72551a9152ef4fa877cc84368ab418849099e3b7cba29a",
@@ -1823,14 +2437,13 @@ const clause_P_SECRET_EXPAND_256 = (t: Suite): boolean => {
     const v_prk: u8[] = unhex(r_prk);
     const v_info: u8[] = unhex(r_info);
     const v_n: i32 = r_n;
-    const u: Unwrap = new Unwrap();
-    const holds: boolean = ((!((v_n >= 0) && (v_n <= wrappingMul(255, 32))) || bytesEq(u.get(plain_hkdfExpandSha256Secret(v_prk, v_info, v_n)), u.get(hkdfExpandSha256(v_prk, v_info, v_n)))) && (!((v_n < 0) || (v_n > wrappingMul(255, 32))) || isNullBytes(plain_hkdfExpandSha256Secret(v_prk, v_info, v_n))));
-    if (u.sawNull || !holds) {
-      let why: string = "the assertion is false";
-      if (u.sawNull) {
-        why = "unwrap met a null";
+    const why: string = fails_P_SECRET_EXPAND_256(v_prk, v_info, v_n);
+    if (why.length > 0) {
+      t.fail("[P-SECRET-EXPAND-256] hkdfExpandSha256Secret, given the PRK as a Secret, gives the OKM hkdfExpandSha256 gives and refuses the L it refuses (R-L, R-OKM-FIRST)", `sample ${i + 1} of 43 (len(prk) = ${toI32(v_prk.length)}, len(info) = ${toI32(v_info.length)}, n = ${v_n}): ${why}`);
+      if (shrinkOn()) {
+        console.log(`      ${shrink_P_SECRET_EXPAND_256(r_prk, r_info, r_n, why)}`);
       }
-      return t.fail("[P-SECRET-EXPAND-256] hkdfExpandSha256Secret, given the PRK as a Secret, gives the OKM hkdfExpandSha256 gives and refuses the L it refuses (R-L, R-OKM-FIRST)", `sample ${i + 1} of 43 (len(prk) = ${toI32(v_prk.length)}, len(info) = ${toI32(v_info.length)}, n = ${v_n}): ${why}`);
+      return false;
     }
   }
   return t.pass("[P-SECRET-EXPAND-256] hkdfExpandSha256Secret, given the PRK as a Secret, gives the OKM hkdfExpandSha256 gives and refuses the L it refuses (R-L, R-OKM-FIRST) — 43 samples");
@@ -1845,6 +2458,35 @@ const clause_P_SECRET_EXPAND_256 = (t: Suite): boolean => {
  * R-OKM-FIRST — RFC 5869 §2.3, DEFINITION:
  *   OKM = first L octets of T
  */
+const fails_P_SECRET_EXPAND_384 = (v_prk: u8[], v_info: u8[], v_n: i32): string => {
+  const u: Unwrap = new Unwrap();
+  const holds: boolean = ((!((v_n >= 0) && (v_n <= wrappingMul(255, 48))) || bytesEq(u.get(plain_hkdfExpandSha384Secret(v_prk, v_info, v_n)), u.get(hkdfExpandSha384(v_prk, v_info, v_n)))) && (!((v_n < 0) || (v_n > wrappingMul(255, 48))) || isNullBytes(plain_hkdfExpandSha384Secret(v_prk, v_info, v_n))));
+  if (u.sawNull) {
+    return "unwrap met a null";
+  }
+  return holds ? "" : "the assertion is false";
+};
+
+const again_P_SECRET_EXPAND_384 = (s: Shrink, xs: u64[][]): boolean => {
+  const v_prk: u8[] = shrinkToBytes(shrinkAt(xs, 0));
+  const v_info: u8[] = shrinkToBytes(shrinkAt(xs, 1));
+  const v_n: i32 = toI32(toI64(shrinkBack(shrinkBelow(s, 2), shrinkOne(xs, 2), toI64(0))));
+  return fails_P_SECRET_EXPAND_384(v_prk, v_info, v_n) === s.why;
+};
+
+const shrink_P_SECRET_EXPAND_384 = (r_prk: string, r_info: string, r_n: i32, why: string): string => {
+  const s: Shrink = new Shrink(again_P_SECRET_EXPAND_384, why);
+  s.add(shrinkBytes(unhex(r_prk)), 48, false);
+  s.add(shrinkBytes(unhex(r_info)), 0, false);
+  s.add([shrinkGap(r_n < 0, toU64(r_n), toI64(0))], 1, r_n < 0);
+  shrinkRun(s);
+  const xs: u64[][] = s.xs;
+  const v_prk: u8[] = shrinkToBytes(shrinkAt(xs, 0));
+  const v_info: u8[] = shrinkToBytes(shrinkAt(xs, 1));
+  const v_n: i32 = toI32(toI64(shrinkBack(shrinkBelow(s, 2), shrinkOne(xs, 2), toI64(0))));
+  return `${s.said()}prk = hex "${hexOf(v_prk)}", info = hex "${hexOf(v_info)}", n = ${v_n}`;
+};
+
 const clause_P_SECRET_EXPAND_384 = (t: Suite): boolean => {
   const table_prk: string[] = [
     "b5f1e24c385d61fd02e1e8b6524f59feb88f5b467c6903e6a1665afe6cada458f2fc0ab886f899b347b8cc5a9e842d5ff0d6fd49d2467dee7128108388",
@@ -1944,14 +2586,13 @@ const clause_P_SECRET_EXPAND_384 = (t: Suite): boolean => {
     const v_prk: u8[] = unhex(r_prk);
     const v_info: u8[] = unhex(r_info);
     const v_n: i32 = r_n;
-    const u: Unwrap = new Unwrap();
-    const holds: boolean = ((!((v_n >= 0) && (v_n <= wrappingMul(255, 48))) || bytesEq(u.get(plain_hkdfExpandSha384Secret(v_prk, v_info, v_n)), u.get(hkdfExpandSha384(v_prk, v_info, v_n)))) && (!((v_n < 0) || (v_n > wrappingMul(255, 48))) || isNullBytes(plain_hkdfExpandSha384Secret(v_prk, v_info, v_n))));
-    if (u.sawNull || !holds) {
-      let why: string = "the assertion is false";
-      if (u.sawNull) {
-        why = "unwrap met a null";
+    const why: string = fails_P_SECRET_EXPAND_384(v_prk, v_info, v_n);
+    if (why.length > 0) {
+      t.fail("[P-SECRET-EXPAND-384] hkdfExpandSha384Secret, given the PRK as a Secret, gives the OKM hkdfExpandSha384 gives and refuses the L it refuses (R-L, R-OKM-FIRST)", `sample ${i + 1} of 43 (len(prk) = ${toI32(v_prk.length)}, len(info) = ${toI32(v_info.length)}, n = ${v_n}): ${why}`);
+      if (shrinkOn()) {
+        console.log(`      ${shrink_P_SECRET_EXPAND_384(r_prk, r_info, r_n, why)}`);
       }
-      return t.fail("[P-SECRET-EXPAND-384] hkdfExpandSha384Secret, given the PRK as a Secret, gives the OKM hkdfExpandSha384 gives and refuses the L it refuses (R-L, R-OKM-FIRST)", `sample ${i + 1} of 43 (len(prk) = ${toI32(v_prk.length)}, len(info) = ${toI32(v_info.length)}, n = ${v_n}): ${why}`);
+      return false;
     }
   }
   return t.pass("[P-SECRET-EXPAND-384] hkdfExpandSha384Secret, given the PRK as a Secret, gives the OKM hkdfExpandSha384 gives and refuses the L it refuses (R-L, R-OKM-FIRST) — 43 samples");
@@ -1966,6 +2607,38 @@ const clause_P_SECRET_EXPAND_384 = (t: Suite): boolean => {
  * R-OKM-FIRST — RFC 5869 §2.3, DEFINITION:
  *   OKM = first L octets of T
  */
+const fails_P_SECRET_HKDF = (v_salt: u8[], v_ikm: u8[], v_info: u8[], v_n: i32): string => {
+  const u: Unwrap = new Unwrap();
+  const holds: boolean = (bytesEq(u.get(plain_hkdfSha256Secret(v_salt, v_ikm, v_info, v_n)), u.get(hkdfExpandSha256(hkdfExtractSha256(v_salt, v_ikm), v_info, v_n))) && bytesEq(u.get(plain_hkdfSha384Secret(v_salt, v_ikm, v_info, v_n)), u.get(hkdfExpandSha384(hkdfExtractSha384(v_salt, v_ikm), v_info, v_n))));
+  if (u.sawNull) {
+    return "unwrap met a null";
+  }
+  return holds ? "" : "the assertion is false";
+};
+
+const again_P_SECRET_HKDF = (s: Shrink, xs: u64[][]): boolean => {
+  const v_salt: u8[] = shrinkToBytes(shrinkAt(xs, 0));
+  const v_ikm: u8[] = shrinkToBytes(shrinkAt(xs, 1));
+  const v_info: u8[] = shrinkToBytes(shrinkAt(xs, 2));
+  const v_n: i32 = toI32(toI64(shrinkBack(shrinkBelow(s, 3), shrinkOne(xs, 3), toI64(0))));
+  return fails_P_SECRET_HKDF(v_salt, v_ikm, v_info, v_n) === s.why;
+};
+
+const shrink_P_SECRET_HKDF = (r_salt: string, r_ikm: string, r_info: string, r_n: i32, why: string): string => {
+  const s: Shrink = new Shrink(again_P_SECRET_HKDF, why);
+  s.add(shrinkBytes(unhex(r_salt)), 0, false);
+  s.add(shrinkBytes(unhex(r_ikm)), 0, false);
+  s.add(shrinkBytes(unhex(r_info)), 0, false);
+  s.add([shrinkGap(r_n < 0, toU64(r_n), toI64(0))], 1, r_n < 0);
+  shrinkRun(s);
+  const xs: u64[][] = s.xs;
+  const v_salt: u8[] = shrinkToBytes(shrinkAt(xs, 0));
+  const v_ikm: u8[] = shrinkToBytes(shrinkAt(xs, 1));
+  const v_info: u8[] = shrinkToBytes(shrinkAt(xs, 2));
+  const v_n: i32 = toI32(toI64(shrinkBack(shrinkBelow(s, 3), shrinkOne(xs, 3), toI64(0))));
+  return `${s.said()}salt = hex "${hexOf(v_salt)}", ikm = hex "${hexOf(v_ikm)}", info = hex "${hexOf(v_info)}", n = ${v_n}`;
+};
+
 const clause_P_SECRET_HKDF = (t: Suite): boolean => {
   const table_salt: string[] = [
     "7a669fe77759c7332d5bc2e8418c8eecd8ffe2143cc5dd0f9cf46f0ed219ce348b68a0ba5cea35526a650c362b1e73593005f666",
@@ -2106,14 +2779,13 @@ const clause_P_SECRET_HKDF = (t: Suite): boolean => {
     const v_ikm: u8[] = unhex(r_ikm);
     const v_info: u8[] = unhex(r_info);
     const v_n: i32 = r_n;
-    const u: Unwrap = new Unwrap();
-    const holds: boolean = (bytesEq(u.get(plain_hkdfSha256Secret(v_salt, v_ikm, v_info, v_n)), u.get(hkdfExpandSha256(hkdfExtractSha256(v_salt, v_ikm), v_info, v_n))) && bytesEq(u.get(plain_hkdfSha384Secret(v_salt, v_ikm, v_info, v_n)), u.get(hkdfExpandSha384(hkdfExtractSha384(v_salt, v_ikm), v_info, v_n))));
-    if (u.sawNull || !holds) {
-      let why: string = "the assertion is false";
-      if (u.sawNull) {
-        why = "unwrap met a null";
+    const why: string = fails_P_SECRET_HKDF(v_salt, v_ikm, v_info, v_n);
+    if (why.length > 0) {
+      t.fail("[P-SECRET-HKDF] hkdfSha256Secret and hkdfSha384Secret are Expand of Extract, as their plain twins compose (R-EXTRACT, R-OKM-FIRST)", `sample ${i + 1} of 41 (len(salt) = ${toI32(v_salt.length)}, len(ikm) = ${toI32(v_ikm.length)}, len(info) = ${toI32(v_info.length)}, n = ${v_n}): ${why}`);
+      if (shrinkOn()) {
+        console.log(`      ${shrink_P_SECRET_HKDF(r_salt, r_ikm, r_info, r_n, why)}`);
       }
-      return t.fail("[P-SECRET-HKDF] hkdfSha256Secret and hkdfSha384Secret are Expand of Extract, as their plain twins compose (R-EXTRACT, R-OKM-FIRST)", `sample ${i + 1} of 41 (len(salt) = ${toI32(v_salt.length)}, len(ikm) = ${toI32(v_ikm.length)}, len(info) = ${toI32(v_info.length)}, n = ${v_n}): ${why}`);
+      return false;
     }
   }
   return t.pass("[P-SECRET-HKDF] hkdfSha256Secret and hkdfSha384Secret are Expand of Extract, as their plain twins compose (R-EXTRACT, R-OKM-FIRST) — 41 samples");

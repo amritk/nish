@@ -59,23 +59,17 @@ Out of scope: hmacSha384Verify, the same check as hmacSha256Verify over hmacSha3
 
 Out of scope: hmacSha512Verify, the same check as hmacSha256Verify over hmacSha512's 64-byte tag; tests/link/crypto_hmac holds it for the right tag, a flipped bit, a truncated tag and the HMAC-SHA-384 tag, and no test gives it a tag longer than 64 bytes
 
-Out of scope: hmacKeyedVerify, the same check as hmacSha256Verify over an absorbed HmacKey and a window of a buffer, held by tests/link/crypto_jwt ("HmacKey: hmacKeyedVerify accepts the tag it made", "HmacKey: hmacKeyedVerify refuses a flipped bit and a tag window that does not fit"); its first parameter is an HmacKey, which this contract cannot build (see HmacKey), and its tag is a (tag, tagAt) pair read in place, which neither a `/* window */` nor an `/* out CAP */` write declares
+Out of scope: hmacKeyedVerify, the same check as hmacSha256Verify over an absorbed HmacKey and a window of a buffer, held by tests/link/crypto_jwt ("HmacKey: hmacKeyedVerify accepts the tag it made", "HmacKey: hmacKeyedVerify refuses a flipped bit and a tag window that does not fit"); its first parameter is an HmacKey, which vector 0.9.0 refuses to build (see HmacKey, amritk/vector#305), and with an `i32` in the enum's place its emitter refuses the key beside the window ("hmacKeyedVerify: a class argument or result beside a Secret or a window is not emitted yet", amritk/vector#287); its tag is a (tag, tagAt) pair read in place, which neither a `/* window */` nor an `/* out CAP */` write declares (amritk/vector#289)
 
 Out of scope: pbkdf2HmacSha256, PBKDF2 (RFC 8018), which uses HMAC-SHA-256 as its PRF but is a different function, with none of its vectors in RFC 4231; specs/rfc7914-pbkdf2-sha256.md specifies it
 
-Out of scope: HmacSha256, a stateful, reusable form of the same functions; a property here calls only functions, so it is left to nish's own tests (tests/link/crypto_hmac*)
+Out of scope: HmacSha256Scratch, the computation of HmacSha256 in a hasher the caller allocates once, held by tests/link/crypto_hkdf_scratch ("HmacSha256Scratch, RFC 4231 test case 1"); its tag comes out only through finishInto(out, at), which writes it into the caller's array and answers a boolean, and vector 0.9.0 refuses an out buffer on a method ("`finishInto(out)`: a parameter here is one plain value and takes no comment"); an `/* out CAP */` write beside a boolean result waits on amritk/vector#290
 
-Out of scope: HmacSha384, a stateful, reusable form of the same functions; a property here calls only functions, so it is left to nish's own tests (tests/link/crypto_hmac*)
+Out of scope: HmacSha384Scratch, the computation of HmacSha384 in a hasher the caller allocates once, held by tests/link/crypto_hkdf_scratch ("HmacSha384Scratch, RFC 4231 test case 1") and refused for the same reason as HmacSha256Scratch (amritk/vector#290)
 
-Out of scope: HmacSha512, a stateful, reusable form of the same functions; a property here calls only functions, so it is left to nish's own tests (tests/link/crypto_hmac*)
+Out of scope: HmacKey, a class holding a key already absorbed, whose constructor takes the enum HmacHash; a `/* make new HmacKey(hash: HmacHash, key: Secret<u8[]>) */` is how a ts-interface block builds one, and vector 0.9.0 refuses its first argument ("in /* make */, `hash` is a class, HmacHash: these parameters are plain values", amritk/vector#305); held by tests/link/crypto_jwt ("HmacKey: the keyed tag is hmacSha256/384/512's, at every block boundary")
 
-Out of scope: HmacSha256Scratch, a stateful, reusable form of the same functions; a property here calls only functions, so it is left to nish's own tests (tests/link/crypto_hmac*)
-
-Out of scope: HmacSha384Scratch, a stateful, reusable form of the same functions; a property here calls only functions, so it is left to nish's own tests (tests/link/crypto_hmac*)
-
-Out of scope: HmacKey, a class holding a key already absorbed, whose constructor takes the key as a `Secret<u8[]>`; a `/* make new HmacKey(hash: HmacHash, key: Secret<u8[]>) */` is how a ts-interface block builds one, and vector 0.8.1 refuses both of its arguments ("in /* make */, `hash` is a class, HmacHash: these parameters are plain values", and with `hash: i32`, "in /* make */, `key` is a class, Secret: these parameters are plain values"); held by tests/link/crypto_jwt ("HmacKey: the keyed tag is hmacSha256/384/512's, at every block boundary")
-
-Out of scope: hmacKeyedInto, writes the tag of an absorbed HmacKey into a caller's array at an offset, a buffer interface RFC 4231 does not describe, held by tests/link/crypto_jwt ("HmacKey: hmacKeyedInto answers true for a window that fits"); its first parameter is an HmacKey, which this contract cannot build (see HmacKey), and it answers a boolean (false on a wiped key or a window outside its array) where an `/* out CAP */` write returns the end offset
+Out of scope: hmacKeyedInto, writes the tag of an absorbed HmacKey into a caller's array at an offset, a buffer interface RFC 4231 does not describe, held by tests/link/crypto_jwt ("HmacKey: hmacKeyedInto answers true for a window that fits"); its first parameter is an HmacKey, which vector 0.9.0 refuses to build (see HmacKey, amritk/vector#305), and it answers a boolean (false on a wiped key or a window outside its array), which vector refuses beside an `/* out CAP */` write ("`hmacKeyedInto(out)` is an out buffer, so `hmacKeyedInto` returns the bytes written into it", amritk/vector#290)
 
 Out of scope: hmacCopySha256, copies a hasher's state into another, a helper for the stateful classes that computes no HMAC
 
@@ -94,6 +88,21 @@ export const hmacSha512 = (key: u8[], data: u8[]): u8[]
 export const hmacSha256Secret = (key: Secret<u8[]>, data: u8[]): u8[]
 export const hmacSha384Secret = (key: Secret<u8[]>, data: u8[]): u8[]
 export const hmacSha512Secret = (key: Secret<u8[]>, data: u8[]): u8[]
+export class HmacSha256 {
+  constructor(key: u8[]);
+  update(data: u8[], off: i32, len: i32): boolean;
+  digest(): u8[];
+}
+export class HmacSha384 {
+  constructor(key: u8[]);
+  update(data: u8[], off: i32, len: i32): boolean;
+  digest(): u8[];
+}
+export class HmacSha512 {
+  constructor(key: u8[]);
+  update(data: u8[], off: i32, len: i32): boolean;
+  digest(): u8[];
+}
 // module: nish/crypto/sha256
 export const sha256 = (data: u8[]): u8[]
 // module: nish/crypto/sha512
@@ -289,6 +298,27 @@ of the whole tag that the function returns.
 | TC1-VERIFY-FLIPPED | `hmacSha256Verify([0b 0b 0b 0b 0b 0b 0b 0b 0b 0b 0b 0b 0b 0b 0b 0b 0b 0b 0b 0b], [48 69 20 54 68 65 72 65], [b0 34 4c 61 d8 db 38 53 5c a8 af ce af 0b f1 2b 88 1d c2 00 c9 83 3d a7 26 e9 37 6c 2e 32 cf f6])` | `false` | R-VERIFY | `python3 -c 'import hmac; print(str(hmac.compare_digest(hmac.new(bytes([11]) * 20, b"Hi There", "sha256").digest(), bytes.fromhex("b0344c61d8db38535ca8afceaf0bf12b881dc200c9833da726e9376c2e32cff6"))).lower())'` | RFC 4231 test case 1, the last byte of the tag flipped in its low bit |
 | TC1-VERIFY-SHORT | `hmacSha256Verify([0b 0b 0b 0b 0b 0b 0b 0b 0b 0b 0b 0b 0b 0b 0b 0b 0b 0b 0b 0b], [48 69 20 54 68 65 72 65], [b0 34 4c 61 d8 db 38 53 5c a8 af ce af 0b f1 2b 88 1d c2 00 c9 83 3d a7 26 e9 37 6c 2e 32 cf])` | `false` | R-VERIFY | `python3 -c 'import hmac; print(str(hmac.compare_digest(hmac.new(bytes([11]) * 20, b"Hi There", "sha256").digest(), bytes.fromhex("b0344c61d8db38535ca8afceaf0bf12b881dc200c9833da726e9376c2e32cf"))).lower())'` | RFC 4231 test case 1, the tag one byte short |
 | TC1-VERIFY-LONG | `hmacSha256Verify([0b 0b 0b 0b 0b 0b 0b 0b 0b 0b 0b 0b 0b 0b 0b 0b 0b 0b 0b 0b], [48 69 20 54 68 65 72 65], [b0 34 4c 61 d8 db 38 53 5c a8 af ce af 0b f1 2b 88 1d c2 00 c9 83 3d a7 26 e9 37 6c 2e 32 cf f7 00])` | `false` | R-VERIFY | `python3 -c 'import hmac; print(str(hmac.compare_digest(hmac.new(bytes([11]) * 20, b"Hi There", "sha256").digest(), bytes.fromhex("b0344c61d8db38535ca8afceaf0bf12b881dc200c9833da726e9376c2e32cff700"))).lower())'` | RFC 4231 test case 1, the tag followed by a zero byte |
+| SEQ-TC1-256 | `new HmacSha256(Key = 0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b)` | not checked | R-HMAC-SHA256 | {{Section 4.2 of RFC4231}} | RFC 4231 test case 1 through HmacSha256, in one update |
+| SEQ-TC1-256-U1 | `.update(Data = 4869205468657265, 0, 8)` | not checked | | {{Section 4.2 of RFC4231}} | bytes 0 to 7 |
+| SEQ-TC1-256-TAG | `.digest()` | `HMAC-SHA-256 = b0344c61d8db38535ca8afceaf0bf12b881dc200c9833da726e9376c2e32cff7` | | {{Section 4.2 of RFC4231}} | the tag RFC 4231 prints |
+| SEQ-TC1-384 | `new HmacSha384(Key = 0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b)` | not checked | R-HMAC-SHA384 | {{Section 4.2 of RFC4231}} | RFC 4231 test case 1 through HmacSha384, in one update |
+| SEQ-TC1-384-U1 | `.update(Data = 4869205468657265, 0, 8)` | not checked | | {{Section 4.2 of RFC4231}} | bytes 0 to 7 |
+| SEQ-TC1-384-TAG | `.digest()` | `HMAC-SHA-384 = afd03944d84895626b0825f4ab46907f15f9dadbe4101ec682aa034c7cebc59cfaea9ea9076ede7f4af152e8b2fa9cb6` | | {{Section 4.2 of RFC4231}} | the tag RFC 4231 prints |
+| SEQ-TC1-512 | `new HmacSha512(Key = 0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b)` | not checked | R-HMAC-SHA512 | {{Section 4.2 of RFC4231}} | RFC 4231 test case 1 through HmacSha512, in one update |
+| SEQ-TC1-512-U1 | `.update(Data = 4869205468657265, 0, 8)` | not checked | | {{Section 4.2 of RFC4231}} | bytes 0 to 7 |
+| SEQ-TC1-512-TAG | `.digest()` | `HMAC-SHA-512 = 87aa7cdea5ef619d4ff0b4241a1d6cb02379f4e2ce4ec2787ad0b30545e17cdedaa833b7d6b8a702038b274eaea3f4e4be9d914eeb61f1702e696c203a126854` | | {{Section 4.2 of RFC4231}} | the tag RFC 4231 prints |
+| SEQ-TC7-256 | `new HmacSha256(Key = 131 × aa)` | not checked | R-HMAC-SHA256, R-KEY-DATA-128, R-LONG-KEY | {{Section 4.8 of RFC4231}} | RFC 4231 test case 7 through HmacSha256, in two updates that split a block |
+| SEQ-TC7-256-U1 | `.update(Data = 5468697320697320612074657374207573696e672061206c6172676572207468616e20626c6f636b2d73697a65206b657920616e642061206c6172676572207468616e20626c6f636b2d73697a6520646174612e20546865206b6579206e6565647320746f20626520686173686564206265666f7265206265696e6720757365642062792074686520484d414320616c676f726974686d2e, 0, 60)` | not checked | | {{Section 4.8 of RFC4231}} | bytes 0 to 59 |
+| SEQ-TC7-256-U2 | `.update(Data = 5468697320697320612074657374207573696e672061206c6172676572207468616e20626c6f636b2d73697a65206b657920616e642061206c6172676572207468616e20626c6f636b2d73697a6520646174612e20546865206b6579206e6565647320746f20626520686173686564206265666f7265206265696e6720757365642062792074686520484d414320616c676f726974686d2e, 60, 92)` | not checked | | {{Section 4.8 of RFC4231}} | bytes 60 to 151 |
+| SEQ-TC7-256-TAG | `.digest()` | `HMAC-SHA-256 = 9b09ffa71b942fcb27635fbcd5b0e944bfdc63644f0713938a7f51535c3a35e2` | | {{Section 4.8 of RFC4231}} | the tag RFC 4231 prints |
+| SEQ-TC7-384 | `new HmacSha384(Key = 131 × aa)` | not checked | R-HMAC-SHA384, R-KEY-DATA-128, R-LONG-KEY | {{Section 4.8 of RFC4231}} | RFC 4231 test case 7 through HmacSha384, in two updates that split a block |
+| SEQ-TC7-384-U1 | `.update(Data = 5468697320697320612074657374207573696e672061206c6172676572207468616e20626c6f636b2d73697a65206b657920616e642061206c6172676572207468616e20626c6f636b2d73697a6520646174612e20546865206b6579206e6565647320746f20626520686173686564206265666f7265206265696e6720757365642062792074686520484d414320616c676f726974686d2e, 0, 100)` | not checked | | {{Section 4.8 of RFC4231}} | bytes 0 to 99 |
+| SEQ-TC7-384-U2 | `.update(Data = 5468697320697320612074657374207573696e672061206c6172676572207468616e20626c6f636b2d73697a65206b657920616e642061206c6172676572207468616e20626c6f636b2d73697a6520646174612e20546865206b6579206e6565647320746f20626520686173686564206265666f7265206265696e6720757365642062792074686520484d414320616c676f726974686d2e, 100, 52)` | not checked | | {{Section 4.8 of RFC4231}} | bytes 100 to 151 |
+| SEQ-TC7-384-TAG | `.digest()` | `HMAC-SHA-384 = 6617178e941f020d351e2f254e8fd32c602420feb0b8fb9adccebb82461e99c5a678cc31e799176d3860e6110c46523e` | | {{Section 4.8 of RFC4231}} | the tag RFC 4231 prints |
+| SEQ-TC7-512 | `new HmacSha512(Key = 131 × aa)` | not checked | R-HMAC-SHA512, R-KEY-DATA-128, R-LONG-KEY | {{Section 4.8 of RFC4231}} | RFC 4231 test case 7 through HmacSha512, in two updates that split a block |
+| SEQ-TC7-512-U1 | `.update(Data = 5468697320697320612074657374207573696e672061206c6172676572207468616e20626c6f636b2d73697a65206b657920616e642061206c6172676572207468616e20626c6f636b2d73697a6520646174612e20546865206b6579206e6565647320746f20626520686173686564206265666f7265206265696e6720757365642062792074686520484d414320616c676f726974686d2e, 0, 100)` | not checked | | {{Section 4.8 of RFC4231}} | bytes 0 to 99 |
+| SEQ-TC7-512-U2 | `.update(Data = 5468697320697320612074657374207573696e672061206c6172676572207468616e20626c6f636b2d73697a65206b657920616e642061206c6172676572207468616e20626c6f636b2d73697a6520646174612e20546865206b6579206e6565647320746f20626520686173686564206265666f7265206265696e6720757365642062792074686520484d414320616c676f726974686d2e, 100, 52)` | not checked | | {{Section 4.8 of RFC4231}} | bytes 100 to 151 |
+| SEQ-TC7-512-TAG | `.digest()` | `HMAC-SHA-512 = e37b6a775dc87dbaa4dfa9f96e5e3ffddebd71f8867289865df5a32d20cdc944b6022cac3c4982b10d5eeb55c3e4de15134676fb6de0446065c97440fa8c6a58` | | {{Section 4.8 of RFC4231}} | the tag RFC 4231 prints |
 
 Truncate: TC5-256 to 128 bits
 

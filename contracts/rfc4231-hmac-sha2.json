@@ -10,7 +10,7 @@
     {
       "id": "rfc4231-hmac-sha2",
       "path": "../specs/rfc4231-hmac-sha2.xml",
-      "sha256": "637e0393685c3334e274b9a234379a4d2b2639acc09c48dc867df464b639636a"
+      "sha256": "644fdcb11d47f6912ce2e9300875689c94e760df865af5315b8a89965e0eb514"
     },
     {
       "id": "rfc2104",
@@ -254,6 +254,110 @@
         }
       ],
       "returns": "bytes"
+    }
+  ],
+  "classes": [
+    {
+      "name": "HmacSha256",
+      "params": [
+        {
+          "name": "key",
+          "type": "bytes"
+        }
+      ],
+      "methods": [
+        {
+          "name": "update",
+          "params": [
+            {
+              "name": "data",
+              "type": "bytes"
+            },
+            {
+              "name": "off",
+              "type": "i32"
+            },
+            {
+              "name": "len",
+              "type": "i32"
+            }
+          ],
+          "returns": "bool"
+        },
+        {
+          "name": "digest",
+          "params": [],
+          "returns": "bytes"
+        }
+      ]
+    },
+    {
+      "name": "HmacSha384",
+      "params": [
+        {
+          "name": "key",
+          "type": "bytes"
+        }
+      ],
+      "methods": [
+        {
+          "name": "update",
+          "params": [
+            {
+              "name": "data",
+              "type": "bytes"
+            },
+            {
+              "name": "off",
+              "type": "i32"
+            },
+            {
+              "name": "len",
+              "type": "i32"
+            }
+          ],
+          "returns": "bool"
+        },
+        {
+          "name": "digest",
+          "params": [],
+          "returns": "bytes"
+        }
+      ]
+    },
+    {
+      "name": "HmacSha512",
+      "params": [
+        {
+          "name": "key",
+          "type": "bytes"
+        }
+      ],
+      "methods": [
+        {
+          "name": "update",
+          "params": [
+            {
+              "name": "data",
+              "type": "bytes"
+            },
+            {
+              "name": "off",
+              "type": "i32"
+            },
+            {
+              "name": "len",
+              "type": "i32"
+            }
+          ],
+          "returns": "bool"
+        },
+        {
+          "name": "digest",
+          "params": [],
+          "returns": "bytes"
+        }
+      ]
     }
   ],
   "clauses": [
@@ -923,6 +1027,417 @@
       "expect": {
         "bool": false
       }
+    },
+    {
+      "kind": "sequence",
+      "id": "SEQ-TC1-256",
+      "title": "RFC 4231 test case 1 through HmacSha256, in one update",
+      "covers": ["R-HMAC-SHA256"],
+      "source": {
+        "cite": {
+          "section": "4.2"
+        }
+      },
+      "call": "HmacSha256",
+      "args": [
+        {
+          "hex": "0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b",
+          "label": "Key"
+        }
+      ],
+      "steps": [
+        {
+          "id": "SEQ-TC1-256-U1",
+          "title": "bytes 0 to 7",
+          "source": {
+            "cite": {
+              "section": "4.2"
+            }
+          },
+          "call": "update",
+          "args": [
+            {
+              "hex": "4869205468657265",
+              "label": "Data"
+            },
+            {
+              "int": 0
+            },
+            {
+              "int": 8
+            }
+          ]
+        },
+        {
+          "id": "SEQ-TC1-256-TAG",
+          "title": "the tag RFC 4231 prints",
+          "source": {
+            "cite": {
+              "section": "4.2"
+            }
+          },
+          "call": "digest",
+          "args": [],
+          "expect": {
+            "hex": "b0344c61d8db38535ca8afceaf0bf12b881dc200c9833da726e9376c2e32cff7",
+            "label": "HMAC-SHA-256"
+          }
+        }
+      ]
+    },
+    {
+      "kind": "sequence",
+      "id": "SEQ-TC1-384",
+      "title": "RFC 4231 test case 1 through HmacSha384, in one update",
+      "covers": ["R-HMAC-SHA384"],
+      "source": {
+        "cite": {
+          "section": "4.2"
+        }
+      },
+      "call": "HmacSha384",
+      "args": [
+        {
+          "hex": "0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b",
+          "label": "Key"
+        }
+      ],
+      "steps": [
+        {
+          "id": "SEQ-TC1-384-U1",
+          "title": "bytes 0 to 7",
+          "source": {
+            "cite": {
+              "section": "4.2"
+            }
+          },
+          "call": "update",
+          "args": [
+            {
+              "hex": "4869205468657265",
+              "label": "Data"
+            },
+            {
+              "int": 0
+            },
+            {
+              "int": 8
+            }
+          ]
+        },
+        {
+          "id": "SEQ-TC1-384-TAG",
+          "title": "the tag RFC 4231 prints",
+          "source": {
+            "cite": {
+              "section": "4.2"
+            }
+          },
+          "call": "digest",
+          "args": [],
+          "expect": {
+            "hex": "afd03944d84895626b0825f4ab46907f15f9dadbe4101ec682aa034c7cebc59cfaea9ea9076ede7f4af152e8b2fa9cb6",
+            "label": "HMAC-SHA-384"
+          }
+        }
+      ]
+    },
+    {
+      "kind": "sequence",
+      "id": "SEQ-TC1-512",
+      "title": "RFC 4231 test case 1 through HmacSha512, in one update",
+      "covers": ["R-HMAC-SHA512"],
+      "source": {
+        "cite": {
+          "section": "4.2"
+        }
+      },
+      "call": "HmacSha512",
+      "args": [
+        {
+          "hex": "0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b",
+          "label": "Key"
+        }
+      ],
+      "steps": [
+        {
+          "id": "SEQ-TC1-512-U1",
+          "title": "bytes 0 to 7",
+          "source": {
+            "cite": {
+              "section": "4.2"
+            }
+          },
+          "call": "update",
+          "args": [
+            {
+              "hex": "4869205468657265",
+              "label": "Data"
+            },
+            {
+              "int": 0
+            },
+            {
+              "int": 8
+            }
+          ]
+        },
+        {
+          "id": "SEQ-TC1-512-TAG",
+          "title": "the tag RFC 4231 prints",
+          "source": {
+            "cite": {
+              "section": "4.2"
+            }
+          },
+          "call": "digest",
+          "args": [],
+          "expect": {
+            "hex": "87aa7cdea5ef619d4ff0b4241a1d6cb02379f4e2ce4ec2787ad0b30545e17cdedaa833b7d6b8a702038b274eaea3f4e4be9d914eeb61f1702e696c203a126854",
+            "label": "HMAC-SHA-512"
+          }
+        }
+      ]
+    },
+    {
+      "kind": "sequence",
+      "id": "SEQ-TC7-256",
+      "title": "RFC 4231 test case 7 through HmacSha256, in two updates that split a block",
+      "covers": ["R-HMAC-SHA256", "R-KEY-DATA-128", "R-LONG-KEY"],
+      "source": {
+        "cite": {
+          "section": "4.8"
+        }
+      },
+      "call": "HmacSha256",
+      "args": [
+        {
+          "hex": "aa",
+          "repeat": 131,
+          "label": "Key"
+        }
+      ],
+      "steps": [
+        {
+          "id": "SEQ-TC7-256-U1",
+          "title": "bytes 0 to 59",
+          "source": {
+            "cite": {
+              "section": "4.8"
+            }
+          },
+          "call": "update",
+          "args": [
+            {
+              "hex": "5468697320697320612074657374207573696e672061206c6172676572207468616e20626c6f636b2d73697a65206b657920616e642061206c6172676572207468616e20626c6f636b2d73697a6520646174612e20546865206b6579206e6565647320746f20626520686173686564206265666f7265206265696e6720757365642062792074686520484d414320616c676f726974686d2e",
+              "label": "Data"
+            },
+            {
+              "int": 0
+            },
+            {
+              "int": 60
+            }
+          ]
+        },
+        {
+          "id": "SEQ-TC7-256-U2",
+          "title": "bytes 60 to 151",
+          "source": {
+            "cite": {
+              "section": "4.8"
+            }
+          },
+          "call": "update",
+          "args": [
+            {
+              "hex": "5468697320697320612074657374207573696e672061206c6172676572207468616e20626c6f636b2d73697a65206b657920616e642061206c6172676572207468616e20626c6f636b2d73697a6520646174612e20546865206b6579206e6565647320746f20626520686173686564206265666f7265206265696e6720757365642062792074686520484d414320616c676f726974686d2e",
+              "label": "Data"
+            },
+            {
+              "int": 60
+            },
+            {
+              "int": 92
+            }
+          ]
+        },
+        {
+          "id": "SEQ-TC7-256-TAG",
+          "title": "the tag RFC 4231 prints",
+          "source": {
+            "cite": {
+              "section": "4.8"
+            }
+          },
+          "call": "digest",
+          "args": [],
+          "expect": {
+            "hex": "9b09ffa71b942fcb27635fbcd5b0e944bfdc63644f0713938a7f51535c3a35e2",
+            "label": "HMAC-SHA-256"
+          }
+        }
+      ]
+    },
+    {
+      "kind": "sequence",
+      "id": "SEQ-TC7-384",
+      "title": "RFC 4231 test case 7 through HmacSha384, in two updates that split a block",
+      "covers": ["R-HMAC-SHA384", "R-KEY-DATA-128", "R-LONG-KEY"],
+      "source": {
+        "cite": {
+          "section": "4.8"
+        }
+      },
+      "call": "HmacSha384",
+      "args": [
+        {
+          "hex": "aa",
+          "repeat": 131,
+          "label": "Key"
+        }
+      ],
+      "steps": [
+        {
+          "id": "SEQ-TC7-384-U1",
+          "title": "bytes 0 to 99",
+          "source": {
+            "cite": {
+              "section": "4.8"
+            }
+          },
+          "call": "update",
+          "args": [
+            {
+              "hex": "5468697320697320612074657374207573696e672061206c6172676572207468616e20626c6f636b2d73697a65206b657920616e642061206c6172676572207468616e20626c6f636b2d73697a6520646174612e20546865206b6579206e6565647320746f20626520686173686564206265666f7265206265696e6720757365642062792074686520484d414320616c676f726974686d2e",
+              "label": "Data"
+            },
+            {
+              "int": 0
+            },
+            {
+              "int": 100
+            }
+          ]
+        },
+        {
+          "id": "SEQ-TC7-384-U2",
+          "title": "bytes 100 to 151",
+          "source": {
+            "cite": {
+              "section": "4.8"
+            }
+          },
+          "call": "update",
+          "args": [
+            {
+              "hex": "5468697320697320612074657374207573696e672061206c6172676572207468616e20626c6f636b2d73697a65206b657920616e642061206c6172676572207468616e20626c6f636b2d73697a6520646174612e20546865206b6579206e6565647320746f20626520686173686564206265666f7265206265696e6720757365642062792074686520484d414320616c676f726974686d2e",
+              "label": "Data"
+            },
+            {
+              "int": 100
+            },
+            {
+              "int": 52
+            }
+          ]
+        },
+        {
+          "id": "SEQ-TC7-384-TAG",
+          "title": "the tag RFC 4231 prints",
+          "source": {
+            "cite": {
+              "section": "4.8"
+            }
+          },
+          "call": "digest",
+          "args": [],
+          "expect": {
+            "hex": "6617178e941f020d351e2f254e8fd32c602420feb0b8fb9adccebb82461e99c5a678cc31e799176d3860e6110c46523e",
+            "label": "HMAC-SHA-384"
+          }
+        }
+      ]
+    },
+    {
+      "kind": "sequence",
+      "id": "SEQ-TC7-512",
+      "title": "RFC 4231 test case 7 through HmacSha512, in two updates that split a block",
+      "covers": ["R-HMAC-SHA512", "R-KEY-DATA-128", "R-LONG-KEY"],
+      "source": {
+        "cite": {
+          "section": "4.8"
+        }
+      },
+      "call": "HmacSha512",
+      "args": [
+        {
+          "hex": "aa",
+          "repeat": 131,
+          "label": "Key"
+        }
+      ],
+      "steps": [
+        {
+          "id": "SEQ-TC7-512-U1",
+          "title": "bytes 0 to 99",
+          "source": {
+            "cite": {
+              "section": "4.8"
+            }
+          },
+          "call": "update",
+          "args": [
+            {
+              "hex": "5468697320697320612074657374207573696e672061206c6172676572207468616e20626c6f636b2d73697a65206b657920616e642061206c6172676572207468616e20626c6f636b2d73697a6520646174612e20546865206b6579206e6565647320746f20626520686173686564206265666f7265206265696e6720757365642062792074686520484d414320616c676f726974686d2e",
+              "label": "Data"
+            },
+            {
+              "int": 0
+            },
+            {
+              "int": 100
+            }
+          ]
+        },
+        {
+          "id": "SEQ-TC7-512-U2",
+          "title": "bytes 100 to 151",
+          "source": {
+            "cite": {
+              "section": "4.8"
+            }
+          },
+          "call": "update",
+          "args": [
+            {
+              "hex": "5468697320697320612074657374207573696e672061206c6172676572207468616e20626c6f636b2d73697a65206b657920616e642061206c6172676572207468616e20626c6f636b2d73697a6520646174612e20546865206b6579206e6565647320746f20626520686173686564206265666f7265206265696e6720757365642062792074686520484d414320616c676f726974686d2e",
+              "label": "Data"
+            },
+            {
+              "int": 100
+            },
+            {
+              "int": 52
+            }
+          ]
+        },
+        {
+          "id": "SEQ-TC7-512-TAG",
+          "title": "the tag RFC 4231 prints",
+          "source": {
+            "cite": {
+              "section": "4.8"
+            }
+          },
+          "call": "digest",
+          "args": [],
+          "expect": {
+            "hex": "e37b6a775dc87dbaa4dfa9f96e5e3ffddebd71f8867289865df5a32d20cdc944b6022cac3c4982b10d5eeb55c3e4de15134676fb6de0446065c97440fa8c6a58",
+            "label": "HMAC-SHA-512"
+          }
+        }
+      ]
     },
     {
       "kind": "property",
@@ -2022,39 +2537,27 @@
     },
     {
       "name": "hmacKeyedVerify",
-      "reason": "the same check as hmacSha256Verify over an absorbed HmacKey and a window of a buffer, held by tests/link/crypto_jwt (\"HmacKey: hmacKeyedVerify accepts the tag it made\", \"HmacKey: hmacKeyedVerify refuses a flipped bit and a tag window that does not fit\"); its first parameter is an HmacKey, which this contract cannot build (see HmacKey), and its tag is a (tag, tagAt) pair read in place, which neither a /* window */ nor an /* out CAP */ write declares"
+      "reason": "the same check as hmacSha256Verify over an absorbed HmacKey and a window of a buffer, held by tests/link/crypto_jwt (\"HmacKey: hmacKeyedVerify accepts the tag it made\", \"HmacKey: hmacKeyedVerify refuses a flipped bit and a tag window that does not fit\"); its first parameter is an HmacKey, which vector 0.9.0 refuses to build (see HmacKey, amritk/vector#305), and with an i32 in the enum's place its emitter refuses the key beside the window (\"hmacKeyedVerify: a class argument or result beside a Secret or a window is not emitted yet\", amritk/vector#287); its tag is a (tag, tagAt) pair read in place, which neither a /* window */ nor an /* out CAP */ write declares (amritk/vector#289)"
     },
     {
       "name": "pbkdf2HmacSha256",
       "reason": "PBKDF2 (RFC 8018), which uses HMAC-SHA-256 as its PRF but is a different function, with none of its vectors in RFC 4231; specs/rfc7914-pbkdf2-sha256.md specifies it"
     },
     {
-      "name": "HmacSha256",
-      "reason": "a stateful, reusable form of the same functions; a property here calls only functions, so it is left to nish's own tests (tests/link/crypto_hmac*)"
-    },
-    {
-      "name": "HmacSha384",
-      "reason": "a stateful, reusable form of the same functions; a property here calls only functions, so it is left to nish's own tests (tests/link/crypto_hmac*)"
-    },
-    {
-      "name": "HmacSha512",
-      "reason": "a stateful, reusable form of the same functions; a property here calls only functions, so it is left to nish's own tests (tests/link/crypto_hmac*)"
-    },
-    {
       "name": "HmacSha256Scratch",
-      "reason": "a stateful, reusable form of the same functions; a property here calls only functions, so it is left to nish's own tests (tests/link/crypto_hmac*)"
+      "reason": "the computation of HmacSha256 in a hasher the caller allocates once, held by tests/link/crypto_hkdf_scratch (\"HmacSha256Scratch, RFC 4231 test case 1\"); its tag comes out only through finishInto(out, at), which writes it into the caller's array and answers a boolean, and vector 0.9.0 refuses an out buffer on a method (\"finishInto(out): a parameter here is one plain value and takes no comment\"); an /* out CAP */ write beside a boolean result waits on amritk/vector#290"
     },
     {
       "name": "HmacSha384Scratch",
-      "reason": "a stateful, reusable form of the same functions; a property here calls only functions, so it is left to nish's own tests (tests/link/crypto_hmac*)"
+      "reason": "the computation of HmacSha384 in a hasher the caller allocates once, held by tests/link/crypto_hkdf_scratch (\"HmacSha384Scratch, RFC 4231 test case 1\") and refused for the same reason as HmacSha256Scratch (amritk/vector#290)"
     },
     {
       "name": "HmacKey",
-      "reason": "a class holding a key already absorbed, whose constructor takes the key as a Secret<u8[]>; a /* make new HmacKey(hash: HmacHash, key: Secret<u8[]>) */ is how a ts-interface block builds one, and vector 0.8.1 refuses both of its arguments (\"in /* make /, hash is a class, HmacHash: these parameters are plain values\", and with hash: i32, \"in / make */, key is a class, Secret: these parameters are plain values\"); held by tests/link/crypto_jwt (\"HmacKey: the keyed tag is hmacSha256/384/512's, at every block boundary\")"
+      "reason": "a class holding a key already absorbed, whose constructor takes the enum HmacHash; a /* make new HmacKey(hash: HmacHash, key: Secret<u8[]>) */ is how a ts-interface block builds one, and vector 0.9.0 refuses its first argument (\"in /* make */, hash is a class, HmacHash: these parameters are plain values\", amritk/vector#305); held by tests/link/crypto_jwt (\"HmacKey: the keyed tag is hmacSha256/384/512's, at every block boundary\")"
     },
     {
       "name": "hmacKeyedInto",
-      "reason": "writes the tag of an absorbed HmacKey into a caller's array at an offset, a buffer interface RFC 4231 does not describe, held by tests/link/crypto_jwt (\"HmacKey: hmacKeyedInto answers true for a window that fits\"); its first parameter is an HmacKey, which this contract cannot build (see HmacKey), and it answers a boolean (false on a wiped key or a window outside its array) where an /* out CAP */ write returns the end offset"
+      "reason": "writes the tag of an absorbed HmacKey into a caller's array at an offset, a buffer interface RFC 4231 does not describe, held by tests/link/crypto_jwt (\"HmacKey: hmacKeyedInto answers true for a window that fits\"); its first parameter is an HmacKey, which vector 0.9.0 refuses to build (see HmacKey, amritk/vector#305), and it answers a boolean (false on a wiped key or a window outside its array), which vector refuses beside an /* out CAP */ write (\"hmacKeyedInto(out) is an out buffer, so hmacKeyedInto returns the bytes written into it\", amritk/vector#290)"
     },
     {
       "name": "hmacCopySha256",

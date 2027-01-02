@@ -65,9 +65,11 @@ expect, from the module's other contract, rfc8017-rsassa-pss-sha256, whose
 introduction says how each was made. Several of those keys are made for one
 check and no one should sign with them.
 
-Out of scope: RsaSignScratch, the class of reusable buffers that only rsaSignPssSha256Into and rsaSignPssSha256SaltedInto take, both out of scope here
+Out of scope: RsaSignScratch, the class of reusable buffers that only rsaSignPssSha256Into and rsaSignPssSha256SaltedInto take, both out of scope here; its methods, hashInto and saltInto, write into an array the caller passes and answer a boolean, and vector 0.9.0 refuses an out buffer on a method ("`hashInto(out)`: a parameter here is one plain value and takes no comment"); an `/* out CAP */` write beside a boolean result waits on amritk/vector#290
 
-Out of scope: rsaSignPssSha256Into, the same signature as rsaSignPssSha256 written into a caller's array through an RsaSignScratch, held by tests/link/crypto\_rsa\_sign; its first parameter is the class RsaSignScratch, its second a Secret and its third a window, and vector 0.8.1 declares the class, but refuses to emit its test ("rsaSignPssSha256Into: a class argument or result beside a Secret or a window is not emitted yet", amritk/vector#287); its `boolean` result beside the array it writes waits on amritk/vector#290
+Out of scope: RsaPublicKey, the public key that rsaVerifyPss of nish/crypto/rsa takes, held by tests/link/crypto\_rsa; vector 0.9.0 declares it with `/* make new RsaPublicKey(n: u8[], e: u8[], bits: i32) */`, but refuses a property that calls its function ("a property cannot call rsaVerifyPss, which takes or returns an object", amritk/vector#281), and a vector, which tests nish/crypto/rsa-sign, cannot call it either
+
+Out of scope: rsaSignPssSha256Into, the same signature as rsaSignPssSha256 written into a caller's array through an RsaSignScratch, held by tests/link/crypto\_rsa\_sign; its first parameter is the class RsaSignScratch, its second a Secret and its third a window, and vector 0.9.0 declares the class, but refuses to emit its test ("rsaSignPssSha256Into: a class argument or result beside a Secret or a window is not emitted yet", amritk/vector#287); its `boolean` result beside the array it writes waits on amritk/vector#290
 
 Out of scope: rsaSignPssSha256SaltedInto, the same signature as rsaSignPssSha256Salted written into a caller's array through an RsaSignScratch, refused for the same reasons as rsaSignPssSha256Into
 
@@ -453,7 +455,7 @@ RFC 8017 prints no RSASSA-PSS signature, so the vectors of Known Answers
 take their expected values from a command, not from the RFC.
 
 Verification is not a vector or a property here: `rsaVerifyPss` in
-nish/crypto/rsa takes the class RsaPublicKey. Vector 0.8.1 declares it with
+nish/crypto/rsa takes the class RsaPublicKey. Vector 0.9.0 declares it with
 `/* make rsaParsePublicKey(der: u8[]) */`, but no row of this contract,
 whose module is nish/crypto/rsa-sign, can then call it: a property is
 refused ("a property cannot call rsaVerifyPss, which takes or returns an
