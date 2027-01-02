@@ -120,6 +120,7 @@ system and work from S2 unchanged; they are not listed again.
 | `crypto.getRandomValues`, `Math.random`'s seed | S2 | `BCryptGenRandom` |
 | `availableParallelism`, `totalMemory` | S2 | `GetActiveProcessorCount`, `GlobalMemoryStatusEx` |
 | `readFileSync`, `readFileBytesSync`, `readBytesSync`, `fileOpen`, `fileReadAt`, `fileSize`, `fileClose` (each answers a `Result` since #2981) | S3 | `CreateFileW` (`FILE_SHARE_READ \| FILE_SHARE_WRITE \| FILE_SHARE_DELETE`), `ReadFile` with an `OVERLAPPED` offset for `fileReadAt`, `GetFileSizeEx` |
+| `fileOpenNoLinks`, `fileMtime` | not ported | `fileOpenNoLinks` answers `Err(38)`, which a caller takes as "not checked"; `fileMtime` answers `GetFileInformationByHandle`'s time |
 | `writeFileSync`, `appendFileSync`, `writeFileBytesSync`, `createFileSync` | S3 | `CreateFileW` with the reparse-point refusal of §4.3 |
 | `createFileExclusiveSync` | S3 | `CreateFileW` with `CREATE_NEW` |
 | `renameSync`, `unlinkSync` (each answers a `Result` since #2981) | S3 | `SetFileInformationByHandle` with `FileRenameInfoEx` and `FileDispositionInfoEx`, POSIX semantics; `MoveFileExW`/`DeleteFileW` only where the filesystem refuses those (§4.4) |

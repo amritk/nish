@@ -1,0 +1,8 @@
+@.str.1 = private unnamed_addr constant { i64, [4 x i8] } { i64 3, [4 x i8] c"\22\22:\00" }, align 8
+@.str.3 = private unnamed_addr constant { i64, [6 x i8] } { i64 5, [6 x i8] c"\22id\22:\00" }, align 8
+@.str.7 = private unnamed_addr constant { i64, [8 x i8] } { i64 7, [8 x i8] c"\22a\5C\22b\22:\00" }, align 8
+@.str.14 = private unnamed_addr constant { i64, [16 x i8] } { i64 15, [16 x i8] c"\22\5Cu0001\5Cu001f\22:\00" }, align 8
+@.str.19 = private unnamed_addr constant { i64, [7 x i8] } { i64 6, [7 x i8] c"\22\E2\80\A8\22:\00" }, align 8
+@.str.24 = private unnamed_addr constant { i64, [7 x i8] } { i64 6, [7 x i8] c"\22\ED\A0\80\22:\00" }, align 8
+call void @nish.JsonWriter.keyQuoted(%struct.JsonWriter* %w, i8* bitcast ({ i64, [5 x i8] }* @.str.0 to i8*))
+call void @nish.JsonWriter.key(%struct.JsonWriter* %

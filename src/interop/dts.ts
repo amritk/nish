@@ -45,6 +45,7 @@ import {
   tsSignatureLine,
   withoutHandles,
 } from "./abi"
+import { STORE_TYPES, storeMembers } from "./store-loader"
 import {
   hostFunctions,
   hostSpecifiers,
@@ -131,6 +132,10 @@ export const generateDts = (
   if (layouts.length > 0) {
     pushAll(lines, layoutTypes(layouts))
   }
+  const stores = compilation.stores
+  if (stores !== null) {
+    lines.push(STORE_TYPES)
+  }
   lines.push("export interface Exports {")
   lines.push("  /** Linear memory of the instance (the arena and string constants live here). */")
   lines.push("  readonly memory: WebAssembly.Memory;")
@@ -166,6 +171,9 @@ export const generateDts = (
   // declarations get ahead of the loader once already.
   let count = 0
   for (const fn of fns) {
+    if (compilation.isStoreBridge(fn.unit)) {
+      continue
+    }
     const skip = wasmSkipReason(table, fn.sig, vectored)
     if (skip.length > 0) {
       lines.push(tsSignatureLine(table, fn.sig, "  // ", `  -- not exported to JS: ${skip}`))
@@ -183,7 +191,9 @@ export const generateDts = (
       `  ${jsExportName(fn.sig)}(${params.join(", ")}): ${wasmType(table, fn.sig.returnType, POS_RETURN)};`
     )
   }
-  if (count === 0) {
+  if (stores !== null) {
+    pushAll(lines, storeMembers(stores.plan))
+  } else if (count === 0) {
     lines.push("  // No scalar functions are exported.")
   }
   lines.push("}")
