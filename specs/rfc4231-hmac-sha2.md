@@ -30,8 +30,10 @@ here.
 {::boilerplate bcp14-tagged}
 
 nish/crypto/hmac exports one-shot HMAC-SHA-256, HMAC-SHA-384 and
-HMAC-SHA-512 over a key and a message, each as `u8[]`, and
-hmacSha256Verify, which checks an HMAC-SHA-256 tag. The construction is
+HMAC-SHA-512 over a key and a message, each as `u8[]`;
+hmacSha256Verify, which checks an HMAC-SHA-256 tag; and the classes
+HmacSha256, HmacSha384 and HmacSha512, which take the message in pieces.
+The construction is
 {{RFC2104}}'s; the properties compare it with nish/crypto/sha256 and
 nish/crypto/sha512, the hash functions it is built on. RFC 4231 also
 defines HMAC-SHA-224, which nish/crypto/hmac does not export.
@@ -63,13 +65,13 @@ Out of scope: hmacKeyedVerify, the same check as hmacSha256Verify over an absorb
 
 Out of scope: pbkdf2HmacSha256, PBKDF2 (RFC 8018), which uses HMAC-SHA-256 as its PRF but is a different function, with none of its vectors in RFC 4231; specs/rfc7914-pbkdf2-sha256.md specifies it
 
-Out of scope: HmacSha256Scratch, the computation of HmacSha256 in a hasher the caller allocates once, held by tests/link/crypto_hkdf_scratch ("HmacSha256Scratch, RFC 4231 test case 1"); its tag comes out only through finishInto(out, at), which writes it into the caller's array and answers a boolean, and vector 0.9.0 refuses an out buffer on a method ("`finishInto(out)`: a parameter here is one plain value and takes no comment"); an `/* out CAP */` write beside a boolean result waits on amritk/vector#290
+Out of scope: HmacSha256Scratch, the computation of HmacSha256 in a hasher the caller allocates once, held by tests/link/crypto_hkdf_scratch ("HmacSha256Scratch, RFC 4231 test case 1"); its tag comes out only through finishInto(out, at), which writes it into the caller's array and answers a boolean, and vector 0.9.0 refuses an out buffer on a method ("`finishInto(out)`: a parameter here is one plain value and takes no comment"); with a plain `out` it accepts the class, but a sequence then checks only the boolean and never the tag; an `/* out CAP */` write beside a boolean result waits on amritk/vector#290, and no vector issue is known for one on a method
 
 Out of scope: HmacSha384Scratch, the computation of HmacSha384 in a hasher the caller allocates once, held by tests/link/crypto_hkdf_scratch ("HmacSha384Scratch, RFC 4231 test case 1") and refused for the same reason as HmacSha256Scratch (amritk/vector#290)
 
 Out of scope: HmacKey, a class holding a key already absorbed, whose constructor takes the enum HmacHash; a `/* make new HmacKey(hash: HmacHash, key: Secret<u8[]>) */` is how a ts-interface block builds one, and vector 0.9.0 refuses its first argument ("in /* make */, `hash` is a class, HmacHash: these parameters are plain values", amritk/vector#305); held by tests/link/crypto_jwt ("HmacKey: the keyed tag is hmacSha256/384/512's, at every block boundary")
 
-Out of scope: hmacKeyedInto, writes the tag of an absorbed HmacKey into a caller's array at an offset, a buffer interface RFC 4231 does not describe, held by tests/link/crypto_jwt ("HmacKey: hmacKeyedInto answers true for a window that fits"); its first parameter is an HmacKey, which vector 0.9.0 refuses to build (see HmacKey, amritk/vector#305), and it answers a boolean (false on a wiped key or a window outside its array), which vector refuses beside an `/* out CAP */` write ("`hmacKeyedInto(out)` is an out buffer, so `hmacKeyedInto` returns the bytes written into it", amritk/vector#290)
+Out of scope: hmacKeyedInto, writes the tag of an absorbed HmacKey into a caller's array at an offset, a buffer interface RFC 4231 does not describe, held by tests/link/crypto_jwt ("HmacKey: hmacKeyedInto answers true for a window that fits"); its first parameter is an HmacKey, which vector 0.9.0 refuses to build (see HmacKey, amritk/vector#305), and it answers a boolean (false on a wiped key or a window outside its array), which vector refuses beside an `/* out CAP */` write ("`hmacKeyedInto(out)` is an out buffer, so `hmacKeyedInto` returns the bytes written into it", amritk/vector#290) or an object argument ("a function with an out buffer takes no object", with no vector issue known)
 
 Out of scope: hmacCopySha256, copies a hasher's state into another, a helper for the stateful classes that computes no HMAC
 

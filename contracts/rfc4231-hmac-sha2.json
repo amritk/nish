@@ -10,7 +10,7 @@
     {
       "id": "rfc4231-hmac-sha2",
       "path": "../specs/rfc4231-hmac-sha2.xml",
-      "sha256": "644fdcb11d47f6912ce2e9300875689c94e760df865af5315b8a89965e0eb514"
+      "sha256": "76034ad818522969fd5ded84fbfda2827306087a92fe1f5484420e8d385092ee"
     },
     {
       "id": "rfc2104",
@@ -2545,7 +2545,7 @@
     },
     {
       "name": "HmacSha256Scratch",
-      "reason": "the computation of HmacSha256 in a hasher the caller allocates once, held by tests/link/crypto_hkdf_scratch (\"HmacSha256Scratch, RFC 4231 test case 1\"); its tag comes out only through finishInto(out, at), which writes it into the caller's array and answers a boolean, and vector 0.9.0 refuses an out buffer on a method (\"finishInto(out): a parameter here is one plain value and takes no comment\"); an /* out CAP */ write beside a boolean result waits on amritk/vector#290"
+      "reason": "the computation of HmacSha256 in a hasher the caller allocates once, held by tests/link/crypto_hkdf_scratch (\"HmacSha256Scratch, RFC 4231 test case 1\"); its tag comes out only through finishInto(out, at), which writes it into the caller's array and answers a boolean, and vector 0.9.0 refuses an out buffer on a method (\"finishInto(out): a parameter here is one plain value and takes no comment\"); with a plain out it accepts the class, but a sequence then checks only the boolean and never the tag; an /* out CAP */ write beside a boolean result waits on amritk/vector#290, and no vector issue is known for one on a method"
     },
     {
       "name": "HmacSha384Scratch",
@@ -2557,7 +2557,7 @@
     },
     {
       "name": "hmacKeyedInto",
-      "reason": "writes the tag of an absorbed HmacKey into a caller's array at an offset, a buffer interface RFC 4231 does not describe, held by tests/link/crypto_jwt (\"HmacKey: hmacKeyedInto answers true for a window that fits\"); its first parameter is an HmacKey, which vector 0.9.0 refuses to build (see HmacKey, amritk/vector#305), and it answers a boolean (false on a wiped key or a window outside its array), which vector refuses beside an /* out CAP */ write (\"hmacKeyedInto(out) is an out buffer, so hmacKeyedInto returns the bytes written into it\", amritk/vector#290)"
+      "reason": "writes the tag of an absorbed HmacKey into a caller's array at an offset, a buffer interface RFC 4231 does not describe, held by tests/link/crypto_jwt (\"HmacKey: hmacKeyedInto answers true for a window that fits\"); its first parameter is an HmacKey, which vector 0.9.0 refuses to build (see HmacKey, amritk/vector#305), and it answers a boolean (false on a wiped key or a window outside its array), which vector refuses beside an /* out CAP */ write (\"hmacKeyedInto(out) is an out buffer, so hmacKeyedInto returns the bytes written into it\", amritk/vector#290) or an object argument (\"a function with an out buffer takes no object\", with no vector issue known)"
     },
     {
       "name": "hmacCopySha256",
@@ -2671,7 +2671,7 @@
     {
       "file": "std/crypto/hmac.ts",
       "line": 142,
-      "reason": "Out of the contract's scope: hmacWindowFits checks a caller's window for the class methods and the *Into functions. The contract tests none of them, and the functions it tests never call it."
+      "reason": "Out of the contract's scope: hmacWindowFits checks a caller's window for HmacSha256.digestInto, the scratch classes and the *Into functions. The contract calls none of them."
     },
     {
       "file": "std/crypto/hmac.ts",
@@ -2721,52 +2721,32 @@
     {
       "file": "std/crypto/hmac.ts",
       "line": 315,
-      "reason": "Out of the contract's scope: a method of the HmacSha256 class. The contract declares the class out of scope, and the functions it tests never reach this line."
-    },
-    {
-      "file": "std/crypto/hmac.ts",
-      "line": 329,
-      "reason": "Out of the contract's scope: a method of the HmacSha256 class. The contract declares the class out of scope, and the functions it tests never reach this line."
+      "reason": "Out of the contract's scope: only HmacSha256.absorbWhole reaches this line, an internal method that the HKDF expansion calls. tests/link/crypto_hkdf_wycheproof fails without it."
     },
     {
       "file": "std/crypto/hmac.ts",
       "line": 330,
-      "reason": "Out of the contract's scope: a method of the HmacSha256 class. The contract declares the class out of scope, and the functions it tests never reach this line."
+      "reason": "Not equivalent, and no row reaches it: only a second HmacSha256.digest answers the empty array. tests/link/crypto_hmac_sha256_digest_twice asks for one and fails for every mutant of the line."
     },
     {
       "file": "std/crypto/hmac.ts",
       "line": 348,
-      "reason": "Out of the contract's scope: a method of the HmacSha256 class. The contract declares the class out of scope, and the functions it tests never reach this line."
-    },
-    {
-      "file": "std/crypto/hmac.ts",
-      "line": 372,
-      "reason": "Out of the contract's scope: a method of the HmacSha256 class. The contract declares the class out of scope, and the functions it tests never reach this line."
+      "reason": "Out of the contract's scope: it checks the window of HmacSha256.digestInto, which writes the tag into an out buffer, and vector refuses an out buffer on a method. tests/link/crypto_hmac_sha256_digest_into_short fails for both mutants."
     },
     {
       "file": "std/crypto/hmac.ts",
       "line": 374,
-      "reason": "Out of the contract's scope: a method of the HmacSha256 class. The contract declares the class out of scope, and the functions it tests never reach this line."
-    },
-    {
-      "file": "std/crypto/hmac.ts",
-      "line": 375,
-      "reason": "Out of the contract's scope: a method of the HmacSha256 class. The contract declares the class out of scope, and the functions it tests never reach this line."
-    },
-    {
-      "file": "std/crypto/hmac.ts",
-      "line": 378,
-      "reason": "Out of the contract's scope: a method of the HmacSha256 class. The contract declares the class out of scope, and the functions it tests never reach this line."
+      "reason": "Equivalent in every answer: it wipes the inner digest after the outer hasher has absorbed it, which nothing reads afterwards. tests/wipes/crypto.js counts it in the optimised code."
     },
     {
       "file": "std/crypto/hmac.ts",
       "line": 379,
-      "reason": "Out of the contract's scope: a method of the HmacSha256 class. The contract declares the class out of scope, and the functions it tests never reach this line."
+      "reason": "Equivalent in every answer: it wipes a hasher whose tag has been taken. A later call finds the hasher finished with or without the wipe. tests/wipes/crypto.js counts it in the optimised code."
     },
     {
       "file": "std/crypto/hmac.ts",
       "line": 380,
-      "reason": "Out of the contract's scope: a method of the HmacSha256 class. The contract declares the class out of scope, and the functions it tests never reach this line."
+      "reason": "Equivalent in every answer: it wipes a hasher whose tag has been taken. A later call finds the hasher finished with or without the wipe. tests/wipes/crypto.js counts it in the optimised code."
     },
     {
       "file": "std/crypto/hmac.ts",
@@ -2786,32 +2766,27 @@
     {
       "file": "std/crypto/hmac.ts",
       "line": 482,
-      "reason": "Out of the contract's scope: a method of the HmacSha384 class. The contract declares the class out of scope, and the functions it tests never reach this line."
+      "reason": "Out of the contract's scope: only HmacSha384.absorbWhole reaches this line, an internal method that the HKDF expansion calls. tests/link/crypto_hkdf_wycheproof fails without it."
     },
     {
       "file": "std/crypto/hmac.ts",
       "line": 505,
-      "reason": "Out of the contract's scope: a method of the HmacSha384 class. The contract declares the class out of scope, and the functions it tests never reach this line."
-    },
-    {
-      "file": "std/crypto/hmac.ts",
-      "line": 506,
-      "reason": "Out of the contract's scope: a method of the HmacSha384 class. The contract declares the class out of scope, and the functions it tests never reach this line."
+      "reason": "Equivalent in every answer: it wipes the inner digest after the outer hasher has absorbed it, which nothing reads afterwards. tests/wipes/crypto.js counts it in the optimised code."
     },
     {
       "file": "std/crypto/hmac.ts",
       "line": 507,
-      "reason": "Out of the contract's scope: a method of the HmacSha384 class. The contract declares the class out of scope, and the functions it tests never reach this line."
+      "reason": "Not equivalent, and no row reaches it: only a second HmacSha384.digest answers the empty array. tests/link/crypto_hmac_sha384_digest_twice asks for one and fails for every mutant of the line."
     },
     {
       "file": "std/crypto/hmac.ts",
       "line": 510,
-      "reason": "Out of the contract's scope: a method of the HmacSha384 class. The contract declares the class out of scope, and the functions it tests never reach this line."
+      "reason": "Equivalent in every answer: it wipes a hasher whose tag has been taken. A later call finds the hasher finished with or without the wipe. tests/wipes/crypto.js counts it in the optimised code."
     },
     {
       "file": "std/crypto/hmac.ts",
       "line": 511,
-      "reason": "Out of the contract's scope: a method of the HmacSha384 class. The contract declares the class out of scope, and the functions it tests never reach this line."
+      "reason": "Equivalent in every answer: it wipes a hasher whose tag has been taken. A later call finds the hasher finished with or without the wipe. tests/wipes/crypto.js counts it in the optimised code."
     },
     {
       "file": "std/crypto/hmac.ts",
@@ -2831,27 +2806,22 @@
     {
       "file": "std/crypto/hmac.ts",
       "line": 617,
-      "reason": "Out of the contract's scope: a method of the HmacSha512 class. The contract declares the class out of scope, and the functions it tests never reach this line."
-    },
-    {
-      "file": "std/crypto/hmac.ts",
-      "line": 618,
-      "reason": "Out of the contract's scope: a method of the HmacSha512 class. The contract declares the class out of scope, and the functions it tests never reach this line."
+      "reason": "Equivalent in every answer: it wipes the inner digest after the outer hasher has absorbed it, which nothing reads afterwards. tests/wipes/crypto.js counts it in the optimised code."
     },
     {
       "file": "std/crypto/hmac.ts",
       "line": 619,
-      "reason": "Out of the contract's scope: a method of the HmacSha512 class. The contract declares the class out of scope, and the functions it tests never reach this line."
+      "reason": "Not equivalent, and no row reaches it: only a second HmacSha512.digest answers the empty array. tests/link/crypto_hmac_sha512_digest_twice asks for one and fails for every mutant of the line."
     },
     {
       "file": "std/crypto/hmac.ts",
       "line": 622,
-      "reason": "Out of the contract's scope: a method of the HmacSha512 class. The contract declares the class out of scope, and the functions it tests never reach this line."
+      "reason": "Equivalent in every answer: it wipes a hasher whose tag has been taken. A later call finds the hasher finished with or without the wipe. tests/wipes/crypto.js counts it in the optimised code."
     },
     {
       "file": "std/crypto/hmac.ts",
       "line": 623,
-      "reason": "Out of the contract's scope: a method of the HmacSha512 class. The contract declares the class out of scope, and the functions it tests never reach this line."
+      "reason": "Equivalent in every answer: it wipes a hasher whose tag has been taken. A later call finds the hasher finished with or without the wipe. tests/wipes/crypto.js counts it in the optimised code."
     },
     {
       "file": "std/crypto/hmac.ts",
