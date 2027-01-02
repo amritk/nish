@@ -3225,6 +3225,16 @@ class PassWalk {
     this.locals = []
     this.elementLocals = []
     this.elementSources = []
+  /**
+   * What `isOld` and `answersOld` answered for a node, by its id. A `const` is
+   * followed to what it is bound to, so without these a chain in which each
+   * call names the one before it twice is walked once for every path through
+   * it. An answer rests on the locals the walk has met, and a walk in source
+   * order meets a local before any use of it, so only a local that becomes a
+   * listing later (`bindListing`) can change one.
+   */
+  oldNodes: Map<i32, boolean>
+  oldAnswers: Map<i32, boolean>
     this.readLocals = []
     this.readSources = []
     this.allocates = false
@@ -3258,6 +3268,8 @@ class PassWalk {
     }
     if (e.kind === NodeKind.Call) {
       // A callee may hand back the listing it was given, bare or inside a
+    this.oldNodes = new Map<i32, boolean>()
+    this.oldAnswers = new Map<i32, boolean>()
       // `Result`, and its facts do not say that the elements came with it.
       if (carriesArray(this.table, this.unit.program.nodeTypes[e.id]) && this.takesPassListing(e)) {
         return true
@@ -3318,6 +3330,13 @@ class PassWalk {
   }
 
   /**
+  /** `local` holds a listing this pass made from here on, which an answer already given did not know. */
+  bindListing(local: Local): void {
+    this.listingLocals.push(local)
+    this.oldNodes.clear()
+    this.oldAnswers.clear()
+  }
+
    * Whether `store` is `h = r.value` or `h = r.error` for a `const` `Result`
    * from before the pass, whose payload the pass did not allocate. Nothing
    * wider is asked: `isOld` takes a field of any object for an old one.
@@ -3395,6 +3414,18 @@ class PassWalk {
       if (!coalescesMaybe(program, this.table, e)) {
         return this.isOld(e.children[0]) && this.isOld(e.children[1])
       }
+    const known = this.oldNodes.get(e.id)
+    if (known !== undefined) {
+      return known
+    }
+    const old = this.isOldRead(e)
+    this.oldNodes.set(e.id, old)
+    return old
+  }
+
+  /** `isOld` for `e`, which is neither a literal nor a name, the first time it is asked. */
+  isOldRead(e: Node): boolean {
+    const program = this.unit.program
       return this.isOldMaybe(e.children[0]) && this.isOld(e.children[1])
     }
     // A call that answers a `Result` in a register (WP17) is boxed by this
@@ -3468,12 +3499,23 @@ class PassWalk {
    * tagged union makes both at once, so the held one is as old as its holder.
    */
   holdsLayout(member: Node): boolean {
-    const program = this.unit.program
     const held = program.nodeTypes[member.id]
     const info: StructInfo | null = held < 0 ? null : program.structByType(this.table.stripNull(held))
     return info !== null && info.layout
   }
 
+    const known = this.oldAnswers.get(call.id)
+    if (known !== undefined) {
+      return known
+    }
+    const old = this.answersOldCall(call)
+    this.oldAnswers.set(call.id, old)
+    return old
+  }
+
+  /** `answersOld` for `call`, what the `const` is bound to, the first time it is asked. */
+  answersOldCall(call: Node): boolean {
+    const program = this.unit.program
   /**
    * The value a maybe holds is older than the pass. A `get` reads it out of
    * the map. A `find` (WP105) reads it out of an array the pass may have built,
@@ -3618,7 +3660,7 @@ class PassWalk {
       if (local !== null) {
         this.locals.push(local)
         if (this.isPassListing(node.children[2])) {
-          this.listingLocals.push(local)
+          this.bindListing(local)
         }
         if (isFindCall(unwrapParens(node.children[2]))) {
           this.elementLocals.push(local)
@@ -3684,7 +3726,7 @@ class PassWalk {
         this.refuse(ScopeBar.LoopOuterLocal, node, local.name)
       }
       if (local !== null && this.declaredInPass(local) && this.isPassListing(node.children[1])) {
-        this.listingLocals.push(local)
+        this.bindListing(local)
       }
       if (this.block && (target.kind === NodeKind.Member || target.kind === NodeKind.Index)) {
         const type = program.nodeTypes[target.id]

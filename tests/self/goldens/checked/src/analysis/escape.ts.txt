@@ -4210,6 +4210,34 @@ function jsonFormatValidate(name: string, value: string): i32 -> @nish.jsonForma
   callee +0:3 jsonFormatCheck -> @nish.jsonFormatCheck
   callee +0:19 jsonFormatId -> @nish.jsonFormatId
 module std/collections.ts [package nish]
+struct Map<i32, boolean> (class) size=56 align=8 exported
+  field size: i32 index=0 offset=0 initialized
+  field slots: u32[] index=1 offset=8
+  field mask: i32 index=2 offset=16 initialized
+  field live: i32 index=3 offset=20 initialized
+  field entryKeys: i32[] index=4 offset=24
+  field entryValues: boolean[] index=5 offset=32
+  field entryHashes: u32[] index=6 offset=40
+  field walks: u32 index=7 offset=48 initialized
+  constructor -> @nish.Map$i32$bool.constructor
+  method probe -> @nish.Map$i32$bool.probe
+  method has -> @nish.Map$i32$bool.has
+  method set -> @nish.Map$i32$bool.set
+  method delete -> @nish.Map$i32$bool.delete
+  method clear -> @nish.Map$i32$bool.clear
+  method walkOpen -> @nish.Map$i32$bool.walkOpen
+  method walkNext -> @nish.Map$i32$bool.walkNext
+  method walkClose -> @nish.Map$i32$bool.walkClose
+  method keyAt -> @nish.Map$i32$bool.keyAt
+  method valueAt -> @nish.Map$i32$bool.valueAt
+  method setValueAt -> @nish.Map$i32$bool.setValueAt
+  method insertAt -> @nish.Map$i32$bool.insertAt
+  method addOne -> @nish.Map$i32$bool.addOne
+  method dropOne -> @nish.Map$i32$bool.dropOne
+  method rebuild -> @nish.Map$i32$bool.rebuild
+  method reserveSlots -> @nish.Map$i32$bool.reserveSlots
+  method walkKeys -> @nish.Map$i32$bool.walkKeys
+  method walkValues -> @nish.Map$i32$bool.walkValues
 struct Map<string, string> (class) size=56 align=8 exported
   field size: i32 index=0 offset=0 initialized
   field slots: u32[] index=1 offset=8
@@ -4363,6 +4391,154 @@ function fileAppended(slots: u32[], mask: i32, bucket: i32, hashes: u32[]): bool
   local -6:9 used: i32 (const)
   local -5:9 size: i32 (const)
   callee +0:21 slotWord -> @nish.slotWord
+function Map<i32, boolean>.constructor(this: Map<i32, boolean>): void -> @nish.Map$i32$bool.constructor [exported constructor instance]
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=true sharedWrite=false
+  pointer this: size=56 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+function Map<i32, boolean>.probe(this: Map<i32, boolean>, key: i32): i64 -> @nish.Map$i32$bool.probe [exported method instance]
+  facts: effect=read willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  escaping: key
+  calls: nish.probeTable$i32
+  pointer this: size=56 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  callee +0:12 probeTable<i32> -> @nish.probeTable$i32
+function Map<i32, boolean>.has(this: Map<i32, boolean>, key: i32): boolean -> @nish.Map$i32$bool.has [exported method instance]
+  facts: effect=read willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  escaping: key
+  calls: nish.Map$i32$bool.probe
+  pointer this: size=56 writesThrough=false captured=false passedTo=nish.Map$i32$bool.probe#0
+  stackSites=0 stackLocals=0
+  callee +0:12 Map<i32, boolean>.probe -> @nish.Map$i32$bool.probe
+function Map<i32, boolean>.set(this: Map<i32, boolean>, key: i32, value: boolean): Map<i32, boolean> -> @nish.Map$i32$bool.set [exported method instance]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true returnDeref=56
+  sharedWrite: via nish.Map$i32$bool.setValueAt
+  escaping: key this value
+  calls: nish.Map$i32$bool.insertAt nish.Map$i32$bool.probe nish.Map$i32$bool.setValueAt
+  pointer this: size=56 writesThrough=true captured=true passedTo=nish.Map$i32$bool.probe#0 nish.Map$i32$bool.setValueAt#0 nish.Map$i32$bool.insertAt#0
+  stackSites=0 stackLocals=0
+  local +0:11 found: i64 (const)
+  callee +0:19 Map<i32, boolean>.probe -> @nish.Map$i32$bool.probe
+  callee +2:7 Map<i32, boolean>.setValueAt -> @nish.Map$i32$bool.setValueAt
+  callee +4:7 Map<i32, boolean>.insertAt -> @nish.Map$i32$bool.insertAt
+function Map<i32, boolean>.delete(this: Map<i32, boolean>, key: i32): boolean -> @nish.Map$i32$bool.delete [exported method instance]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via nish.killEntry
+  escaping: key
+  calls: nish.Map$i32$bool.dropOne nish.Map$i32$bool.probe nish.killEntry
+  pointer this: size=56 writesThrough=true captured=false passedTo=nish.Map$i32$bool.probe#0 nish.Map$i32$bool.dropOne#0
+  stackSites=0 stackLocals=0
+  local +0:11 found: i64 (const)
+  callee +0:19 Map<i32, boolean>.probe -> @nish.Map$i32$bool.probe
+  callee +4:5 killEntry -> @nish.killEntry
+  callee +5:5 Map<i32, boolean>.dropOne -> @nish.Map$i32$bool.dropOne
+function Map<i32, boolean>.clear(this: Map<i32, boolean>): void -> @nish.Map$i32$bool.clear [exported method instance]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:5
+  calls: nish.clearSlots nish.truncate$bool nish.truncate$i32 nish.truncate$u32
+  pointer this: size=56 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  callee -8:5 clearSlots -> @nish.clearSlots
+  callee -6:7 clearSlots -> @nish.clearSlots
+  callee -4:7 truncate<i32> -> @nish.truncate$i32
+  callee -3:7 truncate<boolean> -> @nish.truncate$bool
+  callee -2:7 truncate<u32> -> @nish.truncate$u32
+function Map<i32, boolean>.walkOpen(this: Map<i32, boolean>): void -> @nish.Map$i32$bool.walkOpen [exported method instance]
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:5
+  pointer this: size=56 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+function Map<i32, boolean>.walkNext(this: Map<i32, boolean>, from: i32): i32 -> @nish.Map$i32$bool.walkNext [exported method instance]
+  facts: effect=read willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  escaping: from
+  calls: nish.nextLive
+  pointer this: size=56 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  callee +0:12 nextLive -> @nish.nextLive
+function Map<i32, boolean>.walkClose(this: Map<i32, boolean>): void -> @nish.Map$i32$bool.walkClose [exported method instance]
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:5
+  pointer this: size=56 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+function Map<i32, boolean>.keyAt(this: Map<i32, boolean>, index: i32, none: i32): i32 -> @nish.Map$i32$bool.keyAt [exported method instance]
+  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  escaping: index none
+  pointer this: size=56 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+function Map<i32, boolean>.valueAt(this: Map<i32, boolean>, index: i32, none: boolean): boolean -> @nish.Map$i32$bool.valueAt [exported method instance]
+  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  escaping: index none
+  pointer this: size=56 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+function Map<i32, boolean>.setValueAt(this: Map<i32, boolean>, index: i32, value: boolean): void -> @nish.Map$i32$bool.setValueAt [exported method instance]
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:7
+  escaping: index value
+  pointer this: size=56 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+function Map<i32, boolean>.insertAt(this: Map<i32, boolean>, absent: i64, key: i32, value: boolean): void -> @nish.Map$i32$bool.insertAt [exported method instance]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:5
+  escaping: key value
+  calls: nish.Map$i32$bool.addOne nish.Map$i32$bool.rebuild nish.fileAppended nish.storedKey$i32 nish_array_grow
+  pointer this: size=56 writesThrough=true captured=false passedTo=nish.Map$i32$bool.addOne#0 nish.Map$i32$bool.rebuild#0
+  stackSites=0 stackLocals=0
+  local -1:11 packed: i64 (const)
+  callee +0:25 storedKey<i32> -> @nish.storedKey$i32
+  callee +3:5 Map<i32, boolean>.addOne -> @nish.Map$i32$bool.addOne
+  callee +6:10 fileAppended -> @nish.fileAppended
+  callee +7:7 Map<i32, boolean>.rebuild -> @nish.Map$i32$bool.rebuild
+function Map<i32, boolean>.addOne(this: Map<i32, boolean>): void -> @nish.Map$i32$bool.addOne [exported method instance]
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:7
+  pointer this: size=56 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local -2:11 live: i32 (const)
+  local +2:11 size: i32 (const)
+function Map<i32, boolean>.dropOne(this: Map<i32, boolean>): void -> @nish.Map$i32$bool.dropOne [exported method instance]
+  facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:7
+  pointer this: size=56 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local -2:11 live: i32 (const)
+  local +2:11 size: i32 (const)
+function Map<i32, boolean>.rebuild(this: Map<i32, boolean>): void -> @nish.Map$i32$bool.rebuild [exported method instance]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:5
+  calls: nish.compactEntries$bool nish.compactEntries$i32 nish.compactHashes nish.rebuiltSlots nish.refile
+  pointer this: size=56 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local -8:11 used: i32 (const)
+  local -7:11 walking: boolean (const)
+  local -6:11 slots: u32[] (const)
+  callee -6:19 rebuiltSlots -> @nish.rebuiltSlots
+  callee -4:7 compactEntries<i32> -> @nish.compactEntries$i32
+  callee -3:7 compactEntries<boolean> -> @nish.compactEntries$bool
+  callee -2:7 compactHashes -> @nish.compactHashes
+  callee +2:5 refile -> @nish.refile
+function Map<i32, boolean>.reserveSlots(this: Map<i32, boolean>, n: i32): void -> @nish.Map$i32$bool.reserveSlots [exported method instance]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:9
+  calls: llvm.fptosi.sat.i32.f64 nish.clearSlots nish.refile nish.widenSlots
+  pointer this: size=56 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local -14:11 want: f64 (const)
+  local -9:11 have: f64 (const)
+  local -8:9 size: f64 (let)
+  local -3:13 wanted: i32 (const)
+  local -1:15 slots: u32[] (const)
+  callee +2:9 refile -> @nish.refile
+  local +5:13 slots: u32[] (const)
+  callee +6:7 widenSlots -> @nish.widenSlots
+  callee +7:7 clearSlots -> @nish.clearSlots
+  callee +9:7 refile -> @nish.refile
+function Map<i32, boolean>.walkKeys(this: Map<i32, boolean>): i32[] -> @nish.Map$i32$bool.walkKeys [exported method instance]
+  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  pointer this: size=56 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+function Map<i32, boolean>.walkValues(this: Map<i32, boolean>): boolean[] -> @nish.Map$i32$bool.walkValues [exported method instance]
+  facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  pointer this: size=56 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
 function Map<string, string>.constructor(this: Map<string, string>): void -> @nish.Map$str$str.constructor [exported constructor instance]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=true sharedWrite=false
   pointer this: size=56 writesThrough=true captured=false
@@ -4625,6 +4801,64 @@ function Set<string>.walkKeys(this: Set<string>): string[] -> @nish.Set$str.walk
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   pointer this: size=48 writesThrough=false captured=false
   stackSites=0 stackLocals=0
+function probeTable<i32>(slots: u32[], mask: i32, hashes: u32[], keys: i32[], key: i32): i64 -> @nish.probeTable$i32 [instance]
+  facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  escaping: key mask
+  calls: nish.absentAt nish.foundAt nish.hashKey$i32 nish.homeBucket nish.sameKey$i32
+  pointer slots: size=0 writesThrough=false captured=false
+  pointer hashes: size=0 writesThrough=false captured=false
+  pointer keys: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+  local +0:9 h: u32 (const)
+  callee +0:13 hashKey<i32> -> @nish.hashKey$i32
+  local +1:9 low: u32 (const)
+  local +2:9 fingerprint: u32 (const)
+  local +3:7 bucket: u32 (let)
+  callee +3:22 homeBucket -> @nish.homeBucket
+  local +10:7 b: i32 (let)
+  local +12:11 word: u32 (const)
+  callee +14:14 absentAt -> @nish.absentAt
+  local +17:13 at: i32 (const)
+  callee +23:9 sameKey<i32> -> @nish.sameKey$i32
+  callee +25:16 foundAt -> @nish.foundAt
+  callee +31:10 absentAt -> @nish.absentAt
+function truncate<i32>(items: i32[]): void -> @nish.truncate$i32 [instance]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:5
+  pointer items: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+function truncate<boolean>(items: boolean[]): void -> @nish.truncate$bool [instance]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:5
+  pointer items: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+function truncate<u32>(items: u32[]): void -> @nish.truncate$u32 [instance]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:5
+  pointer items: size=0 writesThrough=true captured=false
+  stackSites=0 stackLocals=0
+function storedKey<i32>(key: i32): i32 -> @nish.storedKey$i32 [instance]
+  facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  escaping: key
+  stackSites=0 stackLocals=0
+function compactEntries<i32>(items: i32[], hashes: u32[]): void -> @nish.compactEntries$i32 [instance]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:7
+  pointer items: size=0 writesThrough=true captured=false
+  pointer hashes: size=0 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  local -4:9 used: i32 (const)
+  local -3:7 to: i32 (let)
+  local -2:12 from: i32 (let)
+function compactEntries<boolean>(items: boolean[], hashes: u32[]): void -> @nish.compactEntries$bool [instance]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:7
+  pointer items: size=0 writesThrough=true captured=false
+  pointer hashes: size=0 writesThrough=false captured=false
+  stackSites=0 stackLocals=0
+  local -4:9 used: i32 (const)
+  local -3:7 to: i32 (let)
+  local -2:12 from: i32 (let)
 function probeTable<string>(slots: u32[], mask: i32, hashes: u32[], keys: string[], key: string): i64 -> @nish.probeTable$str [instance]
   facts: effect=read willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: key mask
@@ -4651,11 +4885,6 @@ function truncate<string>(items: string[]): void -> @nish.truncate$str [instance
   sharedWrite: +0:5
   pointer items: size=0 writesThrough=true captured=false
   stackSites=0 stackLocals=0
-function truncate<u32>(items: u32[]): void -> @nish.truncate$u32 [instance]
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
-  sharedWrite: +0:5
-  pointer items: size=0 writesThrough=true captured=false
-  stackSites=0 stackLocals=0
 function storedKey<string>(key: string): string -> @nish.storedKey$str [instance]
   facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: key
@@ -4669,6 +4898,12 @@ function compactEntries<string>(items: string[], hashes: u32[]): void -> @nish.c
   local -4:9 used: i32 (const)
   local -3:7 to: i32 (let)
   local -2:12 from: i32 (let)
+function hashKey<i32>(_key: i32): u32 -> @nish.hashKey$i32 [instance]
+  facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  stackSites=0 stackLocals=0
+function sameKey<i32>(a: i32, b: i32): boolean -> @nish.sameKey$i32 [instance]
+  facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
+  stackSites=0 stackLocals=0
 function hashKey<string>(_key: string): u32 -> @nish.hashKey$str [instance]
   facts: effect=none willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   stackSites=0 stackLocals=0
@@ -4749,6 +4984,7 @@ import T_CPTR from "../checker/types" -> const T_CPTR
 import T_STRING from "../checker/types" -> const T_STRING
 import T_VOID from "../checker/types" -> const T_VOID
 import TypeTable from "../checker/types" -> struct TypeTable
+import Map from "nish/collections" -> generic class Map
 import Array.prototype.some from "nish/array" -> generic function some
 import Array.prototype.every from "nish/array" -> generic function every
 const STACK_ARRAY_BYTES: i32 = 4096
@@ -4896,7 +5132,7 @@ struct EscapeAnalysis (class) size=184 align=8
   method answersOwn -> @EscapeAnalysis.answersOwn
   method handsNothingOlder -> @EscapeAnalysis.handsNothingOlder
   method declarationOf -> @EscapeAnalysis.declarationOf
-struct PassWalk (class) size=96 align=8
+struct PassWalk (class) size=112 align=8
   field unit: AnalysisUnit index=0 offset=0
   field table: TypeTable index=1 offset=8
   field facts: FactsTable index=2 offset=16
@@ -4907,22 +5143,27 @@ struct PassWalk (class) size=96 align=8
   field readLocals: Local[] index=7 offset=56
   field readSources: Node[] index=8 offset=64
   field listingLocals: Local[] index=9 offset=72
-  field allocates: boolean index=10 offset=80
-  field makesBuilders: boolean index=11 offset=81
-  field block: boolean index=12 offset=82
-  field returnsByValue: boolean index=13 offset=83
-  field outer: Local[] index=14 offset=88
+  field oldNodes: Map<i32, boolean> index=10 offset=80
+  field oldAnswers: Map<i32, boolean> index=11 offset=88
+  field allocates: boolean index=12 offset=96
+  field makesBuilders: boolean index=13 offset=97
+  field block: boolean index=14 offset=98
+  field returnsByValue: boolean index=15 offset=99
+  field outer: Local[] index=16 offset=104
   constructor -> @PassWalk.constructor
   method isPassListing -> @PassWalk.isPassListing
   method takesPassListing -> @PassWalk.takesPassListing
   method refuse -> @PassWalk.refuse
+  method bindListing -> @PassWalk.bindListing
   method declaredInPass -> @PassWalk.declaredInPass
   method refuseCarriedStores -> @PassWalk.refuseCarriedStores
   method storesOlderPayload -> @PassWalk.storesOlderPayload
   method isOld -> @PassWalk.isOld
+  method isOldRead -> @PassWalk.isOldRead
   method readSource -> @PassWalk.readSource
   method isOldPayload -> @PassWalk.isOldPayload
   method answersOld -> @PassWalk.answersOld
+  method answersOldCall -> @PassWalk.answersOldCall
   method holdsLayout -> @PassWalk.holdsLayout
   method isOldMaybe -> @PassWalk.isOldMaybe
   method answersNewArgument -> @PassWalk.answersNewArgument
@@ -6459,16 +6700,19 @@ function holdsLocal(list: Local[], local: Local): boolean -> @holdsLocal [export
 function PassWalk.constructor(this: PassWalk, unit: AnalysisUnit, table: TypeTable, facts: FactsTable, scope: LoopScope): void -> @PassWalk.constructor [constructor]
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=false hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=true sharedWrite=false
   escaping: facts scope table unit
-  pointer this: size=96 writesThrough=true captured=false
+  calls: nish.Map$i32$bool.constructor nish_alloc_struct
+  pointer this: size=112 writesThrough=true captured=false
   pointer unit: size=24 writesThrough=true captured=true
   pointer table: size=256 writesThrough=true captured=true
   pointer facts: size=24 writesThrough=true captured=true
   pointer scope: size=40 writesThrough=true captured=true
   stackSites=0 stackLocals=0
+  callee +0:21 new Map<i32, boolean> -> @nish.Map$i32$bool.constructor
+  callee +1:23 new Map<i32, boolean> -> @nish.Map$i32$bool.constructor
 function PassWalk.isPassListing(this: PassWalk, receiver: Node): boolean -> @PassWalk.isPassListing [method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: PassWalk.isPassListing PassWalk.takesPassListing TypeTable.isResult carriesArray holdsLocal isListingCall nish_panic_index nish_str_eq resultMethodName unwrapParens
-  pointer this: size=96 writesThrough=false captured=false passedTo=PassWalk.isPassListing#0 PassWalk.isPassListing#0 PassWalk.isPassListing#0 PassWalk.isPassListing#0 PassWalk.isPassListing#0 PassWalk.takesPassListing#0 PassWalk.isPassListing#0
+  pointer this: size=112 writesThrough=false captured=false passedTo=PassWalk.isPassListing#0 PassWalk.isPassListing#0 PassWalk.isPassListing#0 PassWalk.isPassListing#0 PassWalk.isPassListing#0 PassWalk.takesPassListing#0 PassWalk.isPassListing#0
   pointer receiver: size=40 writesThrough=true captured=true passedTo=unwrapParens#0 isListingCall#2 PassWalk.takesPassListing#1 resultMethodName#2
   stackSites=0 stackLocals=0
   local +0:11 e: Node (const)
@@ -6490,7 +6734,7 @@ function PassWalk.isPassListing(this: PassWalk, receiver: Node): boolean -> @Pas
 function PassWalk.takesPassListing(this: PassWalk, call: Node): boolean -> @PassWalk.takesPassListing [method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: PassWalk.isPassListing nish_panic_index
-  pointer this: size=96 writesThrough=false captured=false passedTo=PassWalk.isPassListing#0
+  pointer this: size=112 writesThrough=false captured=false passedTo=PassWalk.isPassListing#0
   pointer call: size=40 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:16 argument: Node (const)
@@ -6499,13 +6743,23 @@ function PassWalk.refuse(this: PassWalk, why: ScopeBar, at: Node | null, name: s
   facts: effect=write willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
   escaping: at name why
-  pointer this: size=96 writesThrough=false captured=false
+  pointer this: size=112 writesThrough=false captured=false
   pointer at: size=40 writesThrough=true captured=true
   stackSites=0 stackLocals=0
+function PassWalk.bindListing(this: PassWalk, local: Local): void -> @PassWalk.bindListing [method]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: +0:5
+  escaping: local
+  calls: nish.Map$i32$bool.clear nish_array_grow
+  pointer this: size=112 writesThrough=false captured=false
+  pointer local: size=64 writesThrough=true captured=true
+  stackSites=0 stackLocals=0
+  callee +1:5 Map<i32, boolean>.clear -> @nish.Map$i32$bool.clear
+  callee +2:5 Map<i32, boolean>.clear -> @nish.Map$i32$bool.clear
 function PassWalk.declaredInPass(this: PassWalk, local: Local): boolean -> @PassWalk.declaredInPass [method]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: holdsLocal
-  pointer this: size=96 writesThrough=false captured=false
+  pointer this: size=112 writesThrough=false captured=false
   pointer local: size=64 writesThrough=false captured=false passedTo=holdsLocal#1 holdsLocal#1
   stackSites=0 stackLocals=0
   callee +0:12 holdsLocal -> @holdsLocal
@@ -6514,7 +6768,7 @@ function PassWalk.refuseCarriedStores(this: PassWalk, f: FunctionFacts, start: i
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via PassWalk.refuse
   calls: PassWalk.declaredInPass PassWalk.refuse PassWalk.storesOlderPayload nish_panic_index
-  pointer this: size=96 writesThrough=false captured=false passedTo=PassWalk.declaredInPass#0 PassWalk.storesOlderPayload#0 PassWalk.refuse#0
+  pointer this: size=112 writesThrough=false captured=false passedTo=PassWalk.declaredInPass#0 PassWalk.storesOlderPayload#0 PassWalk.refuse#0
   pointer f: size=560 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:9 i: i32 (let)
@@ -6526,7 +6780,7 @@ function PassWalk.storesOlderPayload(this: PassWalk, store: Node): boolean -> @P
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   escaping: store
   calls: PassWalk.declaredInPass TypeTable.isResult TypeTable.stripNull nish_panic_index unwrapParens
-  pointer this: size=96 writesThrough=false captured=false passedTo=PassWalk.declaredInPass#0
+  pointer this: size=112 writesThrough=false captured=false passedTo=PassWalk.declaredInPass#0
   pointer store: size=40 writesThrough=true captured=true
   stackSites=0 stackLocals=0
   local +0:11 value: Node (const)
@@ -6539,10 +6793,11 @@ function PassWalk.storesOlderPayload(this: PassWalk, store: Node): boolean -> @P
   callee +8:27 TypeTable.stripNull -> @TypeTable.stripNull
   callee +9:8 PassWalk.declaredInPass -> @PassWalk.declaredInPass
 function PassWalk.isOld(this: PassWalk, expr: Node): boolean -> @PassWalk.isOld [method]
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
-  calls: FactsTable.get PassWalk.answersInRegister PassWalk.answersNewArgument PassWalk.declaredInPass PassWalk.holdsLayout PassWalk.isOld PassWalk.isOldMaybe PassWalk.isOldPayload PassWalk.isPassListing TypeTable.isResult TypeTable.stripNull coalescesMaybe isScalarArgument nish_panic_index nish_str_eq storesInlineElements taggedMember unwrapParens
-  pointer this: size=96 writesThrough=false captured=false passedTo=PassWalk.declaredInPass#0 PassWalk.isOld#0 PassWalk.isOld#0 PassWalk.isOldPayload#0 PassWalk.holdsLayout#0 PassWalk.isOld#0 PassWalk.isPassListing#0 PassWalk.isPassListing#0 PassWalk.isOld#0 PassWalk.isOld#0 PassWalk.isOld#0 PassWalk.isOld#0 PassWalk.isOld#0 PassWalk.isOld#0 PassWalk.isOldMaybe#0 PassWalk.isOld#0 PassWalk.answersInRegister#0 PassWalk.answersNewArgument#0
-  pointer expr: size=40 writesThrough=true captured=true passedTo=unwrapParens#0 taggedMember#2 PassWalk.isOldPayload#1 PassWalk.holdsLayout#1 PassWalk.isPassListing#1 coalescesMaybe#2 PassWalk.answersInRegister#1 PassWalk.answersNewArgument#1
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via PassWalk.isOld
+  calls: PassWalk.declaredInPass PassWalk.isOld PassWalk.isOldRead isScalarArgument nish.Map$i32$bool.probe nish.Map$i32$bool.set nish.Map$i32$bool.valueAt nish_panic_index unwrapParens
+  pointer this: size=112 writesThrough=false captured=false passedTo=PassWalk.declaredInPass#0 PassWalk.isOld#0 PassWalk.isOldRead#0
+  pointer expr: size=40 writesThrough=true captured=true passedTo=unwrapParens#0 PassWalk.isOldRead#1
   stackSites=0 stackLocals=0
   local +0:11 program: CheckedProgram (const)
   local +1:11 e: Node (const)
@@ -6553,37 +6808,50 @@ function PassWalk.isOld(this: PassWalk, expr: Node): boolean -> @PassWalk.isOld 
   callee +11:30 PassWalk.declaredInPass -> @PassWalk.declaredInPass
   local +15:11 i: i32 (let)
   callee +18:18 PassWalk.isOld -> @PassWalk.isOld
-  callee +25:11 taggedMember -> @taggedMember
-  local +30:13 holder: i32 (const)
-  callee +31:26 TypeTable.isResult -> @TypeTable.isResult
-  callee +31:46 TypeTable.stripNull -> @TypeTable.stripNull
-  callee +32:16 PassWalk.isOld -> @PassWalk.isOld
-  callee +32:45 PassWalk.isOldPayload -> @PassWalk.isOldPayload
-  callee +34:14 PassWalk.holdsLayout -> @PassWalk.holdsLayout
-  callee +34:36 PassWalk.isOld -> @PassWalk.isOld
-  callee +34:65 PassWalk.isPassListing -> @PassWalk.isPassListing
-  local +38:13 holder: Node (const)
-  callee +38:22 unwrapParens -> @unwrapParens
-  callee +39:11 PassWalk.isPassListing -> @PassWalk.isPassListing
-  callee +39:77 PassWalk.isOld -> @PassWalk.isOld
-  callee +42:15 storesInlineElements -> @storesInlineElements
-  callee +42:75 PassWalk.isOld -> @PassWalk.isOld
-  callee +45:14 PassWalk.isOld -> @PassWalk.isOld
-  callee +45:43 PassWalk.isOld -> @PassWalk.isOld
-  callee +51:12 coalescesMaybe -> @coalescesMaybe
-  callee +52:16 PassWalk.isOld -> @PassWalk.isOld
-  callee +52:45 PassWalk.isOld -> @PassWalk.isOld
-  callee +54:14 PassWalk.isOldMaybe -> @PassWalk.isOldMaybe
-  callee +54:48 PassWalk.isOld -> @PassWalk.isOld
-  callee +58:38 PassWalk.answersInRegister -> @PassWalk.answersInRegister
-  local +59:13 callee: FunctionSig | null (const)
-  local +60:13 g: FunctionFacts | null (const)
-  callee +60:64 FactsTable.get -> @FactsTable.get
-  callee +61:64 PassWalk.answersNewArgument -> @PassWalk.answersNewArgument
+  local +24:11 known: boolean | undefined (const)
+  callee +24:19 Map<i32, boolean>.probe -> @nish.Map$i32$bool.probe
+  local +28:11 old: boolean (const)
+  callee +28:17 PassWalk.isOldRead -> @PassWalk.isOldRead
+  callee +29:5 Map<i32, boolean>.set -> @nish.Map$i32$bool.set
+function PassWalk.isOldRead(this: PassWalk, e: Node): boolean -> @PassWalk.isOldRead [method]
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via PassWalk.isOld
+  calls: FactsTable.get PassWalk.answersInRegister PassWalk.answersNewArgument PassWalk.holdsLayout PassWalk.isOld PassWalk.isOldMaybe PassWalk.isOldPayload PassWalk.isPassListing TypeTable.isResult TypeTable.stripNull coalescesMaybe nish_panic_index nish_str_eq storesInlineElements taggedMember unwrapParens
+  pointer this: size=112 writesThrough=false captured=false passedTo=PassWalk.isOld#0 PassWalk.isOldPayload#0 PassWalk.holdsLayout#0 PassWalk.isOld#0 PassWalk.isPassListing#0 PassWalk.isPassListing#0 PassWalk.isOld#0 PassWalk.isOld#0 PassWalk.isOld#0 PassWalk.isOld#0 PassWalk.isOld#0 PassWalk.isOld#0 PassWalk.isOldMaybe#0 PassWalk.isOld#0 PassWalk.answersInRegister#0 PassWalk.answersNewArgument#0
+  pointer e: size=40 writesThrough=true captured=true passedTo=taggedMember#2 PassWalk.isOldPayload#1 PassWalk.holdsLayout#1 PassWalk.isPassListing#1 coalescesMaybe#2 PassWalk.answersInRegister#1 PassWalk.answersNewArgument#1
+  stackSites=0 stackLocals=0
+  local +0:11 program: CheckedProgram (const)
+  callee +2:11 taggedMember -> @taggedMember
+  local +7:13 holder: i32 (const)
+  callee +8:26 TypeTable.isResult -> @TypeTable.isResult
+  callee +8:46 TypeTable.stripNull -> @TypeTable.stripNull
+  callee +9:16 PassWalk.isOld -> @PassWalk.isOld
+  callee +9:45 PassWalk.isOldPayload -> @PassWalk.isOldPayload
+  callee +11:14 PassWalk.holdsLayout -> @PassWalk.holdsLayout
+  callee +11:36 PassWalk.isOld -> @PassWalk.isOld
+  callee +11:65 PassWalk.isPassListing -> @PassWalk.isPassListing
+  local +15:13 holder: Node (const)
+  callee +15:22 unwrapParens -> @unwrapParens
+  callee +16:11 PassWalk.isPassListing -> @PassWalk.isPassListing
+  callee +16:77 PassWalk.isOld -> @PassWalk.isOld
+  callee +19:15 storesInlineElements -> @storesInlineElements
+  callee +19:75 PassWalk.isOld -> @PassWalk.isOld
+  callee +22:14 PassWalk.isOld -> @PassWalk.isOld
+  callee +22:43 PassWalk.isOld -> @PassWalk.isOld
+  callee +28:12 coalescesMaybe -> @coalescesMaybe
+  callee +29:16 PassWalk.isOld -> @PassWalk.isOld
+  callee +29:45 PassWalk.isOld -> @PassWalk.isOld
+  callee +31:14 PassWalk.isOldMaybe -> @PassWalk.isOldMaybe
+  callee +31:48 PassWalk.isOld -> @PassWalk.isOld
+  callee +35:38 PassWalk.answersInRegister -> @PassWalk.answersInRegister
+  local +36:13 callee: FunctionSig | null (const)
+  local +37:13 g: FunctionFacts | null (const)
+  callee +37:64 FactsTable.get -> @FactsTable.get
+  callee +38:64 PassWalk.answersNewArgument -> @PassWalk.answersNewArgument
 function PassWalk.readSource(this: PassWalk, expr: Node): Node -> @PassWalk.readSource [method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false returnDeref=40
   calls: nish_panic_index unwrapParens
-  pointer this: size=96 writesThrough=false captured=false
+  pointer this: size=112 writesThrough=false captured=false
   pointer expr: size=40 writesThrough=true captured=true passedTo=unwrapParens#0
   stackSites=0 stackLocals=0
   local +0:11 e: Node (const)
@@ -6592,34 +6860,48 @@ function PassWalk.readSource(this: PassWalk, expr: Node): Node -> @PassWalk.read
   local +2:9 i: i32 (let)
   callee +5:16 unwrapParens -> @unwrapParens
 function PassWalk.isOldPayload(this: PassWalk, access: Node): boolean -> @PassWalk.isOldPayload [method]
-  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
-  calls: PassWalk.answersOld nish_str_eq
-  pointer this: size=96 writesThrough=false captured=false passedTo=PassWalk.answersOld#0
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via PassWalk.answersOld
+  calls: PassWalk.answersOld nish_panic_index nish_str_eq
+  pointer this: size=112 writesThrough=false captured=false passedTo=PassWalk.answersOld#0
   pointer access: size=40 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   callee +0:68 PassWalk.answersOld -> @PassWalk.answersOld
 function PassWalk.answersOld(this: PassWalk, expr: Node): boolean -> @PassWalk.answersOld [method]
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
+  facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via PassWalk.answersOldCall
+  calls: PassWalk.answersOldCall PassWalk.readSource nish.Map$i32$bool.probe nish.Map$i32$bool.set nish.Map$i32$bool.valueAt
+  pointer this: size=112 writesThrough=false captured=false passedTo=PassWalk.readSource#0 PassWalk.answersOldCall#0
+  pointer expr: size=40 writesThrough=true captured=true passedTo=PassWalk.readSource#1 PassWalk.answersOldCall#1
+  stackSites=0 stackLocals=0
+  local +0:11 call: Node (const)
+  callee +0:18 PassWalk.readSource -> @PassWalk.readSource
+  local +1:11 known: boolean | undefined (const)
+  callee +1:19 Map<i32, boolean>.probe -> @nish.Map$i32$bool.probe
+  local +5:11 old: boolean (const)
+  callee +5:17 PassWalk.answersOldCall -> @PassWalk.answersOldCall
+  callee +6:5 Map<i32, boolean>.set -> @nish.Map$i32$bool.set
+function PassWalk.answersOldCall(this: PassWalk, call: Node): boolean -> @PassWalk.answersOldCall [method]
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via PassWalk.answersOld
   calls: FactsTable.get PassWalk.answersOld PassWalk.isOld PassWalk.readSource isResultConstructorCall nish_panic_index
-  pointer this: size=96 writesThrough=false captured=false passedTo=PassWalk.readSource#0 PassWalk.answersOld#0 PassWalk.answersOld#0 PassWalk.isOld#0 PassWalk.readSource#0
-  pointer expr: size=40 writesThrough=true captured=true passedTo=PassWalk.readSource#1 isResultConstructorCall#2
+  pointer this: size=112 writesThrough=false captured=false passedTo=PassWalk.answersOld#0 PassWalk.answersOld#0 PassWalk.isOld#0 PassWalk.readSource#0
+  pointer call: size=40 writesThrough=false captured=false passedTo=isResultConstructorCall#2
   stackSites=0 stackLocals=0
   local +0:11 program: CheckedProgram (const)
-  local +1:11 call: Node (const)
-  callee +1:18 PassWalk.readSource -> @PassWalk.readSource
-  callee +3:14 PassWalk.answersOld -> @PassWalk.answersOld
-  callee +3:51 PassWalk.answersOld -> @PassWalk.answersOld
-  callee +5:40 isResultConstructorCall -> @isResultConstructorCall
-  local +8:11 callee: FunctionSig | null (const)
-  local +9:11 g: FunctionFacts | null (const)
-  callee +9:62 FactsTable.get -> @FactsTable.get
-  local +13:16 arg: Node (const)
-  callee +14:54 PassWalk.isOld -> @PassWalk.isOld
-  callee +14:65 PassWalk.readSource -> @PassWalk.readSource
+  callee +2:14 PassWalk.answersOld -> @PassWalk.answersOld
+  callee +2:51 PassWalk.answersOld -> @PassWalk.answersOld
+  callee +4:40 isResultConstructorCall -> @isResultConstructorCall
+  local +7:11 callee: FunctionSig | null (const)
+  local +8:11 g: FunctionFacts | null (const)
+  callee +8:62 FactsTable.get -> @FactsTable.get
+  local +12:16 arg: Node (const)
+  callee +13:54 PassWalk.isOld -> @PassWalk.isOld
+  callee +13:65 PassWalk.readSource -> @PassWalk.readSource
 function PassWalk.holdsLayout(this: PassWalk, member: Node): boolean -> @PassWalk.holdsLayout [method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: CheckedProgram.structByType TypeTable.stripNull nish_panic_index
-  pointer this: size=96 writesThrough=false captured=false
+  pointer this: size=112 writesThrough=false captured=false
   pointer member: size=40 writesThrough=false captured=false
   stackSites=0 stackLocals=0
   local +0:11 program: CheckedProgram (const)
@@ -6628,9 +6910,10 @@ function PassWalk.holdsLayout(this: PassWalk, member: Node): boolean -> @PassWal
   callee +2:55 CheckedProgram.structByType -> @CheckedProgram.structByType
   callee +2:76 TypeTable.stripNull -> @TypeTable.stripNull
 function PassWalk.isOldMaybe(this: PassWalk, maybe: Node): boolean -> @PassWalk.isOldMaybe [method]
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via PassWalk.isOld
   calls: PassWalk.isOld isFindCall nish_panic_index unwrapParens
-  pointer this: size=96 writesThrough=false captured=false passedTo=PassWalk.isOld#0 PassWalk.isOld#0
+  pointer this: size=112 writesThrough=false captured=false passedTo=PassWalk.isOld#0 PassWalk.isOld#0
   pointer maybe: size=40 writesThrough=true captured=true passedTo=unwrapParens#0 isFindCall#0 PassWalk.isOld#1
   stackSites=0 stackLocals=0
   local +0:11 e: Node (const)
@@ -6644,9 +6927,10 @@ function PassWalk.isOldMaybe(this: PassWalk, maybe: Node): boolean -> @PassWalk.
   callee +8:46 isFindCall -> @isFindCall
   callee +9:16 PassWalk.isOld -> @PassWalk.isOld
 function PassWalk.answersNewArgument(this: PassWalk, call: Node, callee: FunctionSig, g: FunctionFacts): boolean -> @PassWalk.answersNewArgument [method]
-  facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=false
+  facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
+  sharedWrite: via PassWalk.isOld
   calls: PassWalk.isOld methodReceiver nish_panic_index nish_panic_overflow outlivesCall payloadOutlivesCall
-  pointer this: size=96 writesThrough=false captured=false passedTo=PassWalk.isOld#0 PassWalk.isOld#0
+  pointer this: size=112 writesThrough=false captured=false passedTo=PassWalk.isOld#0 PassWalk.isOld#0
   pointer call: size=40 writesThrough=false captured=false passedTo=methodReceiver#0 PassWalk.isOld#1
   pointer callee: size=360 writesThrough=false captured=false
   pointer g: size=560 writesThrough=false captured=false passedTo=outlivesCall#0 outlivesCall#0 payloadOutlivesCall#1
@@ -6665,7 +6949,7 @@ function PassWalk.answersNewArgument(this: PassWalk, call: Node, callee: Functio
 function PassWalk.answersInRegister(this: PassWalk, expr: Node): boolean -> @PassWalk.answersInRegister [method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: FunctionSig.resultAbi TypeTable.passesResultByValue nish_panic_index unwrapParens
-  pointer this: size=96 writesThrough=false captured=false
+  pointer this: size=112 writesThrough=false captured=false
   pointer expr: size=40 writesThrough=true captured=true passedTo=unwrapParens#0
   stackSites=0 stackLocals=0
   local +0:11 e: Node (const)
@@ -6677,7 +6961,7 @@ function PassWalk.visitCallee(this: PassWalk, callee: FunctionSig, node: Node): 
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:7
   calls: FactsTable.get FunctionFacts.confines PassWalk.declaredInPass PassWalk.isOld PassWalk.refuse holdsLocal isSpawnEntry nish_panic_index unwrapParens
-  pointer this: size=96 writesThrough=true captured=false passedTo=PassWalk.refuse#0 PassWalk.refuse#0 PassWalk.declaredInPass#0 PassWalk.isOld#0 PassWalk.refuse#0
+  pointer this: size=112 writesThrough=true captured=false passedTo=PassWalk.refuse#0 PassWalk.refuse#0 PassWalk.declaredInPass#0 PassWalk.isOld#0 PassWalk.refuse#0
   pointer callee: size=360 writesThrough=false captured=false passedTo=isSpawnEntry#0
   pointer node: size=40 writesThrough=true captured=true passedTo=PassWalk.refuse#2 PassWalk.refuse#2 PassWalk.refuse#2
   stackSites=0 stackLocals=0
@@ -6701,7 +6985,7 @@ function PassWalk.visitPush(this: PassWalk, call: Node, grown: Node): void -> @P
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via PassWalk.refuse
   calls: PassWalk.declaredInPass PassWalk.freshArray PassWalk.refuse nish_panic_index unwrapParens
-  pointer this: size=96 writesThrough=false captured=false passedTo=PassWalk.declaredInPass#0 PassWalk.freshArray#0 PassWalk.refuse#0
+  pointer this: size=112 writesThrough=false captured=false passedTo=PassWalk.declaredInPass#0 PassWalk.freshArray#0 PassWalk.refuse#0
   pointer call: size=40 writesThrough=true captured=true passedTo=PassWalk.refuse#2
   pointer grown: size=40 writesThrough=true captured=true passedTo=unwrapParens#0
   stackSites=0 stackLocals=0
@@ -6715,14 +6999,14 @@ function PassWalk.visitPush(this: PassWalk, call: Node, grown: Node): void -> @P
 function PassWalk.freshArray(this: PassWalk, local: Local): boolean -> @PassWalk.freshArray [method]
   facts: effect=write willReturn=false hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: PassWalk.initialiserIsFresh
-  pointer this: size=96 writesThrough=false captured=false passedTo=PassWalk.initialiserIsFresh#0
+  pointer this: size=112 writesThrough=false captured=false passedTo=PassWalk.initialiserIsFresh#0
   pointer local: size=64 writesThrough=false captured=false passedTo=PassWalk.initialiserIsFresh#2
   stackSites=0 stackLocals=0
   callee +0:12 PassWalk.initialiserIsFresh -> @PassWalk.initialiserIsFresh
 function PassWalk.initialiserIsFresh(this: PassWalk, node: Node, local: Local): boolean -> @PassWalk.initialiserIsFresh [method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: PassWalk.initialiserIsFresh nish_panic_index unwrapParens
-  pointer this: size=96 writesThrough=false captured=false passedTo=PassWalk.initialiserIsFresh#0
+  pointer this: size=112 writesThrough=false captured=false passedTo=PassWalk.initialiserIsFresh#0
   pointer node: size=40 writesThrough=false captured=false
   pointer local: size=64 writesThrough=false captured=false passedTo=PassWalk.initialiserIsFresh#2
   stackSites=0 stackLocals=0
@@ -6734,13 +7018,14 @@ function PassWalk.initialiserIsFresh(this: PassWalk, node: Node, local: Local): 
 function PassWalk.visit(this: PassWalk, node: Node): void -> @PassWalk.visit [method]
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=true hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: +0:9
-  calls: PassWalk.declaredInPass PassWalk.isOld PassWalk.isPassListing PassWalk.refuse PassWalk.visit PassWalk.visitCallee PassWalk.visitPush TypeTable.isResult builtinNameOf constructorOf intrinsicType isAssignmentOperator isFindCall isPushCall isScalarArgument isSpawnPipedArity nish_array_grow nish_panic_index nish_str_eq noCtorInitializerAllocates readsTagged resultMethodName unwrapParens
-  pointer this: size=96 writesThrough=true captured=false passedTo=PassWalk.isPassListing#0 PassWalk.visitCallee#0 PassWalk.visitPush#0 PassWalk.visitPush#0 PassWalk.visitPush#0 PassWalk.refuse#0 PassWalk.visitCallee#0 PassWalk.refuse#0 PassWalk.declaredInPass#0 PassWalk.isOld#0 PassWalk.refuse#0 PassWalk.declaredInPass#0 PassWalk.isPassListing#0 PassWalk.isOld#0 PassWalk.refuse#0 PassWalk.isOld#0 PassWalk.refuse#0 PassWalk.visit#0
+  calls: PassWalk.bindListing PassWalk.declaredInPass PassWalk.isOld PassWalk.isPassListing PassWalk.refuse PassWalk.visit PassWalk.visitCallee PassWalk.visitPush TypeTable.isResult builtinNameOf constructorOf intrinsicType isAssignmentOperator isFindCall isPushCall isScalarArgument isSpawnPipedArity nish_array_grow nish_panic_index nish_str_eq noCtorInitializerAllocates readsTagged resultMethodName unwrapParens
+  pointer this: size=112 writesThrough=true captured=false passedTo=PassWalk.isPassListing#0 PassWalk.bindListing#0 PassWalk.visitCallee#0 PassWalk.visitPush#0 PassWalk.visitPush#0 PassWalk.visitPush#0 PassWalk.refuse#0 PassWalk.visitCallee#0 PassWalk.refuse#0 PassWalk.declaredInPass#0 PassWalk.isOld#0 PassWalk.refuse#0 PassWalk.declaredInPass#0 PassWalk.isPassListing#0 PassWalk.bindListing#0 PassWalk.isOld#0 PassWalk.refuse#0 PassWalk.isOld#0 PassWalk.refuse#0 PassWalk.visit#0
   pointer node: size=40 writesThrough=true captured=true passedTo=PassWalk.visitCallee#2 isPushCall#2 PassWalk.visitPush#1 builtinNameOf#1 isSpawnPipedArity#1 PassWalk.visitPush#1 PassWalk.visitPush#1 resultMethodName#2 PassWalk.refuse#2 intrinsicType#1 PassWalk.visitCallee#2 noCtorInitializerAllocates#2 PassWalk.refuse#2 readsTagged#2 PassWalk.refuse#2 PassWalk.refuse#2 PassWalk.refuse#2
   stackSites=0 stackLocals=0
   local -7:11 program: CheckedProgram (const)
   local -2:13 local: Local | null (const)
   callee +1:13 PassWalk.isPassListing -> @PassWalk.isPassListing
+  callee +2:11 PassWalk.bindListing -> @PassWalk.bindListing
   callee +4:13 isFindCall -> @isFindCall
   callee +4:24 unwrapParens -> @unwrapParens
   local +8:15 source: Node (const)
@@ -6776,6 +7061,7 @@ function PassWalk.visit(this: PassWalk, node: Node): void -> @PassWalk.visit [me
   callee +65:9 PassWalk.refuse -> @PassWalk.refuse
   callee +67:29 PassWalk.declaredInPass -> @PassWalk.declaredInPass
   callee +67:59 PassWalk.isPassListing -> @PassWalk.isPassListing
+  callee +68:9 PassWalk.bindListing -> @PassWalk.bindListing
   local +71:15 type: i32 (const)
   callee +73:26 isScalarArgument -> @isScalarArgument
   callee +74:34 PassWalk.isOld -> @PassWalk.isOld
@@ -6988,7 +7274,7 @@ function decideArenaBlock(unit: AnalysisUnit, table: TypeTable, facts: FactsTabl
 function storedArgument(walk: PassWalk, f: FunctionFacts, scope: LoopScope): Node | null -> @storedArgument
   facts: effect=write willReturn=false hasLoops=true loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=true allocates=false arenaScope=false freshThis=false sharedWrite=false
   calls: FactsTable.get PassWalk.answersInRegister nish_panic_index unwrapParens within
-  pointer walk: size=96 writesThrough=false captured=false passedTo=PassWalk.answersInRegister#0
+  pointer walk: size=112 writesThrough=false captured=false passedTo=PassWalk.answersInRegister#0
   pointer f: size=560 writesThrough=false captured=false
   pointer scope: size=40 writesThrough=false captured=false
   stackSites=0 stackLocals=0
