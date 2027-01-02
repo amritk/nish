@@ -72,12 +72,7 @@ import {
   FunctionFacts,
   PointerParamFacts,
 } from "../analysis/attributes"
-import {
-  arenaBlockFindings,
-  arenaLoopFindings,
-  explainMemory,
-  MemoryReport,
-} from "../analysis/escape"
+import { arenaBlockFindings, arenaLoopFindings, explainMemory, MemoryReport } from "../analysis/escape"
 import { portabilityFindings } from "../portability/portability"
 import { liftScript } from "../checker/script"
 import { liftDefaults } from "../features/compat/defaults"
@@ -564,11 +559,7 @@ const hasFile = (path: string): boolean => {
 
 /** The performance warnings whose finding is memory that stays allocated after nothing can reach it (`--deny-retention`). */
 const isRetentionCode = (code: string): boolean =>
-  code === "NL9002" ||
-  code === "NL9003" ||
-  code === "NL9011" ||
-  code === "NL9016" ||
-  code === "NL9018"
+  code === "NL9002" || code === "NL9003" || code === "NL9011" || code === "NL9016" || code === "NL9018"
 
 /**
  * Whether an import emits nothing and names nothing the program wrote: one of

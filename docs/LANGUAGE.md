@@ -16820,10 +16820,10 @@ when the rule fails.
 
   | Route | Refused when | Code | Test |
   | --- | --- | --- | --- |
-  | assigned to a local declared outside the block | the value is not older than the block (a literal, a parameter or outer local, a field or element read, a call that allocates nothing); the `.value` or `.error` of a `Result` is as old as the `Result`, read here or in a function called with it, unless a `const` `Result` was built around an older value, here or by a function that allocates none of the payload | NL2418 | `reject_using_arena_outer_local`, `reject_using_arena_payload`, `_callee`, `_old` |
+  | assigned to a local declared outside the block | the value is not older than the block (a literal, a parameter or outer local, a field or element read, a call that allocates nothing); the `.value` or `.error` of a `Result` is as old as the `Result`, read here or in a function called with it, unless a `const` `Result` was built around an older value, here or by a function that allocates none of the payload | NL2418 | `reject_using_arena_outer_local`, `reject_using_arena_payload`, `_callee`, `_answer`, `_old`, `_old_argument`, `_old_either`, `_old_let` |
   | stored into a field, `o.f = v` | `v` is not older than the block, unless the field is a number, a `boolean` or an `enum` | NL2419 | `reject_using_arena_field` |
   | stored into an element, `xs[i] = v` | likewise | NL2420 | `reject_using_arena_element` |
-  | stored into memory any other way: handed to a callee that keeps it, held by an object or array literal | always: the escape analysis stops following a stored value | NL2421 | `reject_using_arena_stored` |
+  | stored into memory any other way: handed to a callee that keeps it, held by an object or array literal | always: the escape analysis stops following a stored value. A callee keeps nothing when none of its parameters can hold a pointer and it answers a number, a `boolean`, an `enum` or nothing | NL2421 | `reject_using_arena_stored`, `reject_using_arena_payload_holder`, `_slot`, `_argv` |
   | `push` onto an array | the array is not a `const` the block binds to a fresh array, whatever is pushed: a `push` moves the array's storage into the arena | NL2422 | `reject_using_arena_push` |
   | `return v`, `r.orReturn()` | `v` is not older than the block; `orReturn()` unless the function returns its `Result` by value: both payloads numbers, booleans or enums, and, for an `i64`, `u64` or `f64` payload, a function no host boundary exports | NL2423 | `reject_using_arena_return`, `reject_using_arena_or_return`, `reject_using_arena_declarator_or_return` |
   | a call to a function that stores an allocation into memory | always | NL2424 | `reject_using_arena_callee_stores` |
@@ -19968,49 +19968,6 @@ Not reported for:
 It reads the `"accumulates"` fact `--emit-arena` prints, then keeps only
 the temporaries a pass drops, and changes no byte of the IR.
 
-##### A function that keeps memory on every call
-
-**a function that keeps memory on every call** (NL9019) — a function that keeps
-an allocation of its own past the call (a local assigned more than once, or an
-array of its own; a value it only hands to a function's parameter does not
-count, nor does one it only places in an array or object literal that is itself
-handed to a parameter or to `spawnSync`, or only reads in place, as in
-`[a, b].join(",")`), so that it has no arena scope of its own, and that a loop
-pass which releases nothing calls directly.
-
-Every pass adds the allocation the call kept, and nothing releases it while the
-loop runs. Reported once, at the function's declaration, naming the line of the
-first allocation it holds; the hints are a `const` per value, a block that opens
-with [`using a = arena()`](#using-a--arena) around the work, or a region for
-what must outlive the call (`tests/cases/perf_kept_memory`).
-
-The rule counts passes, not their number: a short fixed loop such as
-`for (let i = 0; i < 3; i++)` warns as an unbounded one does. Not reported when
-the function returns a value that is not a number, a boolean, an enum or
-nothing, because then its caller owns the memory; when it manages the arena
-itself, feeds tasks, or fills a parameter; when it is a constructor reached by
-`new`; or when every loop that calls it releases what it kept — a pass with a
-scope of its own, or a call inside a `using a = arena()` block.
-
-A loop nested in such a block, or in a pass of an outer loop that has a scope of
-its own, counts as released, because the memory goes back when that block or
-pass ends: a block around a loop that never ends silences the warning without
-bounding the growth.
-
-Only a loop's direct callees are judged, each on its own allocations: memory
-kept deeper in the chain, behind a direct callee that answers memory, is not
-this warning's, and [`--explain-memory`](#explaining-kept-memory) lists it
-(`tests/cases/perf_kept_memory_quiet`). No call is excused for the object it
-receives: a function that does its work once, behind a guard on a field
-(`if (s.ready) return; s.ready = true`), still warns when it keeps an array of
-its own, because the rule does not prove which object reaches it on each pass;
-open a block with `using a = arena()` around that work
-(`tests/cases/perf_kept_memory_direct`).
-
-A value handed to a callee's parameter is not counted as kept even when the
-callee stores it into something older (`add(list, makeItem())`): this rule does
-not report that retention.
-
 ##### A constant that does not fit
 
 **a constant computed with overflow** — a `+`, `-` or `*` over decimal literals
@@ -22530,11 +22487,11 @@ export const main = (): i32 => {
 Use the flag in the build of any program that runs for a long time. The [Memory
 model](#memory-model) explains when memory is given back.
 
-#### The six warnings it turns into errors
+#### The five warnings it turns into errors
 
 Memory that stays allocated after nothing can reach it is returned when `main`
 does in a command-line tool, and in a server it grows until the process is
-killed. Six performance warnings are exactly that finding, and
+killed. Five performance warnings are exactly that finding, and
 **`--deny-retention`** makes each of them an error (NL2462) in the program's own
 modules:
 
@@ -22545,7 +22502,6 @@ modules:
 | NL9011, a loop that leaves a callee's memory behind | what the callee left on every pass |
 | NL9016, an allocation dropped on every pass | the value each pass replaced |
 | NL9018, a pass of an unbounded loop that keeps what it allocates | the temporary each pass built, for as long as the loop runs |
-| NL9019, a function that keeps memory on every call | what each call a loop makes keeps |
 
 #### What the error says
 
@@ -22554,8 +22510,8 @@ the rule that found it, so it names the same rewrite:
 `` `--deny-retention` refuses this NL9016 finding, because the arena memory it describes stays allocated after nothing in the program can reach it any more: `last` is given a new allocation on every pass of this loop … ``
 (`tests/cases/reject_deny_retention_pass_drop`, `reject_deny_retention_drop`,
 `reject_deny_retention_loop`, `reject_deny_retention_concat`,
-`reject_deny_retention_unbounded_pass`, `reject_deny_retention_kept`, and for
-a `Result` assigned over another, `reject_deny_retention_result_drop` and
+`reject_deny_retention_unbounded_pass`, and for a
+`Result` assigned over another, `reject_deny_retention_result_drop` and
 `reject_deny_retention_result_reassign`). The warning it
 restates is not printed as well, and `--no-warn-performance` does not
 silence the error.
@@ -22569,7 +22525,7 @@ cannot change that code (`tests/link/deny_retention_dependency`).
 
 #### What it does not promise
 
-**What it does not promise.** The six warnings are conservative in the
+**What it does not promise.** The five warnings are conservative in the
 direction of silence: each fires only where the compiler can name the memory
 and the rewrite, so a program it accepts can still retain memory in a shape
 no rule recognises ([wp6-memory.md](wp6-memory.md), "Left out"). Nor does it

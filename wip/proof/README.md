@@ -59,3 +59,24 @@ Run on both compilers, i32 and f64. None shows a use after release.
 `tsan.sh BASE NEW FILE...` is the ThreadSanitizer run. `CONTROL=1` with
 `i_loop_thr` releases each pass's memory right after the spawn: it must report,
 and does, in every run.
+
+## Shapes the language refuses, and the case that pins each
+
+The proof leans on these refusals. A later change that loosens one fails the case
+beside it, and that is the signal to read this proof again.
+
+| Shape | Case | Code |
+| --- | --- | --- |
+| a_field | `reject_confined_interface_field` | NL2246 |
+| a_method | `reject_iface_method_on_plain` | NL2907 |
+| b_alias, b_assign | `reject_result_immutable` | NL2270 |
+| c_fnfield | `reject_confined_function_field` | NL2338 |
+| e_argvarena | `reject_using_arena_payload_argv_callee` | NL2424 |
+| e_argvresarena | `reject_using_arena_payload_argv` | NL2421 |
+| e_regarena, e_regnew | `reject_using_arena_payload_region` | NL2424 |
+| e_regcap | `reject_confined_region_capture` | NL2335 |
+| f_arena, f_arenares | `reject_using_arena_payload_task` | NL2424 |
+| f_sync2 | `reject_confined_spawn_outside_async` | NL2641 |
+| f_gen | `reject_generator` | NL1044 |
+| i_arena_thr | `reject_using_arena_spawn` | NL2427 |
+| e_chan_thr | `reject_confined_task_reads_file` | NL2471 |

@@ -28,7 +28,7 @@ docs/guide/language/classes-and-interfaces.md 1
 docs/guide/language/compact-classes.md 1
 docs/guide/language/errors.md 2
 docs/guide/language/functions.md 1
-docs/guide/language/memory.md 3
+docs/guide/language/memory.md 2
 docs/guide/language/panic-on-misuse.md 1
 docs/guide/language/regions.md 1
 docs/guide/language/types.md 2

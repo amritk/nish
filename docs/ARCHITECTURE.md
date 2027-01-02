@@ -476,8 +476,8 @@ returns except through its return value, and it is proved one of two ways:
   sound here: no pointer read back out of memory can then be one allocated
   during the call.
 - **`rootsHoldNoPointer`** (`src/analysis/escape.ts`): every parameter, `this`
-  included, is a scalar, a string, or an object whose every field is a
-  number, a boolean or an enum. The one mutable global is module storage,
+  included, is a scalar, a string, an object whose every field is a
+  number, a boolean or an enum, or a `Result` of those. The one mutable global is module storage,
   whose elements are pointer-free (other module constants are scalars or
   strings, there are no `static` members, `process.argv` refuses stores),
   the runtime keeps no pointer it was handed,
@@ -486,6 +486,27 @@ returns except through its return value, and it is proved one of two ways:
   fits in. This needs nothing from the callees, which is why
   `List.benchmark` (Are We Fast Yet) qualifies although `tail` returns an
   argument and so counts as capturing it.
+
+A function's own allocations earn it too. One that is contained, answers a
+scalar and allocates (`allocatesItself`) gets the bracket even when a local is
+assigned twice or an array grows, where the direct rule cannot prove each
+allocation dead (`tests/cases/perf_kept_memory`). Here the proof rests on the
+escape walk for the function's own allocations: it must notice each one that is
+stored into memory the call did not make. `tests/cases/mem_scope_store_*` holds
+one program for each place a value can be stored, and every one of them reads
+released memory if the walk is told to miss the store.
+
+`confines()` (`FunctionFacts`, `src/analysis/attributes.ts`) is the stronger
+fact that no parameter, `this` or capture can hold a pointer and the answer is
+a scalar, so that nothing allocated during the call, and no payload handed to
+it, outlives it. The caller's analysis of a `Result`'s payload, the pass rule
+below and the `using a = arena()` check all read that one fact: a call to such
+a function keeps nothing. It is false for a function that hands on
+`process.argv`, feeds tasks or uses a region, and in a program with root
+storage. `tests/cases/mem_result_payload_confined` and
+`mem_using_arena_payload_confined` pin it, and `mem_result_payload_confined_kept`
+holds the twins. The `reject_confined_*` cases pin what the language refuses
+and the proof relies on: loosening one of those refusals reopens the proof.
 
 Containment is deliberately not a fixpoint of its own that falls through the
 callees. A callee whose parameters hold no pointers is contained however it
@@ -523,7 +544,7 @@ are memory older than it, a local declared outside the body, and a `return`,
 and each is closed separately:
 
 - **Memory.** No allocation site in the body `escapes`, and no callee called in
-  it has `allocEscapes`. This is `contained`'s first proof restricted to the
+  it has `allocEscapes` unless it `confines()`. This is `contained`'s first proof restricted to the
   pass, with the same consequence: nothing allocated during the pass is stored
   anywhere, so a pointer loaded out of memory during the pass predates it. The
   one load that answers memory it did not read is an inline element (`xs[i]`
