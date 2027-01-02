@@ -2770,9 +2770,10 @@ refuses any program of two modules.
   `--no-strict-exports`, `--emit-header`, `--emit-napi` or `--emit-ts`, or in
   another file the build names, nothing is generated, and the export is refused
   as one of any other class or function that reaches an `Rt` is, because a host
-  could then hold its function references (NL2733). A store class in a file the
-  build does not name is for the program's own modules: the page is not given
-  it, so it is neither generated for nor refused.
+  could then hold its function references (NL2733). Without
+  `--no-strict-exports`, a store class in a file the build does not name is for
+  the program's own modules: the page is not given it, so it is neither
+  generated for nor refused. With the flag it is refused there too.
 
 ### Type aliases
 
