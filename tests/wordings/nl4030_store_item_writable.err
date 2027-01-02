@@ -1,0 +1,1 @@
+`done` of `Row`, the item of `rows`, is not `readonly`: the page keeps an item until the list replaces it, and would not see the field change — mark it `readonly` and replace the item with `set(i, new Row(…))`

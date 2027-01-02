@@ -1,0 +1,25 @@
+28350 cases, 0 different
+{"":true}
+{"a":true}
+{"id":true}
+{"name":true}
+{"country":true}
+{"abcdefghijklmnopqrstuvwxyz":true}
+{"a\"b":true}
+{"c\\d":true}
+{"\"":true}
+{"\\\\":true}
+{"e\nf":true}
+{"\b\t\f\r":true}
+{"x\u0000y":true}
+{"\u0001\u001f":true}
+{"":true}
+{"é":true}
+{"日本語":true}
+{"🙂":true}
+{" ":true}
+{" ":true}
+{"</script>":true}
+{"/":true}
+{" ":true}
+id;name;

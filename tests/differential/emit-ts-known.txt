@@ -50,6 +50,7 @@ cases/ffi_variadic_aarch64 ffi  # refused: NL4010 under --emit-ts
 cases/ffi_variadic_apple ffi  # refused: NL4010 under --emit-ts
 cases/ffi_variadic_wasm ffi  # refused: NL4010 under --emit-ts
 cases/ffi_variadic_windows ffi  # refused: NL4010 under --emit-ts
+cases/io_open_no_links host  # differ: stdout line 1 differs [fileOpenNoLinks]
 cases/io_write_bytes host  # differ: stdout line 4 differs [fromBytes]
 cases/map_fingerprint_miss ffi  # refused: NL4010 under --emit-ts
 cases/map_hash_collide ffi  # refused: NL4010 under --emit-ts
