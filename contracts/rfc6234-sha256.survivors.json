@@ -2,8 +2,133 @@
   "allowSurvivors": [
     {
       "file": "std/crypto/sha256.ts",
+      "line": 106,
+      "reason": "Equivalent: every caller passes an 8-word state, a 64-word schedule and an offset its own loop has checked, so the guard is always true. It is there for the compiler's prover."
+    },
+    {
+      "file": "std/crypto/sha256.ts",
+      "line": 107,
+      "reason": "Equivalent: a wider lower bound in a type annotation. It changes what the compiler may prove, never the value."
+    },
+    {
+      "file": "std/crypto/sha256.ts",
+      "line": 108,
+      "reason": "Equivalent: every caller passes an offset with a whole block after it, so the guard is always true. It is there for the compiler's prover."
+    },
+    {
+      "file": "std/crypto/sha256.ts",
+      "line": 199,
+      "reason": "Equivalent: every round of the loop below assigns t1 before it reads it."
+    },
+    {
+      "file": "std/crypto/sha256.ts",
+      "line": 503,
+      "reason": "Equivalent: one more word at the end of the state, which nothing reads."
+    },
+    {
+      "file": "std/crypto/sha256.ts",
+      "line": 514,
+      "reason": "Equivalent: one more word at the end of the schedule, which nothing reads."
+    },
+    {
+      "file": "std/crypto/sha256.ts",
+      "line": 593,
+      "reason": "Out of the contract's scope: absorbWhole is an internal method that only std/crypto/hmac.ts calls. tests/link/crypto_hmac fails without it."
+    },
+    {
+      "file": "std/crypto/sha256.ts",
+      "line": 611,
+      "reason": "Out of a vector's reach: a line of Sha256.copy, which answers a class, and vector compares no class (amritk/vector#281). tests/link/crypto_sha256 and tests/link/crypto_sha256_copy_after_digest fail for a copy that starts late, stops early, or takes every second word. The other mutants are equivalent: both states are eight words long."
+    },
+    {
+      "file": "std/crypto/sha256.ts",
+      "line": 612,
+      "reason": "Out of a vector's reach: a line of Sha256.copy, which answers a class, and vector compares no class (amritk/vector#281). tests/link/crypto_sha256 and tests/link/crypto_sha256_copy_after_digest fail without it."
+    },
+    {
+      "file": "std/crypto/sha256.ts",
+      "line": 617,
+      "reason": "Out of a vector's reach: a line of Sha256.copy, which answers a class, and vector compares no class (amritk/vector#281). tests/link/crypto_sha256 fails for a copy that starts late or takes every second byte. The other mutants are equivalent: both blocks are 64 bytes long, and digest clears every byte of a block past fill."
+    },
+    {
+      "file": "std/crypto/sha256.ts",
+      "line": 618,
+      "reason": "Out of a vector's reach: a line of Sha256.copy, which answers a class, and vector compares no class (amritk/vector#281). tests/link/crypto_sha256 fails without it."
+    },
+    {
+      "file": "std/crypto/sha256.ts",
+      "line": 620,
+      "reason": "Out of a vector's reach: a line of Sha256.copy, which answers a class, and vector compares no class (amritk/vector#281). tests/link/crypto_sha256 fails without it."
+    },
+    {
+      "file": "std/crypto/sha256.ts",
+      "line": 621,
+      "reason": "Out of a vector's reach: a line of Sha256.copy, which answers a class, and vector compares no class (amritk/vector#281). tests/link/crypto_sha256 fails without it."
+    },
+    {
+      "file": "std/crypto/sha256.ts",
+      "line": 622,
+      "reason": "Out of a vector's reach: a line of Sha256.copy, which answers a class, and vector compares no class (amritk/vector#281). tests/link/crypto_sha256_copy_after_digest fails without it."
+    },
+    {
+      "file": "std/crypto/sha256.ts",
+      "line": 655,
+      "reason": "Out of a vector's reach: digest always passes a window that fits, and digestInto writes to a buffer a row cannot read (amritk/vector#290). tests/link/crypto_sha256_digest_into_negative, tests/link/crypto_sha256_digest_into_short and tests/link/crypto_sha256_digest_into_window fail for every mutant of the line between them."
+    },
+    {
+      "file": "std/crypto/sha256.ts",
+      "line": 671,
+      "reason": "Equivalent: fill is never negative, so a lower bound of -1 is always true."
+    },
+    {
+      "file": "std/crypto/sha256.ts",
+      "line": 674,
+      "reason": "Equivalent: fill is always inside the block, so every form of the guard is true. It is there for the compiler's prover."
+    },
+    {
+      "file": "std/crypto/sha256.ts",
+      "line": 685,
+      "reason": "Out of a vector's reach for the two mutants that leave out byte 56, the top byte of the length in bits: it is zero for a message under 2^53 bytes. The third is equivalent: i starts at the last byte of the block."
+    },
+    {
+      "file": "std/crypto/sha256.ts",
+      "line": 692,
+      "reason": "Equivalent for digest, which passes a 32-byte array and offset 0. In digestInto the two mutants that replace the second or the fourth && by || run past the state when the array goes on after the window, and no test fails for them yet (amritk/nish#4727)."
+    },
+    {
+      "file": "std/crypto/sha256.ts",
+      "line": 727,
+      "reason": "Equivalent in every answer: with an empty block the loop below only takes the first bytes through the block. tests/link/crypto_hmac fails for both mutants, because a long HMAC key would stay in it."
+    },
+    {
+      "file": "std/crypto/sha256.ts",
+      "line": 728,
+      "reason": "Equivalent: fill is between 1 and 63 when the loop starts and the loop ends at 64, and the window check above keeps at inside data. The bounds are for the compiler's prover."
+    },
+    {
+      "file": "std/crypto/sha256.ts",
+      "line": 742,
+      "reason": "Equivalent: the window check above keeps every whole block inside data while 64 bytes are left. The bounds on at are for the compiler's prover."
+    },
+    {
+      "file": "std/crypto/sha256.ts",
+      "line": 748,
+      "reason": "Equivalent: fewer than 64 bytes are left here, and the window check above keeps them inside data. The bounds are for the compiler's prover."
+    },
+    {
+      "file": "std/crypto/sha256.ts",
+      "line": 764,
+      "reason": "Not equivalent, and out of a vector's reach: only an array over 2^31 - 1 bytes reaches this line. tests/link/crypto_sha256_long_f64 hashes one and fails for the mutant."
+    },
+    {
+      "file": "std/crypto/sha256.ts",
       "line": 771,
       "reason": "Out of a vector's reach: only an array over 2^31 - 1 bytes reaches this line. tests/link/crypto_sha256_long_f64 hashes one, and fails for a changed lower bound of 1 or more. The other mutants are equivalent: the array is one block long and fill stays inside it, and the bounds are for the compiler's prover."
+    },
+    {
+      "file": "std/crypto/sha256.ts",
+      "line": 773,
+      "reason": "Not equivalent, and out of a vector's reach: only an array over 2^31 - 1 bytes reaches this line. tests/link/crypto_sha256_long_f64 hashes one and fails for every mutant of the line."
     },
     {
       "file": "std/crypto/sha256.ts",
@@ -24,6 +149,11 @@
       "file": "std/crypto/sha256.ts",
       "line": 780,
       "reason": "Not equivalent, and out of a vector's reach: only an array over 2^31 - 1 bytes reaches this line. tests/link/crypto_sha256_long_f64 hashes one that ends in a part block, and fails for the mutant."
+    },
+    {
+      "file": "std/crypto/sha256.ts",
+      "line": 786,
+      "reason": "Equivalent: it only chooses between two ways to absorb an array, and both give the same digest."
     }
   ]
 }

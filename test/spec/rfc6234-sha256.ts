@@ -6,7 +6,7 @@
 // parentheses; every requirement's text is quoted above its checks.
 // Property samples were chosen by the solver (boundaries) and a seeded PRNG.
 //
-// vector-contract-sha256: 7df681813e4fc45dcf3f886844ee4614f039816be7d15b8d491f7efbf4af3b50
+// vector-contract-sha256: 0591b4700b97042910cd5f472f997d25909eda2504ff76b5f978664bab2bb844
 
 import { Suite } from "nish/testing";
 import { Sha256, sha256 } from "nish/crypto/sha256";
@@ -685,6 +685,39 @@ const clause_SEQ_SHORT = (t: Suite): boolean => {
 };
 
 /**
+ * two windows that end exactly at the end of a block, so the padding starts in a block already used
+ *
+ * R-SHA256-OUT — RFC 6234 §6.2, DEFINITION:
+ *   For SHA-256, this is the concatenation of all of H(N)0, H(N)1, through
+ *   H(N)7.
+ */
+const clause_SEQ_FILL = (t: Suite): boolean => {
+  const seq_o: Sha256 = new Sha256();
+  // 1. SEQ-FILL-1: the first half of the block
+  const seq_1_got: string = `${seq_o.update(unhex("0102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f20"), 0, 32)}`;
+  const seq_1_want: string = "true";
+  if (seq_1_got !== seq_1_want) {
+    const seq_at: string = "step 1 of 3 (SEQ-FILL-1), .update(0x0102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f20, 0, 32)";
+    return t.fail("[SEQ-FILL] two windows that end exactly at the end of a block, so the padding starts in a block already used (R-SHA256-OUT)", `${seq_at}: expected ${seq_1_want}, got ${seq_1_got}`);
+  }
+  // 2. SEQ-FILL-2: the second half
+  const seq_2_got: string = `${seq_o.update(unhex("2122232425262728292a2b2c2d2e2f303132333435363738393a3b3c3d3e3f40"), 0, 32)}`;
+  const seq_2_want: string = "true";
+  if (seq_2_got !== seq_2_want) {
+    const seq_at: string = "step 2 of 3 (SEQ-FILL-2), .update(0x2122232425262728292a2b2c2d2e2f303132333435363738393a3b3c3d3e3f40, 0, 32)";
+    return t.fail("[SEQ-FILL] two windows that end exactly at the end of a block, so the padding starts in a block already used (R-SHA256-OUT)", `${seq_at}: expected ${seq_2_want}, got ${seq_2_got}`);
+  }
+  // 3. SEQ-FILL-OUT: the digest of the whole block
+  const seq_3_got: string = hexOf(seq_o.digest());
+  const seq_3_want: string = "20a7ec84684f7fe124cb3727d049734ab0b7da2f52fcafbcef989ecfd91e870b";
+  if (seq_3_got !== seq_3_want) {
+    const seq_at: string = "step 3 of 3 (SEQ-FILL-OUT), .digest()";
+    return t.fail("[SEQ-FILL] two windows that end exactly at the end of a block, so the padding starts in a block already used (R-SHA256-OUT)", `${seq_at}: expected ${seq_3_want}, got ${seq_3_got}`);
+  }
+  return t.pass("[SEQ-FILL] two windows that end exactly at the end of a block, so the padding starts in a block already used (R-SHA256-OUT)");
+};
+
+/**
  * sha256 gives 32 bytes for any message
  *
  * R-DIGEST — RFC 6234 §1, DEFINITION:
@@ -892,6 +925,7 @@ export const main = (): i32 => {
   ran = `${ran}${clause_SEQ_EMPTY(t) ? "1" : "0"}`;
   ran = `${ran}${clause_SEQ_PIECES(t) ? "1" : "0"}`;
   ran = `${ran}${clause_SEQ_SHORT(t) ? "1" : "0"}`;
+  ran = `${ran}${clause_SEQ_FILL(t) ? "1" : "0"}`;
   ran = `${ran}${clause_P_LEN_256(t) ? "1" : "0"}`;
   ran = `${ran}${clause_P_CHUNK(t) ? "1" : "0"}`;
   const code: i32 = t.done();
