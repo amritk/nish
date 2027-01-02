@@ -1432,8 +1432,8 @@ export class TlsTcpClient {
     let loop: i32 = -1
     let result: i32 = 0
     while (true) {
-      // The last write took bytes and `data` holds more: nothing the server
-      // sends has to come first, so the turn waits for the socket to take it.
+      // `data` holds more and nothing the server sends has to come first, so
+      // the turn waits for the socket to take it.
       let more: boolean = false
       if (len > 0 && done >= 0 && done < len) {
         // `done` runs from 0 up to `len`, so the rest is exact; an
@@ -1446,7 +1446,16 @@ export class TlsTcpClient {
           const left: i32 = rest >= 0 ? rest - n : 0
           done = left > 0 ? len - left : len
           more = n > 0 && left > 0
-        } else if (n !== TLS_RECORD_AGAIN) {
+        } else if (n === TLS_RECORD_AGAIN) {
+          // No room when `write` sealed, and its own flush then sent
+          // everything: only the next write is left to do. It cannot answer
+          // AGAIN from here twice in a row: on an open connection with an
+          // empty buffer it first seals whatever the client still owes (its
+          // Finished, a KeyUpdate), all of which fits, and then a record of
+          // `data` or fails. Before the handshake is done the server does
+          // have to speak first.
+          more = this.open() && !this.sending()
+        } else {
           result = n
           break
         }

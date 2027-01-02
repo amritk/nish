@@ -34928,8 +34928,8 @@ function TlsTcpClient.writeAll(this: TlsTcpClient, data: u8[], off: i32, len: i3
   facts: effect=write willReturn=false hasLoops=true loopsBounded=false readsMemory=false hasTrap=false callsNoReturn=true allocates=true arenaScope=false freshThis=false sharedWrite=true
   sharedWrite: via nish.tlsTcpDeadline
   escaping: len timeoutMs
-  calls: nish.TlsTcpClient.ended nish.TlsTcpClient.ownLoop nish.TlsTcpClient.sending nish.TlsTcpClient.turn nish.TlsTcpClient.write nish.tlsTcpDeadline nish_net_close
-  pointer this: size=40 writesThrough=true captured=false passedTo=nish.TlsTcpClient.write#0 nish.TlsTcpClient.sending#0 nish.TlsTcpClient.ownLoop#0 nish.TlsTcpClient.turn#0 nish.TlsTcpClient.ended#0
+  calls: nish.TlsTcpClient.ended nish.TlsTcpClient.open nish.TlsTcpClient.ownLoop nish.TlsTcpClient.sending nish.TlsTcpClient.turn nish.TlsTcpClient.write nish.tlsTcpDeadline nish_net_close
+  pointer this: size=40 writesThrough=true captured=false passedTo=nish.TlsTcpClient.write#0 nish.TlsTcpClient.open#0 nish.TlsTcpClient.sending#0 nish.TlsTcpClient.sending#0 nish.TlsTcpClient.ownLoop#0 nish.TlsTcpClient.turn#0 nish.TlsTcpClient.ended#0
   pointer data: size=0 writesThrough=false captured=false passedTo=nish.TlsTcpClient.write#1
   stackSites=0 stackLocals=0
   local +0:11 end: i64 (const)
@@ -34943,11 +34943,13 @@ function TlsTcpClient.writeAll(this: TlsTcpClient, data: u8[], off: i32, len: i3
   local +13:15 n: i32 (const)
   callee +13:24 TlsTcpClient.write -> @nish.TlsTcpClient.write
   local +16:17 left: i32 (const)
-  callee +24:27 TlsTcpClient.sending -> @nish.TlsTcpClient.sending
-  callee +28:16 TlsTcpClient.ownLoop -> @nish.TlsTcpClient.ownLoop
-  local +34:13 turned: i32 (const)
-  callee +34:27 TlsTcpClient.turn -> @nish.TlsTcpClient.turn
-  callee +36:18 TlsTcpClient.ended -> @nish.TlsTcpClient.ended
+  callee +27:18 TlsTcpClient.open -> @nish.TlsTcpClient.open
+  callee +27:34 TlsTcpClient.sending -> @nish.TlsTcpClient.sending
+  callee +33:27 TlsTcpClient.sending -> @nish.TlsTcpClient.sending
+  callee +37:16 TlsTcpClient.ownLoop -> @nish.TlsTcpClient.ownLoop
+  local +43:13 turned: i32 (const)
+  callee +43:27 TlsTcpClient.turn -> @nish.TlsTcpClient.turn
+  callee +45:18 TlsTcpClient.ended -> @nish.TlsTcpClient.ended
 function TlsTcpClient.sending(this: TlsTcpClient): boolean -> @nish.TlsTcpClient.sending [exported method]
   facts: effect=read willReturn=true hasLoops=false loopsBounded=true readsMemory=true hasTrap=false callsNoReturn=false allocates=false arenaScope=false freshThis=false sharedWrite=false
   pointer this: size=40 writesThrough=false captured=false

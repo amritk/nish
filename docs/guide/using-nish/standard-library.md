@@ -4323,8 +4323,8 @@ test vectors. A byte string is a `u8[]`.
 | `nish/crypto/bcrypt` | `bcryptHash(password, salt, cost)` and `bcryptVerify(password, hash)`, `bcryptHashN`/`bcryptVerifyN` for up to six at once at a width `bcryptCalibrate` picks, and `bcryptHash4`/`bcryptVerify4` for up to four: bcrypt password hashes that other implementations read, with the password a `Secret<u8[]>`; see [Password hashing](password-hashing.md) |
 | `nish/crypto/bcrypt-batch` | `bcryptBatcher(config)`: a login batcher that queues `verify` and `hash` requests, sends them at the calibrated width or after a hold, and runs the batches on `nish/threads` tasks across cores; see [A login batcher](password-hashing.md#a-login-batcher) |
 | `nish/crypto/base64url` | `base64urlEncode` and a strict `base64urlDecode`, unpadded; `base64StdPadEncode` and a strict `base64StdPadDecode`, padded, in the standard alphabet, constant-time (`nish/base64` encodes the same alphabet for pixels, without the constant-time guarantee) |
-| `nish/crypto/chacha20poly1305` | `chacha20Poly1305Seal` and `chacha20Poly1305Open` |
-| `nish/crypto/aes` | `aesKey` for AES-128 and AES-256, `aesGcmSeal` and `aesGcmOpen` |
+| `nish/crypto/chacha20poly1305` | `chacha20Poly1305Seal`, `chacha20Poly1305SealInPlace` and `chacha20Poly1305Open` |
+| `nish/crypto/aes` | `aesKey` for AES-128 and AES-256, `aesGcmSeal`, `aesGcmSealInPlace` and `aesGcmOpen` |
 | `nish/crypto/x25519` | X25519 key exchange |
 | `nish/crypto/ed25519` | Ed25519 signatures (RFC 8032): `ed25519PublicKey(seed)`, `ed25519Sign(seed, msg)` and `ed25519Verify(pub, msg, sig)`; the seed is a 32-byte `Secret<u8[]>`, and for a message longer than 2^31 − 1 bytes `ed25519Sign` answers `null` and `ed25519Verify` `false`; verification does not refuse a public key of small order |
 | `nish/crypto/p256` | P-256 ECDSA signing and verification |

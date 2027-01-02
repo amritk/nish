@@ -922,9 +922,10 @@ const RUNTIME_SHA256_TEXT_BUDGET = 4864
  * AVX2 loop, the four-block 128-bit one and the one-block tail (NEON's four-block
  * loop on AArch64).
  *
- * Measured **4,017 bytes** on 2027-01-01 with clang 18.1.3 on linux-x64, all of it
- * `.text`: the two unrolled vector loops and the tail 3,625, the entry with its
- * register clear 149, the stack burn 76, the resolver 163, the two DIT functions 4;
+ * Measured **4,063 bytes** on 2027-01-02 with clang 18.1.3 on linux-x64, all of it
+ * `.text`, 33 under the ceiling: the two unrolled vector loops 3,115, the one-block
+ * tail 486, the entry with its register clear 233, the stack burn 62, the resolver
+ * 163, the two DIT functions 4;
  * the rotate masks are `.rodata`. Its own translation unit rather than
  * more of `runtime-aes.c`: a program that speaks AES-GCM carries no ChaCha20, and the
  * rule gives a separate area a file of its own with its own measured ceiling, and raises

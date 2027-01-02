@@ -2398,17 +2398,28 @@ export const netTlsTcpSections = async () => {
       // Uploads through a window too small for one record, at both versions and
       // under both kinds of cipher: the socket takes part of a write, and the
       // rest is sent again from the client's own output and has to be the same
-      // sealed bytes. The last goes straight to the server, whose socket takes
-      // all that is sealed at once: the server says nothing until it has the
-      // whole body, so a client that waits for it to speak first times out.
-      const sent = patterned(300000)
-      for (const [version, ciphers, parts] of [
-        ["TLSv1.3", "TLS_AES_128_GCM_SHA256", true],
-        ["TLSv1.3", "TLS_CHACHA20_POLY1305_SHA256", true],
-        ["TLSv1.2", "ECDHE-ECDSA-AES128-GCM-SHA256", true],
-        ["TLSv1.2", "ECDHE-ECDSA-CHACHA20-POLY1305", true],
-        ["TLSv1.3", "TLS_AES_128_GCM_SHA256", false],
+      // sealed bytes. The last two go straight to the server, which says
+      // nothing until it has the whole body, so a client that waits for it to
+      // speak first times out. In `all` its socket takes all that is sealed at
+      // once; in `full` it reads nothing until the client can write no more,
+      // and then `writeAll`'s first write finds no room and sends everything.
+      // That one is TLS 1.2, where no session ticket comes to wake the client.
+      for (const [version, ciphers, how, size] of [
+        ["TLSv1.3", "TLS_AES_128_GCM_SHA256", "parts", 300000],
+        ["TLSv1.3", "TLS_CHACHA20_POLY1305_SHA256", "parts", 300000],
+        ["TLSv1.2", "ECDHE-ECDSA-AES128-GCM-SHA256", "parts", 300000],
+        ["TLSv1.2", "ECDHE-ECDSA-CHACHA20-POLY1305", "parts", 300000],
+        ["TLSv1.3", "TLS_AES_128_GCM_SHA256", "all", 300000],
+        ["TLSv1.2", "ECDHE-ECDSA-AES128-GCM-SHA256", "full", 900000],
       ]) {
+        const sent = patterned(size)
+        let startReading = null
+        const mayRead = new Promise((resolve) => {
+          startReading = resolve
+        })
+        if (how !== "full") {
+          startReading()
+        }
         const server = tls.createServer({
           key: pem("p256.key"),
           cert: pem("p256.pem") + issuer,
@@ -2421,12 +2432,12 @@ export const netTlsTcpSections = async () => {
           server.on("tlsClientError", (e) => resolve(e.message))
           server.on("secureConnection", (socket) => {
             spoke = `${socket.getProtocol()} ${socket.getCipher().name}`
-            digestReceived(socket, sent.length, () => socket.end()).then(resolve)
+            mayRead.then(() => digestReceived(socket, sent.length, () => socket.end())).then(resolve)
           })
         })
         await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve))
-        const port = parts ? await narrowRelay(dir, server.address().port) : server.address().port
-        const c = spawn(exe, ["upload", String(port), String(sent.length), parts ? "1" : "0"], {
+        const port = how === "parts" ? await narrowRelay(dir, server.address().port) : server.address().port
+        const c = spawn(exe, ["upload", String(port), String(size), how], {
           cwd: dir,
           env: { ...process.env, SSL_CERT_FILE: path.join(dir, "ca.pem") },
           stdio: ["ignore", "pipe", "inherit"],
@@ -2435,6 +2446,9 @@ export const netTlsTcpSections = async () => {
         let said = ""
         c.stdout.on("data", (chunk) => {
           said += chunk
+          if (said === "full\n") {
+            startReading()
+          }
         })
         const status = await new Promise((resolve) => c.on("close", resolve))
         clearTimeout(timer)
@@ -2444,9 +2458,9 @@ export const netTlsTcpSections = async () => {
         ])
         server.close()
         check(
-          `net_tls_client_tcp: a 300,000-byte ${version} upload ${parts ? "whose records the socket takes in parts" : "to a server that waits for all of it"} arrives unchanged, ${ciphers}`,
+          `net_tls_client_tcp: a ${size}-byte ${version} upload ${{ parts: "whose records the socket takes in parts", all: "to a server that waits for all of it", full: "that fills the socket before the server reads" }[how]} arrives unchanged, ${ciphers}`,
           status === 0 &&
-            said === `part ${parts} sent ${sent.length} end -32\n` &&
+            said === `${how === "full" ? "full\n" : ""}${how} true sent ${size} end -32\n` &&
             spoke === `${version} ${ciphers}` &&
             got === digestOf(sent),
           `exit ${status}\n${said}\n${spoke}\nread: ${got}\nwant: ${digestOf(sent)}`

@@ -92,6 +92,10 @@ import { pool, run as spawnAsync } from "./pool.js"
  * and message are arrays, and its offset `at` is public. ChaCha20's state, source
  * and destination are arrays; its offsets and length are public.
  *
+ * Every kernel has a loop of its own, and a reading that reached none has lost it.
+ * `loopsInCallees` names the exception: `nish_chacha20_xor` only checks its arguments,
+ * so for it alone a loop read in a function it calls counts.
+ *
  * `secretFree` names a unit's exported functions that no secret reaches, so nothing in
  * them is read: the DIT toggle takes nothing or the answer `nish_dit_enter` gave, and
  * branches on the CPU's feature bit and the thread's own DIT bit.
@@ -115,7 +119,7 @@ const RUNTIME_UNITS = [
   {
     file: "runtime-chacha20.c",
     resolver: "nish_chacha20_hw",
-    kernels: [{ name: "nish_chacha20_xor", secretArgs: [] }],
+    kernels: [{ name: "nish_chacha20_xor", secretArgs: [], loopsInCallees: true }],
     secretFree: ["nish_dit_enter", "nish_dit_leave"],
   },
 ]
@@ -152,17 +156,17 @@ const listed = (found, separator = "\n") => found.map((v) => `${v.kind}: ${v.lin
  * callee is read with its labels too (`loops`), so its loop on a public
  * counter passes as the kernel's own does: runtime-sha256.c's AVX2 block is a
  * `noinline` callee of `nish_sha256_compress`, so the SHA-NI body is not
- * compiled with AVX enabled. Its back edges count as the kernel's:
- * `nish_chacha20_xor` only checks its arguments, and every loop is in the
- * callees.
+ * compiled with AVX enabled. The back edges of a callee count only with
+ * `loopsInCallees`: without it, a kernel whose own loop was not read would pass
+ * on the loop of a function it calls.
  */
-const runtimeViolations = (body, secretArgs, target, listing = null) => {
+const runtimeViolations = (body, secretArgs, target, listing = null, loopsInCallees = false) => {
   const entry = new Taint({ contents: true, secretArgs, preciseFlags: true }, target)
   entry.listing = listing
   entry.loops = true
   entry.loopsRead = { backEdges: 0 }
-  const { found } = settle(entry, body)
-  return { found, backEdges: entry.loopsRead.backEdges }
+  const { found, backEdges } = settle(entry, body)
+  return { found, backEdges: loopsInCallees ? entry.loopsRead.backEdges : backEdges }
 }
 
 /**
@@ -274,7 +278,7 @@ export const fixtureChecks = (root, march) => {
 export const runtimeChecks = (root, march = "") => {
   const results = []
   /** `fn` read from `asm` with `secretArgs`: its violations and back edges, or why there is nothing to read. */
-  const read = (asm, fn, secretArgs, target) => {
+  const read = (asm, fn, secretArgs, target, loopsInCallees = false) => {
     if (!asm.ok) {
       return { why: asm.why, found: [], backEdges: 0 }
     }
@@ -286,7 +290,7 @@ export const runtimeChecks = (root, march = "") => {
         backEdges: 0,
       }
     }
-    return { why: null, ...runtimeViolations(body, secretArgs, target, asm.lines) }
+    return { why: null, ...runtimeViolations(body, secretArgs, target, asm.lines, loopsInCallees) }
   }
   for (const target of march === "" ? CT_TARGETS : [ctAtLevel(march)]) {
     for (const unit of RUNTIME_UNITS) {
@@ -305,7 +309,7 @@ export const runtimeChecks = (root, march = "") => {
           : real.why,
       })
       for (const spec of unit.kernels) {
-        const { why, found, backEdges } = read(real, spec.name, spec.secretArgs, target)
+        const { why, found, backEdges } = read(real, spec.name, spec.secretArgs, target, spec.loopsInCallees)
         results.push({
           file: unit.file,
           fn: spec.name,
@@ -818,6 +822,65 @@ const cornerMisses = () => {
 }
 
 /**
+ * A kernel with no loop of its own that calls a function with one, as `[target, lines]`:
+ * what a kernel looks like once the reader has lost its loop.
+ */
+const LOOP_LOST = [
+  [
+    "x86-64",
+    [
+      "lost:",
+      "callq\tloops",
+      "retq",
+      ".Lfunc_end0:",
+      "loops:",
+      ".LBB1_1:",
+      "addq\t$16, %rcx",
+      "cmpq\t%rdx, %rcx",
+      "jb\t.LBB1_1",
+      "retq",
+      ".Lfunc_end1:",
+    ],
+  ],
+  [
+    "aarch64",
+    [
+      "lost:",
+      "bl\tloops",
+      "ret",
+      ".Lfunc_end0:",
+      "loops:",
+      ".LBB1_1:",
+      "add\tx9, x9, #16",
+      "cmp\tx9, x2",
+      "b.lo\t.LBB1_1",
+      "ret",
+      ".Lfunc_end1:",
+    ],
+  ],
+]
+
+/**
+ * The loop count's corners: the callee's loop is none of the kernel's, so the check refuses the
+ * kernel, and it counts for a kernel that opts in with `loopsInCallees`.
+ */
+const loopMisses = () => {
+  const missed = []
+  for (const [name, lines] of LOOP_LOST) {
+    const target = CT_TARGETS.find((t) => t.name === name)
+    const body = functionBody(lines, "lost", target, { labels: true })
+    const own = body === null ? -1 : runtimeViolations(body, [], target, lines).backEdges
+    const all = body === null ? -1 : runtimeViolations(body, [], target, lines, true).backEdges
+    if (own !== 0 || all < 1) {
+      missed.push(
+        `${name}: a loop in a callee alone reads as ${own} of the kernel's own and ${all} with its callees'`
+      )
+    }
+  }
+  return missed
+}
+
+/**
  * The exports comparison's own corners, for each unit: its exports, which pass;
  * one more global, which must be named as unread; and its first kernel gone,
  * which must be named as missing.
@@ -840,7 +903,7 @@ const exportMisses = () => {
   return missed
 }
 
-const missedCorners = [...cornerMisses(), ...exportMisses()]
+const missedCorners = [...cornerMisses(), ...loopMisses(), ...exportMisses()]
 if (missedCorners.length > 0) {
   throw new Error(`tests/ct-asm-runtime.js misreads the corners of its model:\n${missedCorners.join("\n")}`)
 }
