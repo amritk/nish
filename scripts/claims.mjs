@@ -173,7 +173,9 @@ const writeZ3 = (dir) => {
 const PROOFS_AT_ONCE = os.availableParallelism()
 
 const spawnVector = (args, z3) => {
-  const env = { ...process.env, VECTOR_Z3: z3 }
+  // No colour in what nish says, which proveFile reads. Node warns on stderr when both variables are set.
+  const env = { ...process.env, VECTOR_Z3: z3, NO_COLOR: "1" }
+  delete env.FORCE_COLOR
   return runChild(VECTOR, args, { env, timeout: PROVE_TIMEOUT_MS, encoding: "utf8" })
 }
 
@@ -200,8 +202,9 @@ const proveFile = async (tree, file, claims, z3) => {
   const nish = path.join(tree, "build/nish")
   const run = await spawnVector(["prove", path.resolve(tree, file), "--nish", nish], z3)
   const said = `${run.stdout}${run.stderr}`.trim()
-  // vector says "refuses" of a nish that crashed or ran out of time too, with no diagnostic below.
-  const hasDiagnostic = run.stderr.trim().includes("\n")
+  // vector says "refuses" of a nish that crashed or ran out of time too, with
+  // whatever it had printed below. Only a diagnostic says the source is at fault.
+  const hasDiagnostic = /^.+:\d+:\d+: (?:syntax )?error: /m.test(run.stderr)
   if (run.status === 2 && run.stderr.startsWith("vector: prove: nish refuses ") && hasDiagnostic) {
     return { refused: said, verdicts: [] }
   }

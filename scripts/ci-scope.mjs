@@ -597,9 +597,9 @@ export const LANES = [
     name: "claims",
     jobs: ["claims"],
     names: ["claims"],
-    // An estimate until a run records the job: a seed fetch, the stage1 build,
-    // the proofs and the mutants of what the change touched.
-    minutes: 8,
+    // The median of 22 runs of 2027-01-01 and 02 with almost no mutants, 2.0 to
+    // 6.2 minutes. Run 53091575521, with every mutant, took 15.9.
+    minutes: 4.3,
     // ci.yml holds the job. No test in tests/claims reads the pr-*.yml
     // workflows yet: they are here for the ones that will, since a change to
     // them alone turns no other lane on.
