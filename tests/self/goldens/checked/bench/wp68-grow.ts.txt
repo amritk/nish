@@ -49330,6 +49330,7 @@ function ServeConns.settle(this: ServeConns, s: i32, conn: Http1Connection): voi
   pointer conn: size=320 writesThrough=false captured=false passedTo=nish.Http1Connection.wantsWrite#0 nish.Http1Connection.wantsWrite#0 nish.ServeConns.roomy#1
   stackSites=0 stackLocals=0
   callee -1:9 Http1Connection.wantsWrite -> @nish.Http1Connection.wantsWrite
+  callee -1:49 Http1Server.resting -> @nish.Http1Server.resting
   callee +0:19 serveLater -> @nish.serveLater
   local +2:11 ex: ServeExchange[] (const)
   local +6:11 e: ServeExchange (const)

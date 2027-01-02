@@ -1550,7 +1550,8 @@ class ServeConns {
 
   /** Sends slot `s`'s output and rearms it; a parked exchange is queued once there is room. */
   settle(s: i32, conn: Http1Connection): void {
-    if (conn.wantsWrite()) {
+    // While draining, a resting slot may come with a connection that is another's by now.
+    if (conn.wantsWrite() && !(this.draining && this.server.resting(s))) {
       this.sent = serveLater(this.sent, toI64(1))
     }
     const ex: ServeExchange[] = this.ex
