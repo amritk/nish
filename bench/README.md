@@ -4146,6 +4146,10 @@ suite.
   wire, an HTTP/1.1 server answering 0.5 to 8 KB JSON under five settings, in
   CPU, bytes, TCP segments and ACKs per response.
   Results in [http-compress/README.md](http-compress/README.md).
+- `tls-upload/`: server CPU per request of `httparena/` taking 64 KB and 1 MB
+  uploads over TLS 1.3, one compiler tree against another (`--base`), and the
+  verdict on the rounds. Results in
+  [`docs/BENCHMARKS.md`](../docs/BENCHMARKS.md#moving-held-tls-plaintext-in-one-copy).
 - `wasm-simd128.mjs`: the committed kernels as WASI modules with and without
   `scripts/build.sh --cpu simd128`, against a byte-identical copy, with both
   sides' sizes. It needs `WASI_SYSROOT`. Results in

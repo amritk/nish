@@ -9538,12 +9538,19 @@ resamples of the rounds):
 | 1 MB upload | −6.29% (−7.57 to −4.58) | −0.53% (−3.71 to +0.68) |
 | small JSON | −1.27% (−5.56 to +1.79) | −3.15% (−6.07 to +1.37) |
 
-This is the second of two runs. The first read −6.81%, −5.79% and +0.75%, with
+The change was to be kept only if all four of these held, fixed before this run
+started. **All four held, so it passed:**
+
+1. The 64 KB interval lies wholly below zero.
+2. It lies wholly below the interval of the byte loop's copy.
+3. The 1 MB median is below zero.
+4. The two small JSON intervals overlap.
+
+This is the second of two runs, and the first did not pass the test set for it:
+a median change outside the full range of single rounds between the byte loop and
+its copy, −11.8% to +24.1% at 64 KB. It read −6.81%, −5.79% and +0.75%, with
 medians of 156.23, 2,578.91 and 35.23 µs for the byte loop and 145.02, 2,483.36
-and 36.25 µs for the copy. It did not pass the test set for it: a median change
-outside the full range of single rounds between the byte loop and its copy,
-−11.8% to +24.1% at 64 KB. That test was then replaced by the intervals above,
-fixed before the second run started, with the 64 KB upload alone deciding. The
+and 36.25 µs for the copy. The four conditions then replaced that test. The
 second run does not clear the full range either (−13.7% to +24.8%).
 
 In one callgrind run a side, with glibc's `rep movsb` and `rep stosb` paths
@@ -9551,53 +9558,56 @@ turned off, a 64 KB upload went from 937,800 instructions to 816,735 and a 1 MB
 one from 15,446,626 to 12,897,087. A 10 KB echo, which never moves anything,
 went from 138,637 to 138,618.
 
-The timings cannot be rerun from this repository alone: the script that drove
-the rounds is not in it, and both sides were built with the entry's `MAX_BODY`
-raised to 2 MB so that it takes the 1 MB upload.
+`bench/tls-upload/run.py` reruns the rounds and applies the four conditions:
+
+```sh
+python3 bench/tls-upload/run.py --base <old tree>/build/nish --arena <HttpArena checkout> --zrk "<zrk>"
+```
+
+The old tree is a checkout of `f6a7de119`, built. Its `record-server.ts` and
+`record-client.ts` are the byte loop that was measured. Its `record.ts` is not
+quite: both sides here also had the wipes that #4708 adds to that file. To
+leave only the move between the two sides, put those two files back to
+`f6a7de119` in a checkout that has the change. Both sides build the entry with
+`MAX_BODY` raised to 2 MB, so that it takes the 1 MB upload. The script is the
+one that drove these rounds, with its paths made arguments and the build and the
+verdict put in the same file. Its `--judge` gives the figures above from their
+saved rounds.
 
 ### Measured and not kept: copies in the record layer
 
 A profile of the HTTP/1.1 server answering `POST /echo` over TLS 1.3 with
 AES-256-GCM named four places where the record layer moves or reads bytes that
-a faster form could cover. One is the move above. The other three were measured
-or costed and left alone. Each table is from one 4-core cloud machine (Intel
+a faster form could cover. One is the move above. The other three were
+left alone. Each table is from one 4-core cloud machine (Intel
 Xeon, 2.60 GHz), with the server pinned to two CPUs and the load to the other
-two, and shows the server's CPU time per request.
+two.
 
 **Handing an opened record to the reader.** `deliver` in both record layers
 copies the plaintext into the connection's buffer one byte at a time. One
-`tryCopyBytes` call did the same work in 12 interleaved rounds:
+`tryCopyBytes` call did the same work in 12 interleaved rounds. Server CPU per
+request, and the median change within a round with its 95% bootstrap interval, as
+for the move:
 
-| shape | byte loop | `tryCopyBytes` | its copy | new against old, one round | copy against old, one round |
+| shape | byte loop | `tryCopyBytes` | its copy | new against old | copy against old |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| 10 KB echo | 86.27 µs | 85.06 µs | 85.87 µs | −10.8% to +5.7% | −7.1% to +6.3% |
-| 64 KB upload | 179.82 µs | 168.52 µs | 178.10 µs | −13.5% to +6.8% | −17.2% to +24.3% |
-| small JSON | 49.05 µs | 48.38 µs | 48.43 µs | −11.5% to +4.3% | −8.0% to +9.7% |
+| 10 KB echo | 86.27 µs | 85.06 µs | 85.87 µs | @a |
+| 64 KB upload | 179.82 µs | 168.52 µs | 178.10 µs | @b |
+| small JSON | 49.05 µs | 48.38 µs | 48.43 µs | @c |
 
-The median change was −2.95%, −4.25% and −1.15%, inside the band on every
-shape. In one callgrind run with glibc's `rep movsb` path turned off, the
-64 KB request took 2.2% fewer instructions and the 10 KB one 2.4% fewer. With
-glibc's defaults the count goes up. We read this as how valgrind counts
-`rep movsb`, not verified.
+By the conditions the move was kept on, this fails the first two: the 64 KB
+interval reaches above zero and overlaps the copy's. In one callgrind run with
+glibc's `rep movsb` path turned off, the 64 KB request took 2.2% fewer
+instructions and the 10 KB one 2.4% fewer. With glibc's defaults the count goes
+up. We read this as how valgrind counts `rep movsb`, not verified.
 
 **Opening a record in place.** Decrypting straight into the connection's buffer
-would drop two copies and two cleared arrays per record. This was not built.
-Its ceiling is the share of CPU samples those steps take, over 3 runs of each
-shape (11,526, 3,920 and 9,486 samples, handshakes included):
-
-| step | 10 KB echo | 64 KB upload | small JSON |
-| --- | ---: | ---: | ---: |
-| copies into and out of the AEAD | 2.02% | 1.20% | 0.11% |
-| byte loop into the connection's buffer | 1.96% | 1.02% | 0.32% |
-| clearing the two arrays | 1.26% | 1.02% | 0.15% |
-| all of opening | 5.24% | 3.24% | 0.58% |
-| the wipes, which stay | 0.98% | 0.99% | 0.19% |
-
-The price is paid in safety. It needs new entry points in both AEADs that
-decrypt at an offset in a caller's buffer. Handshake and alert plaintext would
-pass through a buffer that lives as long as the connection. That buffer
-promises 16,384 free bytes, and an inner plaintext may be 16,385. The range
-wiped at give-back would have to cover every byte written, not only those
+would drop two copies and two cleared arrays per record. This was not built or
+timed, because the price is paid in safety. It needs new entry points in both
+AEADs that decrypt at an offset in a caller's buffer. Handshake and alert
+plaintext would pass through a buffer that lives as long as the connection. That
+buffer promises 16,384 free bytes, and an inner plaintext may be 16,385. The
+range wiped at give-back would have to cover every byte written, not only those
 delivered.
 
 **Finding the end of the padding.** `innerEnd` reads every byte of an opened

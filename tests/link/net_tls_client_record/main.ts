@@ -37,7 +37,7 @@ import {
   TLS_RECORD_STATE_OPEN,
   TlsRecordServer,
 } from "nish/net/tls/record-server";
-import { ZERO, allZero, ascii, craft, filled, join, movedToFront, same, varied } from "../net_tls_record_common/bytes";
+import { ZERO, allZero, ascii, craft, filled, join, movedToFront, same, varied, variedFrom } from "../net_tls_record_common/bytes";
 import { leafPrivate, newServer, tcpConfig } from "../net_tls_common/server";
 import { secretHex } from "../net_tls_common/secrets";
 
@@ -220,9 +220,9 @@ const moveOnRead = (first: i32, second: i32, taken: i32): string => {
   const pair = openedAes();
   const conn: TlsRecordClient = pair.client;
   const last: u8[] = [toU8(0xe1), toU8(0xe2), toU8(0xe3)];
-  const stream: u8[] = join([varied(first), varied(second), last]);
+  const stream: u8[] = join([varied(first), variedFrom(second, 8), last]);
   recordTo(pair, varied(first));
-  recordTo(pair, varied(second));
+  recordTo(pair, variedFrom(second, 8));
   recordTo(pair, last);
   pair.wipe();
   const held: i32 = first + second - taken;

@@ -83,6 +83,7 @@ import {
   same,
   sealOne,
   varied,
+  variedFrom,
 } from "../net_tls_record_common/bytes";
 import { clearRecord, clientKeysFor, recordHello, splitRecords } from "../net_tls_record_common/client";
 import { nextTrafficCopy, secretLength } from "../net_tls_common/secrets";
@@ -239,9 +240,9 @@ const moveOnRead = (first: i32, second: i32, taken: i32): string => {
   const conn = traceOpen();
   const p = clientWriter();
   const last: u8[] = [toU8(0xe1), toU8(0xe2), toU8(0xe3)];
-  const stream: u8[] = join([varied(first), varied(second), last]);
+  const stream: u8[] = join([varied(first), variedFrom(second, 8), last]);
   feed(conn, sealOne(p, TLS_CONTENT_APPLICATION_DATA, varied(first), ZERO));
-  feed(conn, sealOne(p, TLS_CONTENT_APPLICATION_DATA, varied(second), ZERO));
+  feed(conn, sealOne(p, TLS_CONTENT_APPLICATION_DATA, variedFrom(second, 8), ZERO));
   feed(conn, sealOne(p, TLS_CONTENT_APPLICATION_DATA, last, ZERO));
   const held: i32 = first + second - taken;
   if (conn.plainStart !== ZERO || conn.plainEnd !== first + second) {

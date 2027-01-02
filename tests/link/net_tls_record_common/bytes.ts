@@ -68,9 +68,12 @@ export const filled = (n: i32, value: i32): u8[] => {
 };
 
 /** `n` bytes that repeat only every 251, so a copy shifted by a word or a block reads differently. */
-export const varied = (n: i32): u8[] => {
+export const varied = (n: i32): u8[] => variedFrom(n, 7);
+
+/** As `varied`, from the value `first`, 0 to 250: two records that start apart hold different bytes at every place. */
+export const variedFrom = (n: i32, first: i32): u8[] => {
   const out: u8[] = [];
-  let value: i32 = 7;
+  let value: i32 = first;
   for (let k: i32 = 0; k < n; k++) {
     out.push(toU8(value));
     value = (value + 31) % 251;
