@@ -6,9 +6,10 @@
 @.str.1 = private unnamed_addr constant { i64, [2 x i8] } { i64 1, [2 x i8] c"!\00" }, align 8
 @.str.2 = private unnamed_addr constant { i64, [1 x i8] } { i64 0, [1 x i8] c"\00" }, align 8
 @.str.3 = private unnamed_addr constant { i64, [2 x i8] } { i64 1, [2 x i8] c"r\00" }, align 8
-@.str.4 = private unnamed_addr constant { i64, [7 x i8] } { i64 6, [7 x i8] c"block \00" }, align 8
-@.str.5 = private unnamed_addr constant { i64, [6 x i8] } { i64 5, [6 x i8] c"item \00" }, align 8
-@.str.6 = private unnamed_addr constant { i64, [2 x i8] } { i64 1, [2 x i8] c" \00" }, align 8
+@.str.4 = private unnamed_addr constant { i64, [2 x i8] } { i64 1, [2 x i8] c".\00" }, align 8
+@.str.5 = private unnamed_addr constant { i64, [7 x i8] } { i64 6, [7 x i8] c"block \00" }, align 8
+@.str.6 = private unnamed_addr constant { i64, [6 x i8] } { i64 5, [6 x i8] c"item \00" }, align 8
+@.str.7 = private unnamed_addr constant { i64, [2 x i8] } { i64 1, [2 x i8] c" \00" }, align 8
 @nish_arena = external global %struct.nish_arena, align 8
 
 declare void @nish_free_arena() #0
@@ -55,11 +56,10 @@ entry:
   ret i8* %3
 }
 
-define internal noundef i32 @retain(i32 noundef %n) #1 {
+define internal noundef i32 @retain(%struct.Holder* noundef nonnull align 8 dereferenceable(8) nocapture %h, i32 noundef %n) #1 {
 entry:
   %last.addr = alloca i8*, align 8
   %i.addr = alloca i32, align 4
-  %arena.mark = call i64 @nish_arena_mark()
   store i8* bitcast ({ i64, [1 x i8] }* @.str.2 to i8*), i8** %last.addr, align 8
   store i32 0, i32* %i.addr, align 4
   br label %for.cond
@@ -84,11 +84,14 @@ for.inc:
 
 for.end:
   %7 = load i8*, i8** %last.addr, align 8
-  %8 = bitcast i8* %7 to i64*
-  %9 = load i64, i64* %8, align 8
-  %10 = trunc i64 %9 to i32
-  call void @nish_arena_release(i64 %arena.mark)
-  ret i32 %10
+  %8 = call i8* @nish_str_concat(i8* %7, i8* bitcast ({ i64, [2 x i8] }* @.str.4 to i8*))
+  %9 = getelementptr inbounds %struct.Holder, %struct.Holder* %h, i32 0, i32 0
+  store i8* %8, i8** %9, align 8, !tbaa !8
+  %10 = load i8*, i8** %last.addr, align 8
+  %11 = bitcast i8* %10 to i64*
+  %12 = load i64, i64* %11, align 8
+  %13 = trunc i64 %12 to i32
+  ret i32 %13
 }
 
 define internal void @remember(%struct.Holder* noundef nonnull align 8 dereferenceable(8) nocapture %h, i32 noundef %n) #0 {
@@ -197,7 +200,7 @@ for.end:
   %41 = load i64, i64* %a.addr, align 8
   %42 = load i32, i32* %total.addr, align 4
   %43 = call i8* @nish_str_from_i32(i32 %42)
-  %44 = call i8* @nish_str_concat(i8* bitcast ({ i64, [7 x i8] }* @.str.4 to i8*), i8* %43)
+  %44 = call i8* @nish_str_concat(i8* bitcast ({ i64, [7 x i8] }* @.str.5 to i8*), i8* %43)
   store i8* %44, i8** %t.addr, align 8
   %45 = load i32, i32* %total.addr, align 4
   %46 = load i8*, i8** %t.addr, align 8
@@ -230,7 +233,7 @@ for.cond.1:
 for.body.1:
   %58 = load i32, i32* %i.addr.1, align 4
   %59 = call i8* @nish_str_from_i32(i32 %58)
-  %60 = call i8* @nish_str_concat(i8* bitcast ({ i64, [6 x i8] }* @.str.5 to i8*), i8* %59)
+  %60 = call i8* @nish_str_concat(i8* bitcast ({ i64, [6 x i8] }* @.str.6 to i8*), i8* %59)
   store i8* %60, i8** %last.addr, align 8
   br label %for.inc.1
 
@@ -243,19 +246,20 @@ for.inc.1:
 for.end.1:
   %63 = load i32, i32* %total.addr, align 4
   %64 = call i8* @nish_str_from_i32(i32 %63)
-  %65 = call i8* @nish_str_concat(i8* %64, i8* bitcast ({ i64, [2 x i8] }* @.str.6 to i8*))
+  %65 = call i8* @nish_str_concat(i8* %64, i8* bitcast ({ i64, [2 x i8] }* @.str.7 to i8*))
   %66 = load %struct.Holder*, %struct.Holder** %h.addr, align 8
   %67 = getelementptr inbounds %struct.Holder, %struct.Holder* %66, i32 0, i32 0
   %68 = load i8*, i8** %67, align 8, !tbaa !8
   %69 = call i8* @nish_str_concat(i8* %65, i8* %68)
-  %70 = call i8* @nish_str_concat(i8* %69, i8* bitcast ({ i64, [2 x i8] }* @.str.6 to i8*))
+  %70 = call i8* @nish_str_concat(i8* %69, i8* bitcast ({ i64, [2 x i8] }* @.str.7 to i8*))
   %71 = load i8*, i8** %last.addr, align 8
   %72 = call i8* @nish_str_concat(i8* %70, i8* %71)
-  %73 = call i8* @nish_str_concat(i8* %72, i8* bitcast ({ i64, [2 x i8] }* @.str.6 to i8*))
-  %74 = call i32 @retain(i32 3)
-  %75 = call i8* @nish_str_from_i32(i32 %74)
-  %76 = call i8* @nish_str_concat(i8* %73, i8* %75)
-  call void @nish_print(i8* %76)
+  %73 = call i8* @nish_str_concat(i8* %72, i8* bitcast ({ i64, [2 x i8] }* @.str.7 to i8*))
+  %74 = load %struct.Holder*, %struct.Holder** %h.addr, align 8
+  %75 = call i32 @retain(%struct.Holder* %74, i32 3)
+  %76 = call i8* @nish_str_from_i32(i32 %75)
+  %77 = call i8* @nish_str_concat(i8* %73, i8* %76)
+  call void @nish_print(i8* %77)
   call void @nish_arena_release(i64 %arena.mark)
   ret void
 
