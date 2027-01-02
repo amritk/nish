@@ -33,7 +33,9 @@ import { uncheckedGet, uncheckedSet, wrappingAdd } from "nish:unsafe";
 // Verbatim: `base64urlRangeMask`.
 const base64urlRangeMask = (c: i32, lo: integer<0, 255>, hi: integer<0, 255>): i32 => {
   const d: i32 = c & 0xffff
-  return ((lo - 1 - d) & (d - hi - 1)) >> 31
+  // Through `ctSelect`, which hides the mask from the optimizer: one it can
+  // see is a sign bit is one it may turn into a branch.
+  return toI32(ctSelect(toU32(((lo - 1 - d) & (d - hi - 1)) >> 31), 0xffffffff, 0))
 }
 
 // Verbatim: `base64urlCharOf`.
